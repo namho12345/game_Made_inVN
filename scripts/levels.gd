@@ -1,6 +1,108 @@
 extends RefCounted
-## Ba bản đồ: đường đi, ô tháp, sông hồ, chủ đề. Toạ độ theo mặt phẳng logic 960×640.
-## Đợt quái và số vàng của từng bản đồ nằm ở waves.gd.
+## Danh sách màn chơi. Phần lớn do tools/make_levels.py sinh sẵn vào data/levels.json;
+## ba màn trùm vẽ tay nằm trong MAPS ở dưới (đợt quái của chúng ở waves.gd). Toạ độ theo mặt phẳng logic 960×640.
+
+const Data = preload("res://scripts/data.gd")
+const Waves = preload("res://scripts/waves.gd")
+const FILE := "res://data/levels.json"
+const ALL_TOWERS := ["archer", "barracks", "mage", "artillery"]
+
+static var _list: Array = []
+static var _regions: Array = []
+
+
+static func count() -> int:
+	_read()
+	return _list.size()
+
+
+## Các vùng: {"name", "theme", "levels": [số thứ tự màn]}.
+static func regions() -> Array:
+	_read()
+	return _regions
+
+
+## Mọi thứ về một màn: đường, ô tháp, đợt quái, vàng, độ trâu và luật riêng.
+static func get_level(i: int) -> Dictionary:
+	_read()
+	return _list[i]
+
+
+static func index_of(id: String) -> int:
+	_read()
+	for i in _list.size():
+		if _list[i].id == id:
+			return i
+	return -1
+
+
+## Luật riêng của màn, viết thành chữ. Rỗng nếu là màn bình thường.
+static func rules(m: Dictionary) -> Array:
+	var out := []
+	if m.night:
+		out.append("Đánh đêm")
+	if m.gap < Data.WAVE_GAP:
+		out.append("Quái tới dồn dập, chỉ nghỉ %d giây" % int(m.gap))
+	if m.lives < Data.START_LIVES:
+		out.append("Chỉ có %d mạng" % m.lives)
+	if m.poor:
+		out.append("Ít vàng khởi đầu")
+	if m.towers.size() < ALL_TOWERS.size():
+		out.append("Chỉ dùng " + ", ".join(m.towers.map(func(k): return Data.TOWERS[k].name)))
+	return out
+
+
+static func _v(q) -> Vector2:
+	return Vector2(q[0], q[1])
+
+
+static func _read() -> void:
+	if not _list.is_empty():
+		return
+	var d: Dictionary = load(FILE).data
+	for r in d.regions:
+		_regions.append({"name": r.name, "theme": int(r.theme), "levels": []})
+	for q in d.levels:
+		var r: int = int(q.region)
+		var m: Dictionary
+		if q.has("made"):
+			var k := int(q.made)
+			m = MAPS[k].duplicate()
+			m.merge({"made": k, "waves": Waves.WAVES[k], "gold": Waves.START_GOLD[k], "hp": Waves.HP_MUL[k], "hp_step": Waves.HP_STEP[k]})
+		else:
+			m = _from_json(q)
+		m.merge({"night": false, "gap": Data.WAVE_GAP, "lives": Data.START_LIVES, "towers": ALL_TOWERS, "poor": false})
+		m.id = q.id
+		m.region = r
+		m.theme = _regions[r].theme
+		_regions[r].levels.append(_list.size())
+		m.num = _list.size() + 1
+		_list.append(m)
+
+
+## JSON chỉ có số thực và mảng: đổi về Vector2 và số nguyên cho đúng kiểu game cần.
+static func _from_json(q: Dictionary) -> Dictionary:
+	var m := {"made": -1, "name": q.name, "desc": q.desc, "gold": int(q.gold), "hp": float(q.hp), "hp_step": 0.05,
+		"paths": q.paths.map(func(p): return p.map(_v)), "slots": q.slots.map(_v), "hero": _v(q.hero),
+		"water": q.water.map(func(w): return [_v(w[0]), _v(w[1]), float(w[2])]),
+		"gate": [_v(q.gate[0]), float(q.gate[1])], "bridges": q.bridges.map(_v)}
+	m.waves = q.waves.map(func(w): return w.map(func(g):
+		var o := {"t": g.t, "n": int(g.n), "i": float(g.i), "d": float(g.d)}
+		var p = g.get("p", 0)
+		o.p = p.map(func(x): return int(x)) if p is Array else int(p)
+		return o))
+	if q.has("night"):
+		m.night = true
+	if q.has("gap"):
+		m.gap = float(q.gap)
+	if q.has("lives"):
+		m.lives = int(q.lives)
+	if q.has("towers"):
+		m.towers = q.towers
+	if q.has("poor"):
+		m.poor = true
+	return m
+
 
 const MAPS := [
 	{

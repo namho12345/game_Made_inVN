@@ -1,6 +1,6 @@
 # Thành Lũy Cuối Cùng (Godot 4)
 
-Game thủ thành 3D góc nhìn nghiêng: 3 bản đồ, 4 loại tháp (mỗi loại 3 cấp + 2 nhánh cuối), 12 loại quái, 3 trùm.
+Game thủ thành 3D góc nhìn nghiêng: 30 màn chơi trên 3 vùng đất, 4 loại tháp (mỗi loại 3 cấp + 2 nhánh cuối), 12 loại quái, 3 trùm.
 
 ## Chơi ngay
 **[Tải game cho Windows (41 MB)](https://github.com/namho12345/game_Made_inVN/raw/main/tai-ve/ThanhLuyCuoiCung-windows.zip)**, giải nén rồi bấm đúp `ThanhLuyCuoiCung.exe`. Cần Windows 64-bit, không cần cài Godot.
@@ -23,8 +23,9 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | File | Vai trò |
 |---|---|
 | `scripts/data.gd` | Con số cân bằng: tháp, nhánh nâng cấp, quái, kỹ năng, câu hô |
-| `scripts/waves.gd` | Đợt quái, vàng khởi đầu, độ trâu theo từng bản đồ |
-| `scripts/levels.gd` | Ba bản đồ: đường đi, ô tháp, sông hồ, cổng |
+| `data/levels.json` | 27 màn sinh sẵn: đường đi, ô tháp, đợt quái, luật riêng (không sửa tay, xem mục Thêm màn chơi) |
+| `scripts/levels.gd` | Đọc danh sách màn; chứa ba màn trùm vẽ tay (10, 20, 30) |
+| `scripts/waves.gd` | Đợt quái, vàng khởi đầu, độ trâu của ba màn vẽ tay |
 | `scripts/game.gd` | Điều phối ván chơi: `step(dt)`, xử lý chuột, chuyển màn hình |
 | `scripts/tower.gd`, `enemy.gd`, `unit.gd` | Luật của tháp / quái / lính và tướng (không vẽ gì) |
 | `scripts/hud.gd`, `menus.gd` | Giao diện trong trận / các màn menu |
@@ -41,11 +42,21 @@ Luật chơi chạy trên mặt phẳng 960×640, phần 3D chỉ đọc trạng
 **Đổi trang phục nhân vật:** sửa `scripts/view/cast.gd` rồi chạy
 `godot --headless --path . --script res://tools/bake_cast.gd -- hero` (bỏ `-- hero` để đúc lại tất cả).
 
+## Thêm màn chơi
+Danh sách màn nằm ở bảng `LEVELS` trong `tools/make_levels.py`: tên, kiểu đường, số đợt, luật riêng (đêm, ít mạng, ít vàng, quái dồn dập, cấm tháp).
+```
+python tools/make_levels.py --anh xem.png                                              (sinh màn, kèm ảnh xem nhanh; cần Pillow)
+godot --headless --path . --script res://tools/tune_levels.gd -- 3 4 > log.txt         (bot chơi thử màn thứ 4, 5 để tìm độ khó)
+python tools/make_levels.py --hp log.txt                                               (ghi độ khó vào dữ liệu)
+godot --headless --path . --script res://tests/levels_check.gd                         (soát lại mọi màn)
+```
+
 ## Test tự động
 ```
-godot --headless --path . --script res://tests/smoke.gd -- 0      (0, 1, 2 = bản đồ)
+godot --headless --path . --script res://tests/smoke.gd -- 9      (số thứ tự màn, 0 đến 29)
+godot --headless --path . --script res://tests/levels_check.gd
 godot --headless --path . --script res://tests/audio_check.gd
-godot --path . --script res://tests/screenshot.gd -- anh.png
+godot --path . --script res://tests/screenshot.gd -- anh.png 9
 ```
 
 ## Xuất lại file .exe
