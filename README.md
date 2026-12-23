@@ -3,7 +3,10 @@
 Game thủ thành 3D góc nhìn nghiêng: 3 bản đồ, 4 loại tháp (mỗi loại 3 cấp + 2 nhánh cuối), 12 loại quái, 3 trùm.
 
 ## Chơi ngay
-Bấm đúp `ThanhLuyCuoiCung.exe` (Windows 64-bit), không cần cài Godot. File này quá lớn nên không nằm trong mã nguồn: tự xuất theo mục "Xuất lại file .exe" bên dưới, file sẽ ra ở thư mục `build/`. Tiến trình lưu ở `%APPDATA%/Godot/app_userdata/Thành Lũy Cuối Cùng/save.cfg`.
+**[Tải game cho Windows (41 MB)](https://github.com/namho12345/game_Made_inVN/raw/main/tai-ve/ThanhLuyCuoiCung-windows.zip)**, giải nén rồi bấm đúp `ThanhLuyCuoiCung.exe`. Cần Windows 64-bit, không cần cài Godot.
+Nếu Windows hiện cảnh báo SmartScreen (do file chưa có chữ ký số), bấm **More info** → **Run anyway**.
+
+Tiến trình lưu ở `%APPDATA%/Godot/app_userdata/Thành Lũy Cuối Cùng/save.cfg`.
 
 | Thao tác | Tác dụng |
 |---|---|
