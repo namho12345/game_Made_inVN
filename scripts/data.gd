@@ -4,7 +4,6 @@ extends RefCounted
 const W := 960.0
 const H := 640.0
 
-const HERO_NAME := "Vân Phong"
 const START_LIVES := 20
 const WAVE_GAP := 22.0
 const RALLY_RANGE := 170.0
@@ -65,6 +64,10 @@ const ENEMIES := {
 	"chief": {"name": "Chúa Quỷ Núi", "desc": "Trùm. Giậm chân làm lính choáng", "hp": 1700.0, "spd": 19.0, "armor": 0.25, "mres": 0.15, "gold": 120, "life": 10, "r": 26.0, "col": "#7fae62", "atk": [32, 48], "big": true, "boss": true, "look": "ogre", "size": 1.28, "up": 1.1, "stomp": 7.0, "snd": "ogre"},
 	"wolfking": {"name": "Sói Tinh", "desc": "Trùm. Tru lên gọi bầy, cả lũ chạy nhanh hơn", "hp": 2100.0, "spd": 30.0, "armor": 0.1, "mres": 0.25, "gold": 140, "life": 10, "r": 26.0, "col": "#8f2430", "atk": [30, 44], "big": true, "boss": true, "up": 0.9, "summon": ["wolf", 3, 10.0], "howl": true, "snd": "wolf"},
 	"king": {"name": "Vua Xương", "desc": "Trùm cuối. Gọi quân từ lòng đất", "hp": 3300.0, "spd": 18.0, "armor": 0.35, "mres": 0.35, "gold": 200, "life": 20, "r": 24.0, "col": "#8a54c4", "atk": [45, 65], "big": true, "boss": true, "up": 1.3, "summon": ["orc", 2, 9.0], "snd": "ogre"},
+	"drowned": {"name": "Thuỷ Quỷ", "desc": "Tự lành vết thương, lội nước không chậm", "hp": 92.0, "spd": 42.0, "armor": 0.1, "mres": 0.0, "gold": 13, "life": 1, "r": 11.0, "col": "#6fb8a0", "atk": [4, 7], "regen": 6.0, "wade": true, "snd": "goblin"},
+	"imp": {"name": "Quỷ Lửa", "desc": "Không sợ lửa. Gục thì nổ, làm bỏng lính", "hp": 62.0, "spd": 56.0, "armor": 0.0, "mres": 0.3, "gold": 11, "life": 1, "r": 10.0, "col": "#ff8a3a", "atk": [4, 7], "burst": [48.0, 20.0], "fireproof": true, "snd": "goblin"},
+	"serpent": {"name": "Thuồng Luồng", "desc": "Trùm. Quẫy đuôi làm choáng, gọi Thuỷ Quỷ", "hp": 3900.0, "spd": 21.0, "armor": 0.2, "mres": 0.3, "gold": 220, "life": 20, "r": 26.0, "col": "#4f9a86", "atk": [42, 60], "big": true, "boss": true, "up": 1.2, "regen": 14.0, "wade": true, "summon": ["drowned", 2, 10.0], "stomp": 10.0, "snd": "shaman"},
+	"golem": {"name": "Hoả Thần", "desc": "Trùm cuối. Giậm nát đất, gọi Quỷ Lửa", "hp": 5000.0, "spd": 17.0, "armor": 0.45, "mres": 0.25, "gold": 260, "life": 20, "r": 27.0, "col": "#ff7a2a", "atk": [55, 80], "big": true, "boss": true, "up": 1.35, "summon": ["imp", 3, 9.0], "stomp": 9.0, "fireproof": true, "snd": "ogre"},
 }
 
 ## Ngôn ngữ câu hô: "en" hoặc "vi". File giọng: res://audio/voice/<ngôn ngữ>/<khoá>_<số thứ tự>.wav|ogg|mp3
@@ -92,6 +95,27 @@ const VOICE_LINES_EN := {
 	"hero_move": ["Onward!", "Follow me!", "Understood!"],
 	"hero_respawn": ["I have returned!"],
 	"hero_levelup": ["I grow stronger!"],
+	"hero_skill": ["Taste my blade!"],
+	"nguyet_select": ["My crossbow is ready!", "Bolt is loaded!", "Where is the target?"],
+	"nguyet_move": ["Moving now!", "Keep your distance!"],
+	"nguyet_respawn": ["I stand again!"],
+	"nguyet_levelup": ["My aim is steadier!"],
+	"nguyet_skill": ["Arrows, rain down!"],
+	"son_select": ["I stand firm here!", "This shield won't break!", "Let me stand in front!"],
+	"son_move": ["Clear the way!", "Here I come!"],
+	"son_respawn": ["Mountains don't fall!"],
+	"son_levelup": ["My skin is stone!"],
+	"son_skill": ["Shake, earth!"],
+	"van_select": ["I am listening.", "Wind and cloud obey me.", "I am here, no haste."],
+	"van_move": ["I am on my way.", "Follow the clouds."],
+	"van_respawn": ["Clouds scatter, then gather."],
+	"van_levelup": ["My magic grows."],
+	"van_skill": ["Freeze them all!"],
+	"hac_select": ["Hắc Phong here!", "Name the enemy!", "The shadows await!"],
+	"hac_move": ["Swift as wind!", "Going now!"],
+	"hac_respawn": ["Not finished yet!"],
+	"hac_levelup": ["My blades are sharper!"],
+	"hac_skill": ["You won't see me coming!"],
 	"reinf": ["Militia, reporting in!"],
 	"wave": ["The enemy comes! Hold the walls!"],
 }
@@ -113,6 +137,27 @@ const VOICE_LINES_VI := {
 	"hero_move": ["Tiến lên!", "Theo ta!", "Ta đi ngay!"],
 	"hero_respawn": ["Ta đã trở lại!"],
 	"hero_levelup": ["Sức mạnh dâng trào!"],
+	"hero_skill": ["Xem đao của ta!"],
+	"nguyet_select": ["Nỏ của ta sẵn sàng!", "Tên đã lắp sẵn!", "Mục tiêu ở đâu?"],
+	"nguyet_move": ["Ta đi ngay!", "Giữ khoảng cách!"],
+	"nguyet_respawn": ["Ta lại đứng dậy!"],
+	"nguyet_levelup": ["Ta bắn chuẩn hơn rồi!"],
+	"nguyet_skill": ["Mưa tên, trút xuống!"],
+	"son_select": ["Ta đứng vững ở đây!", "Khiên này không vỡ!", "Để ta đứng chắn!"],
+	"son_move": ["Tránh đường!", "Ta tới đây!"],
+	"son_respawn": ["Núi đá không đổ!"],
+	"son_levelup": ["Da ta cứng như đá!"],
+	"son_skill": ["Đất rung lên!"],
+	"van_select": ["Ta đang nghe đây.", "Gió mây nghe ta.", "Ta đây, chớ vội."],
+	"van_move": ["Ta đi đây.", "Theo làn mây."],
+	"van_respawn": ["Mây tan rồi mây lại tụ."],
+	"van_levelup": ["Phép ta mạnh thêm."],
+	"van_skill": ["Đóng băng tất cả!"],
+	"hac_select": ["Hắc Phong đây!", "Chỉ tên kẻ địch!", "Bóng tối chờ lệnh!"],
+	"hac_move": ["Nhanh như gió!", "Đi ngay!"],
+	"hac_respawn": ["Chưa xong đâu!"],
+	"hac_levelup": ["Lưỡi dao bén hơn rồi!"],
+	"hac_skill": ["Không kịp thấy ta đâu!"],
 	"reinf": ["Dân quân tới đây!"],
 	"wave": ["Giặc tới! Giữ thành!"],
 }
@@ -125,8 +170,3 @@ const ABIL := {
 # Bố cục giao diện (khung 960×640)
 const BTN_SPEED := Vector2(882, 30)
 const BTN_PAUSE := Vector2(930, 30)
-const ABTN := [
-	{"id": "hero", "p": Vector2(42, 594)},
-	{"id": "meteor", "p": Vector2(104, 594)},
-	{"id": "reinf", "p": Vector2(166, 594)},
-]

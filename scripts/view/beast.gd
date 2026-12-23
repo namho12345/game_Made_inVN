@@ -1,5 +1,5 @@
 extends Node3D
-## Sói và dơi: lưới dựng bằng code, khung xương nhỏ, dáng chạy và vỗ cánh tính bằng công thức.
+## Sói, dơi và thuồng luồng: lưới dựng bằng code, khung xương nhỏ, dáng chạy và vỗ cánh tính bằng công thức.
 
 const Kit = preload("res://scripts/view/mesh_kit.gd")
 const V = preload("res://scripts/view/view3d.gd")
@@ -7,6 +7,7 @@ const V = preload("res://scripts/view/view3d.gd")
 const KINDS := {
 	"wolf": {"scale": 0.92, "fur": Color("#6f7687"), "mane": Color("#454a5c"), "eye": Color(1.0, 0.75, 0.2, 0.1)},
 	"wolfking": {"scale": 1.95, "fur": Color("#4c3f52"), "mane": Color("#8f2430"), "eye": Color(1.0, 0.25, 0.15, 0.1)},
+	"serpent": {"scale": 1.55, "fur": Color("#3f7f70"), "mane": Color("#d9a53c"), "eye": Color(1.0, 0.7, 0.15, 0.0)},
 	"bat": {"scale": 0.95, "fur": Color("#4c3a63"), "mane": Color("#8a4a78"), "eye": Color(1.0, 0.35, 0.2, 0.1)},
 }
 ## [tên, xương cha, vị trí]
@@ -15,6 +16,10 @@ const WOLF := [["body", -1, Vector3(0, 0.44, -0.22)], ["chest", 0, Vector3(0, 0.
 	["fl", 1, Vector3(0.10, 0.42, 0.14)], ["fl2", 6, Vector3(0.10, 0.22, 0.13)], ["fr", 1, Vector3(-0.10, 0.42, 0.14)], ["fr2", 8, Vector3(-0.10, 0.22, 0.13)],
 	["bl", 0, Vector3(0.10, 0.42, -0.28)], ["bl2", 10, Vector3(0.10, 0.22, -0.34)], ["br", 0, Vector3(-0.10, 0.42, -0.28)], ["br2", 12, Vector3(-0.10, 0.22, -0.34)]]
 const BAT := [["body", -1, Vector3(0, 0, 0)], ["l1", 0, Vector3(0.10, 0.05, 0)], ["l2", 1, Vector3(0.40, 0.09, 0)], ["r1", 0, Vector3(-0.10, 0.05, 0)], ["r2", 3, Vector3(-0.40, 0.09, 0)]]
+
+## Thân (0) → cổ → đầu → hàm, rồi tám đốt đuôi.
+const SERPENT := [["body", -1, Vector3(0, 0.17, 0)], ["neck1", 0, Vector3(0, 0.34, 0.24)], ["neck2", 1, Vector3(0, 0.66, 0.36)], ["head", 2, Vector3(0, 0.96, 0.40)], ["jaw", 3, Vector3(0, 0.95, 0.50)],
+	["t1", 0, Vector3(0, 0.15, -0.22)], ["t2", 5, Vector3(0, 0.14, -0.44)], ["t3", 6, Vector3(0, 0.13, -0.66)], ["t4", 7, Vector3(0, 0.11, -0.87)], ["t5", 8, Vector3(0, 0.09, -1.06)], ["t6", 9, Vector3(0, 0.07, -1.24)], ["t7", 10, Vector3(0, 0.05, -1.40)]]
 
 static var _cache := {}
 
@@ -29,7 +34,7 @@ var _t := 0.0
 
 func setup(k: String) -> void:
 	kind = k
-	var bones: Array = BAT if k == "bat" else WOLF
+	var bones: Array = {"bat": BAT, "serpent": SERPENT}.get(k, WOLF)
 	sk = Skeleton3D.new()
 	for q in bones:
 		sk.add_bone(q[0])
@@ -43,6 +48,8 @@ func setup(k: String) -> void:
 		var kit := Kit.new(5)
 		if k == "bat":
 			_bat(kit, KINDS[k])
+		elif k == "serpent":
+			_serpent(kit, KINDS[k])
 		else:
 			_wolf(kit, KINDS[k])
 		_cache[k] = [kit.mesh(V.toon(), true), sk.create_skin_from_rest_transforms()]
@@ -73,6 +80,9 @@ func tick(dt: float, speed: float) -> void:
 	if kind == "bat":
 		_tick_bat(dt)
 		return
+	if kind == "serpent":
+		_tick_serpent(dt, speed)
+		return
 	if _dead >= 0.0:
 		_dead = minf(1.0, _dead + dt * 3.4)
 		var k := ease(_dead, 0.5)
@@ -102,6 +112,27 @@ func tick(dt: float, speed: float) -> void:
 		var a: float = ph + o[1]
 		_rot(o[0], -sin(a) * 0.85 * run)
 		_rot(o[0] + 1, maxf(0.0, cos(a)) * 1.05 * run * (1.0 if o[0] < 10 else 0.9))
+
+
+## Trườn: sóng chạy dọc đuôi, cổ vươn cao đung đưa, đớp thì bổ đầu xuống.
+func _tick_serpent(dt: float, speed: float) -> void:
+	if _dead >= 0.0:
+		_dead = minf(1.0, _dead + dt * 1.1)
+		var k := ease(_dead, 2.2)
+		_rot(1, 0.55 * k, 0.0, 0.5 * k)
+		_rot(2, 0.75 * k, 0.0, 0.5 * k)
+		_rot(3, 0.25 * k, 0.4 * k)
+		_rot(4, 0.6 * k)
+		return
+	ph = fposmod(ph + dt * (1.5 + speed * 3.2), TAU)
+	var lunge := sin(_bite * PI)
+	_rot(0, 0.0, sin(ph) * 0.12)
+	_rot(1, 0.30 * lunge - 0.05, sin(ph + 0.9) * 0.12)
+	_rot(2, 0.75 * lunge - 0.06 + sin(_t * 1.7) * 0.05, sin(ph + 1.7) * 0.10)
+	_rot(3, -0.30 * lunge + sin(_t * 1.1) * 0.06, sin(_t * 0.9) * 0.16)
+	_rot(4, 0.12 + 0.6 * lunge + 0.06 * sin(_t * 2.3))
+	for i in 7:
+		_rot(5 + i, 0.0, sin(ph - i * 0.85) * (0.26 + i * 0.03))
 
 
 func _tick_bat(dt: float) -> void:
@@ -178,6 +209,54 @@ static func _wolf(k: Kit, q: Dictionary) -> void:
 		var foot := Vector3(top.x, 0.035, knee.z + (0.06 if back else 0.01))
 		k.rod(knee, foot, 0.036, 0.028, fur.darkened(0.12), 7)
 		k.ball(foot + Vector3(0, -0.005, 0.025), Vector3(0.042, 0.032, 0.06), fur.darkened(0.25), 7)
+
+
+static func _serpent(k: Kit, q: Dictionary) -> void:
+	var skin: Color = q.fur
+	var gold: Color = q.mane
+	var belly := Color("#cfc48f")
+	var r := [0.185, 0.165, 0.135, 0.0, 0.0, 0.18, 0.168, 0.150, 0.128, 0.100, 0.070, 0.040]
+	var link := func(bone: int, a: Vector3, b: Vector3, ra: float, rb: float):
+		k.bone = bone
+		k.rod(a, b, ra, rb, k.jit(skin, 0.06), 12)
+		k.ball(a, Vector3.ONE * ra * 1.01, skin, 11, 0.0, skin.darkened(0.12))
+		var mid := a.lerp(b, 0.5)
+		var d := (b - a).normalized()
+		var up := Vector3(0, 1, 0) if absf(d.y) < 0.75 else Vector3(0, 0, -1)
+		var rm := (ra + rb) / 2.0
+		# vảy bụng và vây lưng
+		k.rod(a - up * ra * 0.30, b - up * rb * 0.30, ra * 0.84, rb * 0.84, belly, 10)
+		for z in 2:
+			var o: Vector3 = a.lerp(b, 0.25 + z * 0.5) + up * rm * 0.9
+			k.tri(o - d * 0.075, o + d * 0.075, o + up * rm * 0.95 + (d * -0.10 if d.z < 0.0 else d * -0.08), gold, mid + Vector3(0.4, 0, 0))
+	var P := SERPENT
+	link.call(0, P[0][2], P[1][2], r[0], r[1])
+	link.call(1, P[1][2], P[2][2], r[1], r[2])
+	link.call(2, P[2][2], P[3][2], r[2], 0.12)
+	link.call(0, P[0][2], P[5][2], r[0], r[5])
+	for i in range(5, 11):
+		link.call(i, P[i][2], P[i + 1][2], r[i], r[i + 1])
+	k.bone = 11
+	k.rod(P[11][2], P[11][2] + Vector3(0, 0.0, -0.18), 0.04, 0.0, skin, 8)
+	for s in [-1.0, 1.0]:
+		k.tri(P[11][2] + Vector3(0, 0, -0.05), P[11][2] + Vector3(s * 0.17, 0.03, -0.30), P[11][2] + Vector3(0, 0.02, -0.22), gold, Vector3(0, -1, 0))
+	# đầu
+	var h: Vector3 = P[3][2]
+	k.bone = 3
+	k.ball(h + Vector3(0, 0.05, 0.02), Vector3(0.165, 0.135, 0.18), skin, 12, 0.02, skin.darkened(0.15))
+	k.box(h + Vector3(0, 0.035, 0.21), Vector3(0.20, 0.10, 0.26), skin.lightened(0.05), 0.04, 0.8)
+	k.ball(h + Vector3(0, 0.085, 0.33), Vector3(0.075, 0.045, 0.045), skin.darkened(0.2), 8)
+	for s in [-1.0, 1.0]:
+		k.ball(h + Vector3(s * 0.105, 0.105, 0.13), Vector3(0.042, 0.038, 0.034), q.eye, 8)
+		k.tube([h + Vector3(s * 0.09, 0.15, -0.04), h + Vector3(s * 0.17, 0.30, -0.14), h + Vector3(s * 0.16, 0.42, -0.30)], 0.040, 0.006, Color("#efe2bd"), 6)
+		k.tube([h + Vector3(s * 0.08, 0.05, 0.32), h + Vector3(s * 0.24, 0.10, 0.40), h + Vector3(s * 0.34, -0.02, 0.34), h + Vector3(s * 0.36, -0.18, 0.24)], 0.016, 0.003, gold, 5)
+		for i in 3:
+			k.tri(h + Vector3(s * 0.12, 0.10 - i * 0.07, -0.02), h + Vector3(s * 0.12, 0.02 - i * 0.07, 0.0), h + Vector3(s * 0.33, 0.12 - i * 0.10, -0.18), gold.darkened(0.1 * i), h + Vector3(0, 0, 0.5))
+		for i in 2:
+			k.rod(h + Vector3(s * (0.07 - i * 0.02), 0.0, 0.29 - i * 0.09), h + Vector3(s * (0.07 - i * 0.02), -0.075, 0.30 - i * 0.09), 0.014, 0.0, Color("#fbf6e6"), 5)
+	k.bone = 4
+	k.box(h + Vector3(0, -0.055, 0.17), Vector3(0.16, 0.045, 0.27), belly, 0.02, 0.95)
+	k.box(h + Vector3(0, -0.035, 0.19), Vector3(0.10, 0.02, 0.20), Color("#b8404a"), 0.008)
 
 
 static func _bat(k: Kit, q: Dictionary) -> void:

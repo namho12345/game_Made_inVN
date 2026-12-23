@@ -6,6 +6,7 @@ extends Node2D
 const Data = preload("res://scripts/data.gd")
 const Waves = preload("res://scripts/waves.gd")
 const Levels = preload("res://scripts/levels.gd")
+const Heroes = preload("res://scripts/heroes.gd")
 const GamePath = preload("res://scripts/path_data.gd")
 const Tower = preload("res://scripts/tower.gd")
 const Enemy = preload("res://scripts/enemy.gd")
@@ -20,7 +21,7 @@ const Audio = preload("res://scripts/audio.gd")
 const Save = preload("res://scripts/save.gd")
 const Sprites = preload("res://scripts/sprites.gd")
 
-## "menu" | "levels" | "play"
+## "menu" | "levels" | "heroes" | "play"
 var screen := "menu"
 var loading := true
 var level := -1
@@ -51,8 +52,13 @@ var t := 0.0
 ## -1: chờ gọi đợt đầu · -2: đang sinh quái · -3: hết đợt · >= 0: đếm ngược tới đợt sau
 var countdown := -1.0
 var menu: Dictionary = {}
-var hero_sel := false
+## Tướng đang được chọn để ra lệnh đi (null = không).
+var hero_sel = null
+## Bảng nâng chiêu đang mở cho tướng nào.
+var skill_panel = null
+## "" | "meteor" | "reinf" | "skill" (chiêu của `caster`, đang chờ bấm chỗ thả)
 var ability := ""
+var caster = null
 var rally_tower = null
 var cd := {"meteor": 0.0, "reinf": 0.0}
 var speed := 1
@@ -60,7 +66,12 @@ var paused := false
 var over := false
 var win := false
 var shake := 0.0
-var hero
+## Thông báo lớn giữa màn hình: {"text", "life"}
+var notice := {}
+## Số giây tới lần núi lửa phun kế tiếp.
+var erupt_t := 0.0
+## Hai tướng của ván này.
+var heroes: Array = []
 ## Chuột trên khung giao diện và điểm tương ứng trên mặt đất.
 var mouse := Vector2.ZERO
 var mouse_ground := Vector2.ZERO
@@ -179,20 +190,30 @@ func new_game() -> void:
 	t = 0.0
 	countdown = -1.0
 	menu = {}
-	hero_sel = false
+	hero_sel = null
+	skill_panel = null
 	ability = ""
+	caster = null
 	rally_tower = null
 	cd = {"meteor": 0.0, "reinf": 0.0}
 	paused = false
 	over = false
 	win = false
 	shake = 0.0
+	notice = {}
+	erupt_t = map.erupt.every * 0.6 if map.has("erupt") else 0.0
+	view.flood = false
 	_end_t = 0.0
 	view.set_zoom(1.0)
 	fx.clear()
-	hero = Unit.new()
-	hero.setup_hero(self, map.hero)
-	add_unit(hero)
+	heroes = []
+	var ids := Heroes.clean_pick(save.heroes, save.total_stars())
+	for i in ids.size():
+		var h = Unit.new()
+		var along: Vector2 = paths[0].dir_at(near_path(map.hero).d)
+		h.setup_hero(self, ids[i], map.hero + along * (20.0 if i == 0 else -20.0))
+		heroes.append(h)
+		add_unit(h)
 
 
 static func alive(o) -> bool:
@@ -233,7 +254,7 @@ func say(key: String, who) -> void:
 	_last_say_ms = now
 	var idx := randi() % lines.size()
 	var life := maxf(1.8, sfx.speak(key, idx) + 0.3)
-	speech = [{"text": lines[idx], "who": who, "up": 1.15 if who == hero else 2.3, "life": life}]
+	speech = [{"text": lines[idx], "who": who, "up": 1.15 if heroes.has(who) else 2.3, "life": life}]
 
 
 func add_unit(u) -> void:
@@ -256,16 +277,70 @@ func start_wave() -> void:
 	if bonus > 0:
 		gold += bonus
 		fx.text(at, "+%d vàng" % bonus, Color("#ffd84a"), 1.2)
+	_set_tide()
+	var turn := detour(wave)
 	for g in Waves.WAVES[level][wave]:
 		var lanes := Waves.lanes(g, paths.size())
 		for k in g.n:
-			spawn_queue.append({"t": t + g.d + k * g.i, "type": g.t, "wave": wave, "path": lanes[k % lanes.size()]})
+			var lane: int = lanes[k % lanes.size()]
+			spawn_queue.append({"t": t + g.d + k * g.i, "type": g.t, "wave": wave, "path": turn.get(lane, lane)})
 	spawn_queue.sort_custom(func(a, b): return a.t < b.t)
 	wave += 1
 	countdown = -2.0
 	sfx.play("horn", 0.5, 0.0)
 	if wave == 1:
-		say("wave", hero)
+		say("wave", heroes[0])
+
+
+## Đợt idx (tính từ 0) có ngập không; trả về {ngả ngập: ngả đi thay}, rỗng nếu khô.
+func detour(idx: int) -> Dictionary:
+	if not map.has("flood") or not map.flood.waves.has(idx + 1):
+		return {}
+	return {map.flood.lane: map.flood.to}
+
+
+## Đổi mực nước khi gọi đợt mới.
+func _set_tide() -> void:
+	var up := not detour(wave).is_empty()
+	if up == view.flood:
+		return
+	view.flood = up
+	notice = {"text": "Nước dâng! %s bị ngập, quái đi vòng %s" % [map.flood.name.capitalize().substr(0, 1) + map.flood.name.substr(1), map.flood.alt] if up else "Nước rút! Quái lại đi qua %s" % map.flood.name, "life": 4.0}
+	sfx.play("summon", 0.0, 0.0)
+
+
+## Điểm p có đang nằm dưới nước dâng không (quái lội qua thì chậm lại).
+func in_flood(p: Vector2) -> bool:
+	return view.flood and map.has("ford") and Geometry2D.get_closest_point_to_segment(p, map.ford[0], map.ford[1]).distance_to(p) < 36.0
+
+
+## Núi lửa: định kỳ ném đá xuống các ngả đường, chỗ rơi hiện vòng đỏ báo trước.
+func _volcano(dt: float) -> void:
+	if not map.has("erupt") or enemies.is_empty():
+		return
+	erupt_t -= dt
+	if erupt_t > 0.0:
+		return
+	var q: Dictionary = map.erupt
+	erupt_t = q.every
+	for i in q.n:
+		var pt = paths[i % paths.size()]
+		var at: Vector2 = pt.pos_at(randf_range(130.0, pt.total - 150.0)) + Vector2(randf_range(-14, 14), randf_range(-14, 14))
+		at = at.clamp(Vector2(60, 70), Vector2(900, 590))
+		projectiles.append({"k": "lava", "to": at, "t": -q.warn - i * 0.3, "T": 0.8, "dmg": q.dmg[0] + wave * q.dmg[1], "R": q.r, "dtype": "true"})
+	notice = {"text": "Núi lửa phun! Tránh xa các vòng đỏ", "life": 3.5}
+	shake = maxf(shake, 8.0)
+	sfx.play("meteor_boom", 0.0, 0.05, -2.0)
+	fx.crater(View3D.PEAK, 4.6 * View3D.PEAK_S - 0.5)
+
+
+## Quỷ Lửa gục thì nổ, làm bỏng lính và tướng đứng gần.
+func imp_burst(e) -> void:
+	fx.explosion(e.position, e.def.burst[0], true)
+	sfx.play("boom", 0.12, 0.1, -5.0)
+	for u in units:
+		if not u.dead and u.position.distance_to(e.position) <= e.def.burst[0]:
+			u.hurt(e.def.burst[1])
 
 
 func spawn_enemy(kind: String, wave_idx: int, path_idx := 0):
@@ -285,6 +360,9 @@ func summon(by, kind: String, d: float) -> void:
 
 func on_enemy_killed(e) -> void:
 	gold += e.gold
+	for h in heroes:
+		if not h.dead and h.position.distance_to(e.position) < Heroes.XP_NEAR:
+			h.gain_xp(e.gold * 0.8 * Heroes.XP_MUL[level])
 	fx.text(e.position, "+%d" % e.gold, Color("#ffd84a"), e.up() + 0.6)
 	fx.burst(e.position, e.col, 10, 110.0, e.up())
 	fx.smoke(e.position, 2.0 if e.def.get("big", false) else 1.0, e.up() * 0.6)
@@ -447,7 +525,7 @@ func _lightning(tw, first, dr: Array) -> void:
 func explode(p: Vector2, q: Dictionary) -> void:
 	var R: float = q.R
 	for e in enemies:
-		if e.dead or e.flying:
+		if e.dead or e.flying or (q.k == "lava" and e.def.get("fireproof", false)):
 			continue
 		var dd: float = p.distance_to(e.position)
 		if dd <= R:
@@ -457,13 +535,21 @@ func explode(p: Vector2, q: Dictionary) -> void:
 					e.burn(q.burn, 4.0)
 				if q.get("stun", 0.0) > 0.0:
 					e.stun(q.stun)
+	if q.k == "lava":
+		for u in units:
+			if not u.dead and p.distance_to(u.position) <= R:
+				u.hurt(map.erupt.ally)
 	var hot: bool = q.k != "shell"
 	fx.explosion(p, R, hot)
-	sfx.play("meteor_boom" if q.k == "meteor" else "boom", 0.08 if q.k == "meteor" else 0.12)
-	shake = maxf(shake, {"meteor": 7.0, "ball": 4.5}.get(q.k, 2.5))
+	sfx.play("meteor_boom" if q.k == "meteor" or q.k == "lava" else "boom", 0.08 if q.k == "meteor" else 0.12)
+	shake = maxf(shake, {"meteor": 7.0, "lava": 6.0, "ball": 4.5}.get(q.k, 2.5))
 
 
 func cast_ability(id: String, p: Vector2) -> void:
+	if id == "skill":
+		if caster != null:
+			caster.cast(p)
+		return
 	if cd[id] > 0.0:
 		return
 	cd[id] = Data.ABIL[id].cd
@@ -492,6 +578,10 @@ func _process(delta: float) -> void:
 		return
 	mouse = get_global_mouse_position()
 	mouse_ground = view.to_logic(mouse)
+	if not notice.is_empty() and not paused:
+		notice.life -= delta
+		if notice.life <= 0.0:
+			notice = {}
 	for sp in speech:
 		sp.life = sp.life - delta
 	speech = speech.filter(func(sp): return sp.life > 0.0 and is_instance_valid(sp.who))
@@ -552,6 +642,7 @@ func step(dt: float) -> void:
 			countdown = 0.0
 			start_wave()
 
+	_volcano(dt)
 	for e in enemies:
 		if not e.dead:
 			e.update(dt)
@@ -603,16 +694,19 @@ func _update_projectiles(dt: float) -> void:
 			else:
 				p.p = p.p + to / dd * s
 			if p.k == "bolt" or p.k == "ice":
-				fx.trail(p.p, lerpf(p.h0, p.h1, p.k01), Color("#7fe3ff") if p.k == "bolt" else Color("#cfefff"))
+				fx.trail(p.p, lerpf(p.h0, p.h1, p.k01), Color("#cfefff") if p.k == "ice" else Color("#7fe3ff"))
 		else:
 			p.t = p.t + dt
-			if p.k == "meteor" and p.t > 0.0 and p.t < p.T:
+			if (p.k == "meteor" or p.k == "lava") and p.t > 0.0 and p.t < p.T:
 				fx.meteor_trail(meteor_at(p), 1.0)
 			elif p.k == "fire":
 				fx.meteor_trail(shell_at(p), 0.55)
 			if p.t >= p.T:
 				done = true
-				explode(p.to, p)
+				if p.k == "rain":
+					_rain_hit(p)
+				else:
+					explode(p.to, p)
 		if done:
 			stage.drop(p)
 		else:
@@ -631,7 +725,13 @@ func _hit(p: Dictionary, e) -> void:
 				q.hurt(p.dmg if q == e else p.dmg * 0.4, "magic")
 		return
 	if alive(e):
-		e.hurt(p.dmg, p.dtype, p.get("pierce", 0.0))
+		var by = p.get("by")
+		if by != null and is_instance_valid(by):
+			by.strike(e, p.dmg, p.dtype, p.pierce)
+			if p.jump > 0:
+				_jump(p, e)
+		else:
+			e.hurt(p.dmg, p.dtype, p.get("pierce", 0.0))
 		if p.k == "bolt":
 			sfx.play("crystal_hit", 0.06, 0.1, -5.0)
 		else:
@@ -643,6 +743,33 @@ func _hit(p: Dictionary, e) -> void:
 		for q in enemies:
 			if not q.dead and q != e and q.position.distance_to(p.lp) < 34.0:
 				q.hurt(p.dmg * 0.5, p.dtype, p.pierce)
+
+
+## Tia phép của Bạch Vân nảy sang con quái gần nhất chưa trúng.
+func _jump(p: Dictionary, from) -> void:
+	var hit: Array = p.get("hit", []) + [from]
+	var best = null
+	for e in enemies:
+		if e.dead or e.d < 0.0 or hit.has(e):
+			continue
+		var dd: float = e.position.distance_to(from.position)
+		if dd < 95.0 and (best == null or dd < best.position.distance_to(from.position)):
+			best = e
+	if best != null:
+		projectiles.append({"k": "bolt", "p": from.position, "lp": best.position, "h0": from.up(), "h1": best.up(), "tgt": best, "spd": 420.0,
+			"dmg": p.dmg * 0.7, "dtype": p.dtype, "gone": 0.0, "k01": 0.0, "pierce": 0.0, "by": p.by, "jump": p.jump - 1, "hit": hit})
+
+
+## Một mũi trong Mưa Tên cắm xuống.
+func _rain_hit(p: Dictionary) -> void:
+	fx.dust(p.to, 2, 5.0)
+	sfx.play("arrow", 0.07, 0.15, -8.0)
+	for e in enemies:
+		if not e.dead and e.d > 0.0 and e.position.distance_to(p.to) <= p.R:
+			if is_instance_valid(p.by):
+				p.by.strike(e, p.dmg, p.dtype, p.pierce)
+			else:
+				e.hurt(p.dmg, p.dtype, p.pierce)
 
 
 ## Vị trí 3D (mét) của đạn bay vòng cung.
@@ -695,16 +822,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				save.store()
 				sfx.set_volumes(save.sfx_vol, save.music_vol)
 			KEY_ESCAPE:
-				if menu.is_empty() and ability == "" and not hero_sel and rally_tower == null:
+				if menu.is_empty() and ability == "" and hero_sel == null and skill_panel == null and rally_tower == null:
 					toggle_pause()
 				else:
 					cancel_modes()
-			KEY_1:
-				_press_ability("hero")
-			KEY_2:
-				_press_ability("meteor")
-			KEY_3:
-				_press_ability("reinf")
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
+				var B := action_buttons()
+				if event.keycode - KEY_1 < B.size():
+					press_action(B[event.keycode - KEY_1])
+			KEY_Q:
+				toggle_skills(heroes[0])
+			KEY_W:
+				toggle_skills(heroes[-1])
 			KEY_F:
 				speed = 2 if speed == 1 else 1
 			KEY_ENTER:
@@ -722,7 +851,8 @@ func toggle_pause() -> void:
 
 func cancel_modes() -> void:
 	ability = ""
-	hero_sel = false
+	hero_sel = null
+	skill_panel = null
 	menu = {}
 	rally_tower = null
 
@@ -795,30 +925,69 @@ func wave_buttons() -> Array:
 	if not can_call_wave():
 		return []
 	var out := []
-	for i in Waves.entries(level, wave, paths.size()):
+	for i in Waves.entries(level, wave, paths.size(), detour(wave)):
 		var c := scr(paths[i].pos_at(0.0), 0.5)
 		out.append(Vector2(clampf(c.x, 34.0, Data.W - 34.0), clampf(c.y, 84.0, Data.H - 120.0)))
 	return out
 
 
-func _press_ability(id: String) -> void:
-	menu = {}
-	rally_tower = null
-	if id == "hero":
-		if hero.dead:
-			sfx.play("denied", 0.15, 0.0)
-			return
-		hero_sel = not hero_sel
-		ability = ""
-		sfx.play("select")
-		if hero_sel:
-			say("hero_select", hero)
-	elif cd[id] <= 0.0:
-		ability = "" if ability == id else id
-		hero_sel = false
-		sfx.play("select")
-	else:
+## Hàng nút góc trái dưới, trái sang phải trùng với phím 1–6: mỗi tướng một nút chân dung và một nút chiêu, rồi hai phép chung.
+func action_buttons() -> Array:
+	var out := []
+	var x := 40.0
+	for h in heroes:
+		out.append({"id": "hero", "h": h, "p": Vector2(x, 594)})
+		out.append({"id": "skill", "h": h, "p": Vector2(x + 58, 594)})
+		x += 126.0
+	for id in ["meteor", "reinf"]:
+		out.append({"id": id, "h": null, "p": Vector2(x, 594)})
+		x += 58.0
+	return out
+
+
+## Nút nhỏ mở bảng nâng chiêu, nằm trên chân dung tướng.
+func skill_tab(h) -> Rect2:
+	return Rect2(15.0 + 126.0 * heroes.find(h), 524, 108, 34)
+
+
+## Ba dòng chiêu trong bảng nâng chiêu.
+func skill_rows() -> Array:
+	return [Rect2(18, 356, 318, 50), Rect2(18, 408, 318, 50), Rect2(18, 460, 318, 50)]
+
+
+func toggle_skills(h) -> void:
+	var open: bool = skill_panel != h
+	cancel_modes()
+	skill_panel = h if open else null
+	sfx.play("menu_open", 0.05, 0.03)
+
+
+func select_hero(h) -> void:
+	var on: bool = hero_sel != h and not h.dead
+	if h.dead:
 		sfx.play("denied", 0.15, 0.0)
+	cancel_modes()
+	if on:
+		hero_sel = h
+		sfx.play("select")
+		say(h.hdef.voice + "_select", h)
+
+
+func press_action(b: Dictionary) -> void:
+	if b.id == "hero":
+		select_hero(b.h)
+		return
+	var ready: bool = b.h.can_cast() if b.id == "skill" else cd[b.id] <= 0.0
+	var again: bool = ability == b.id and caster == b.h
+	cancel_modes()
+	if not ready:
+		sfx.play("denied", 0.15, 0.0)
+	elif b.id == "skill" and b.h.hdef.skills[0].aim <= 0.0:
+		b.h.cast(b.h.position)
+	elif not again:
+		ability = b.id
+		caster = b.h
+		sfx.play("select")
 
 
 ## Tháp hoặc ô đất dưới con trỏ (s: điểm trên khung giao diện).
@@ -858,10 +1027,23 @@ func click(s: Vector2) -> void:
 			else:
 				sfx.play("denied", 0.15, 0.0)
 			return
-	for b in Data.ABTN:
-		if s.distance_to(b.p) <= 27.0:
-			_press_ability(b.id)
+	for h in heroes:
+		if skill_tab(h).has_point(s):
+			toggle_skills(h)
 			return
+	for b in action_buttons():
+		if s.distance_to(b.p) <= 27.0:
+			press_action(b)
+			return
+	if skill_panel != null:
+		var rows := skill_rows()
+		for i in 3:
+			if rows[i].has_point(s):
+				if not skill_panel.learn(i):
+					sfx.play("denied", 0.15, 0.0)
+				return
+		skill_panel = null
+		return
 	for w in wave_buttons():
 		if s.distance_to(w) <= 26.0:
 			start_wave()
@@ -876,15 +1058,12 @@ func click(s: Vector2) -> void:
 			try_rally(rally_tower, p)
 		rally_tower = null
 		return
-	if not hero.dead and s.distance_to(scr(hero.position, 0.45)) < 26.0 * px_at(hero.position):
-		hero_sel = not hero_sel
-		menu = {}
-		sfx.play("select")
-		if hero_sel:
-			say("hero_select", hero)
-		return
+	for h in heroes:
+		if not h.dead and s.distance_to(scr(h.position, 0.45)) < 26.0 * px_at(h.position):
+			select_hero(h)
+			return
 	var q = slot_at(s)
-	if q != null and not hero_sel:
+	if q != null and hero_sel == null:
 		if not menu.is_empty() and menu.p == q.p:
 			menu = {}
 		elif q.tower != null:
@@ -898,8 +1077,9 @@ func click(s: Vector2) -> void:
 	if not menu.is_empty():
 		menu = {}
 		return
-	if hero_sel and not hero.dead:
-		hero.order_move(Vector2(clampf(p.x, 15.0, Data.W - 15.0), clampf(p.y, 40.0, Data.H - 15.0)))
-		hero_sel = false
-		fx.mark(hero.home)
-		say("hero_move", hero)
+	if hero_sel != null and not hero_sel.dead:
+		var h = hero_sel
+		h.order_move(Vector2(clampf(p.x, 15.0, Data.W - 15.0), clampf(p.y, 40.0, Data.H - 15.0)))
+		hero_sel = null
+		fx.mark(h.home)
+		say(h.hdef.voice + "_move", h)

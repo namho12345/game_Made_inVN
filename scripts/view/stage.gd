@@ -17,8 +17,8 @@ var _shots := {}      # đạn → nút 3D
 var _headless := DisplayServer.get_name() == "headless"
 var _t := 0.0
 var _flag: Node3D
-## Chỗ đầu tướng khi nằm ngất (INF = chưa có).
-var hero_head := Vector3.INF
+## Chỗ đầu từng tướng khi nằm ngất: id thực thể → vị trí 3D.
+var heads := {}
 
 
 func clear() -> void:
@@ -35,6 +35,7 @@ func clear() -> void:
 	_towers.clear()
 	_shots.clear()
 	trails.clear()
+	heads.clear()
 
 
 ## Đạn đã nổ / trúng đích: bỏ hình.
@@ -64,7 +65,7 @@ static func yaw_of(d: Vector2) -> float:
 
 
 func _unit_key(u) -> String:
-	return "soldier_%d" % u.tower.look() if u.kind == "soldier" else u.kind
+	return "soldier_%d" % u.tower.look() if u.kind == "soldier" else (u.hdef.look if u.kind == "hero" else u.kind)
 
 
 func _spawn(id: int, key: String, at: Vector2, face: float, size: float) -> Dictionary:
@@ -116,7 +117,7 @@ func _sync_actors(dt: float) -> void:
 				seen[id] = true
 				if dt > 0.0:
 					r.a.tick_fainted(dt)
-				hero_head = r.a.head_at()
+				heads[id] = r.a.head_at()
 			continue
 		seen[id] = true
 		var key := _unit_key(u)
@@ -134,6 +135,9 @@ func _sync_actors(dt: float) -> void:
 		if game.alive(u.target):
 			face = yaw_of(u.target.position - u.position)
 		_move(r, u, dt, face, 0.0, -1.0)
+		if u.kind == "hero" and r.skill != u.skill_n:
+			r.skill = u.skill_n
+			r.a.act(Actor.MOVES[r.a.key].skill, 1.6)
 	for id in _actors.keys():
 		if not seen.has(id):
 			var o: Dictionary = _actors[id]
@@ -168,10 +172,10 @@ func _move(r: Dictionary, o, dt: float, face: float, up: float, spd: float) -> v
 	r.a.tick(dt, V.flat(o.position, r.h + up), v * V.PX, face)
 	if r.atk != o.atk_n:
 		r.atk = o.atk_n
-		var hero: bool = r.a.key == "hero"
+		var hero: bool = o.get("kind") == "hero"
 		r.a.swing(hero and o.atk_n % 4 == 0)
-		if hero or r.a.key == "soldier_4" or r.a.key == "king":
-			game.fx.slash(r.a.position + Vector3(0, 0.45 * r.a.scl / 0.6, 0), face, 0.95 * r.a.scl / 0.6, Color(0.7, 1.0, 1.0) if hero else Color(1.0, 0.85, 0.8))
+		if (hero and o.range_a <= 0.0) or r.a.key == "soldier_4" or r.a.key == "king":
+			game.fx.slash(r.a.position + Vector3(0, 0.45 * r.a.scl / 0.6, 0), face, 0.95 * r.a.scl / 0.6, Color(o.hdef.col) if hero else Color(1.0, 0.85, 0.8))
 	if r.hit != o.hit_n:
 		r.hit = o.hit_n
 		r.a.flash()
@@ -264,7 +268,7 @@ func _animate(tw, r: Dictionary, dt: float) -> void:
 
 func _shot_mesh(k: String) -> Mesh:
 	match k:
-		"arrow", "heavy":
+		"arrow", "heavy", "rain":
 			var big := k == "heavy"
 			return V.model("shot_" + k, func(m):
 				var c := Color("#c8954e") if not big else Color("#7a2018")
@@ -293,7 +297,7 @@ func _shot_mesh(k: String) -> Mesh:
 func _sync_shots(dt: float) -> void:
 	trails.clear()
 	for p in game.projectiles:
-		if p.k == "meteor" and p.t <= 0.0:
+		if (p.k == "meteor" or p.k == "rain" or p.k == "lava") and p.t <= 0.0:
 			continue
 		var n = p.get("node")
 		var fresh: bool = n == null
@@ -309,8 +313,14 @@ func _sync_shots(dt: float) -> void:
 			at = game.view.at(p.p, 0.0)
 			var a0: float = game.view.ground(p.p)
 			at.y = a0 + lerpf(p.h0, p.h1, p.k01) + arc
-		elif p.k == "meteor":
+		elif p.k == "meteor" or p.k == "lava":
 			at = game.meteor_at(p)
+		elif p.k == "rain":
+			at = game.view.at(p.to, 0.1) + Vector3(-1.2, 6.0, 0.8) * (1.0 - clampf(p.t / p.T, 0.0, 1.0))
+			n.basis = Basis.looking_at(Vector3(-1.2, 6.0, 0.8).normalized())
+			n.position = at
+			trails.append([at, at + Vector3(-0.2, 1.0, 0.13), 0.03, Color(0.8, 0.85, 1.0, 0.7)])
+			continue
 		else:
 			at = game.shell_at(p)
 		var mv: Vector3 = at - n.position
@@ -368,17 +378,23 @@ func _sync_ground() -> void:
 			add.call(game.mouse_ground, 16.0, 2.0, blue)
 			flag_at = rt.rally
 		if game.ability != "":
-			add.call(game.mouse_ground, Data.ABIL[game.ability].r, 2.0, Color(1.0, 0.55, 0.2, 1.0) if game.ability == "meteor" else blue)
-		elif game.hero_sel:
+			var R: float = game.caster.hdef.skills[0].aim if game.ability == "skill" else Data.ABIL[game.ability].r
+			add.call(game.mouse_ground, R, 2.0, Color(1.0, 0.55, 0.2, 1.0) if game.ability == "meteor" else blue)
+		elif game.hero_sel != null:
 			add.call(game.mouse_ground, 14.0, 2.0, warm)
-		if game.hero_sel and not game.hero.dead:
-			add.call(game.hero.position, 21.0, 2.0, Color(1.0, 0.85, 0.3, 1.0))
+		var h = game.hero_sel if game.hero_sel != null else game.skill_panel
+		if h != null and not h.dead:
+			add.call(h.position, 21.0, 2.0, Color(1.0, 0.85, 0.3, 1.0))
+			if h.range_a > 0.0:
+				add.call(h.position, h.range_a, 0.0, warm)
 		elif game.menu.is_empty() and game.ability == "" and rt == null:
 			var s = game.slot_at(game.mouse)
 			if s != null:
 				add.call(s.p, 29.0, 0.0, warm)
 	for q in game.projectiles:
-		if q.k == "meteor" and q.t > 0.0:
+		if q.k == "lava" and q.t <= 0.0:
+			add.call(q.to, q.R, 0.0, Color(1.0, 0.22, 0.1, 0.65 + 0.35 * sin(_t * 10.0)))
+		if (q.k == "meteor" or q.k == "lava") and q.t > 0.0:
 			add.call(q.to, 12.0 + 26.0 * q.t / q.T, 1.0, Color(0.1, 0.02, 0.0, 0.75 * q.t / q.T))
 	for q in game.fx.rings:
 		var a: float = q.life / q.ttl

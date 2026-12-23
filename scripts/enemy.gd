@@ -88,7 +88,7 @@ func is_stopped() -> bool:
 func speed() -> float:
 	if stun_t > 0.0:
 		return 0.0
-	return spd * (1.0 - slow_k if slow_t > 0.0 else 1.0) * (1.4 if haste_t > 0.0 else 1.0)
+	return spd * (1.0 - slow_k if slow_t > 0.0 else 1.0) * (1.4 if haste_t > 0.0 else 1.0) * (0.5 if not flying and not def.get("wade", false) and game.in_flood(position) else 1.0)
 
 
 func hurt(amount: float, dtype: String, pierce := 0.0) -> void:
@@ -109,6 +109,8 @@ func hurt(amount: float, dtype: String, pierce := 0.0) -> void:
 	if hp <= 0.0:
 		dead = true
 		game.on_enemy_killed(self)
+		if def.has("burst"):
+			game.imp_burst(self)
 
 
 func slow(k: float, sec: float) -> void:
@@ -117,6 +119,8 @@ func slow(k: float, sec: float) -> void:
 
 
 func burn(dps: float, sec: float) -> void:
+	if def.get("fireproof", false):
+		return
 	burn_dps = maxf(dps, burn_dps if burn_t > 0.0 else 0.0)
 	burn_t = sec
 
@@ -145,7 +149,9 @@ func update(dt: float) -> void:
 			game.sfx.play(ATTACK_SFX.get(snd, "atk_stab"), 0.08, 0.1, -4.0)
 			if snd == "goblin" or snd == "orc" or snd == "shaman":
 				game.sfx.play("shield_block" if randf() < 0.6 else "clash", 0.06, 0.1, -4.0)
-			blocker.hurt(randi_range(atk[0], atk[1]))
+			blocker.hurt(randi_range(atk[0], atk[1]), self)
+			if dead:
+				return
 	if not stopped:
 		d += speed() * dt
 		if snd == "ogre" and stun_t <= 0.0:
@@ -155,6 +161,8 @@ func update(dt: float) -> void:
 				game.sfx.play("stomp", 0.3, 0.05, -3.0)
 				game.shake = maxf(game.shake, 1.2)
 				game.fx.dust(position, 5)
+	if def.has("regen"):
+		hp = minf(max_hp, hp + float(def.regen) * dt)
 	if def.has("heal"):
 		_try_heal(dt)
 	if d > 40.0 and stun_t <= 0.0 and (def.has("summon") or def.has("stomp")):

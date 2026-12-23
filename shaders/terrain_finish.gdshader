@@ -31,8 +31,8 @@ void fragment() {
 		float side = dot(w, vec2(0.8, 0.6));
 		float lay = noise(vec2(side * 0.7, h * 7.0));
 		float crack = noise(vec2(side * 5.0, h * 1.3 + 9.0));
-		vec3 ra = theme == 0 ? vec3(0.45, 0.35, 0.24) : (theme == 1 ? vec3(0.33, 0.36, 0.33) : vec3(0.42, 0.46, 0.55));
-		vec3 rb = theme == 0 ? vec3(0.74, 0.62, 0.46) : (theme == 1 ? vec3(0.60, 0.62, 0.55) : vec3(0.68, 0.73, 0.83));
+		vec3 ra = theme == 0 ? vec3(0.45, 0.35, 0.24) : (theme == 4 ? vec3(0.15, 0.135, 0.145) : theme == 1 || theme == 3 ? vec3(0.33, 0.36, 0.33) : vec3(0.42, 0.46, 0.55));
+		vec3 rb = theme == 0 ? vec3(0.74, 0.62, 0.46) : (theme == 4 ? vec3(0.37, 0.32, 0.315) : theme == 1 || theme == 3 ? vec3(0.60, 0.62, 0.55) : vec3(0.68, 0.73, 0.83));
 		vec3 rock = mix(ra, rb, clamp(lay * 0.75 + crack * 0.4 - 0.08, 0.0, 1.0));
 		rock *= 1.0 - 0.2 * smoothstep(0.30, 0.18, crack);
 		c = mix(c, rock, steep);

@@ -25,6 +25,10 @@ LOUDNESS = -13.0  # LUFS, ngang với các tiếng khác trong game
 # nhóm -> giọng, tốc độ đọc, cao độ (1 = giữ nguyên), kiểu hậu kỳ
 CAST = {
     "hero": ("M1", 1.0, 1.0, "hall"),
+    "nguyet": ("F1", 1.05, 1.0, "near"),
+    "son": ("M5", 0.95, 0.92, "hall"),
+    "van": ("M4", 0.92, 1.0, "magic"),
+    "hac": ("M3", 1.12, 1.0, "near"),
     "archer": ("M1", 1.12, 1.09, "near"),
     "barracks": ("M2", 1.05, 1.0, "army"),
     "artillery": ("M5", 1.0, 0.97, "near"),
@@ -39,6 +43,10 @@ SEEDS = {
     "barracks_select_2": 2, "barracks_upgrade_0": 2, "mage_build_0": 3, "mage_build_1": 3,
     "mage_select_1": 2, "mage_upgrade_0": 4, "artillery_build_1": 2, "artillery_select_0": 3,
     "artillery_select_1": 2, "artillery_select_2": 3, "hero_select_0": 4, "hero_select_1": 2,
+    "hac_select_0": 3, "nguyet_select_1": 2, "nguyet_levelup_0": 2, "son_select_1": 3,
+    "son_move_1": 2, "son_levelup_0": 3, "son_skill_0": 2, "van_move_0": 2,
+    "van_move_1": 2, "van_levelup_0": 2, "nguyet_select_0": 2, "son_select_0": 2,
+    "van_select_0": 2, "hac_select_1": 3, "hac_move_0": 2, "hac_levelup_0": 2,
 }
 # máy hay đọc lệch dấu từ đứng đầu câu: đọc kèm một câu mồi rồi cắt bỏ phần mồi
 LEAD = "Tất cả nghe đây. "
@@ -46,6 +54,7 @@ LED = {
     "archer_build_0", "archer_build_1", "archer_select_1", "archer_upgrade_0",
     "artillery_select_0", "artillery_select_1", "artillery_select_2", "artillery_upgrade_0",
     "hero_select_1", "mage_select_2",
+    "van_move_0", "van_select_1",
 }
 
 TRIM = ("silenceremove=start_periods=1:start_threshold=-55dB,areverse,"

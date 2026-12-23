@@ -148,8 +148,8 @@ static func rock(k: Kit, snow := false) -> void:
 
 ## Núi đá vôi dựng đứng có cây bụi trên đỉnh.
 static func karst(k: Kit, theme: int) -> void:
-	var lo := Color("#7b7c72") if theme < 2 else Color("#68728a")
-	var hi := Color("#c3c0ae") if theme < 2 else Color("#eef4ff")
+	var lo: Color = [Color("#7b7c72"), Color("#7b7c72"), Color("#68728a"), Color("#5f665c"), Color("#2b2628")][theme]
+	var hi: Color = [Color("#c3c0ae"), Color("#c3c0ae"), Color("#eef4ff"), Color("#9aa08a"), Color("#6b5a55")][theme]
 	for q in [[0.0, 0.0, 1.0, 3.6], [0.85, 0.25, 0.72, 2.5], [-0.8, 0.2, 0.66, 2.1], [0.2, 0.7, 0.6, 1.5]]:
 		var h: float = q[3]
 		var r: float = q[2]
@@ -169,10 +169,100 @@ static func karst(k: Kit, theme: int) -> void:
 				var t := float(i) / rows
 				var col := k.jit(lo.lerp(hi, 0.25 + 0.65 * t * (0.6 + 0.4 * sin(s * 2.3 + ph))), 0.09)
 				k.quad(ring.call(i, s), ring.call(i + 1, s), ring.call(i + 1, s + 1), ring.call(i, s + 1), col, ctr)
-		if theme < 2:
+		if theme < 2 or theme == 3:
 			for z in 7:
 				var a := k.rnd(0, TAU)
 				k.ball(Vector3(q[0] + cos(a) * r * k.rnd(0.0, 0.62), h - k.rnd(0.32, 0.62), q[1] + sin(a) * r * k.rnd(0.0, 0.62)), Vector3.ONE * k.rnd(0.16, 0.32) * r * 1.3, Color("#44572f"), 8, 0.1, Color("#838c4f"), true)
+
+
+## Cây đước: rễ chống xoè trên bùn, tán thấp và rậm.
+static func mangrove(k: Kit) -> void:
+	var bark := Color("#5d4a37")
+	for i in 9:
+		var a := TAU * i / 9.0 + k.rnd(-0.2, 0.2)
+		var d := Vector3(cos(a), 0, sin(a))
+		var r := k.rnd(0.32, 0.52)
+		k.tube([d * r - Vector3(0, 0.05, 0), d * r * 0.86 + Vector3(0, 0.22, 0), d * r * 0.42 + Vector3(0, 0.42, 0), Vector3(0, 0.56, 0)], 0.022, 0.045, k.jit(bark, 0.12), 5)
+	k.rod(Vector3(0, 0.46, 0), Vector3(0.05, 0.95, 0.02), 0.085, 0.06, bark, 7)
+	for i in 4:
+		var a := i * TAU / 4.0 + 0.6
+		k.rod(Vector3(0.03, 0.80, 0), Vector3(cos(a) * 0.36, 1.08, sin(a) * 0.36), 0.045, 0.02, bark, 5)
+	for q in [[0.0, 1.22, 0.0, 0.40], [-0.38, 1.08, 0.12, 0.29], [0.38, 1.10, -0.05, 0.30], [0.05, 1.06, 0.38, 0.28], [-0.05, 1.08, -0.38, 0.28]]:
+		_leafy(k, Vector3(q[0], q[1], q[2]), q[3] * k.rnd(0.92, 1.1), k.jit(Color("#3f5636"), 0.09), 58, 0.13)
+	# rêu rủ
+	for i in 10:
+		var a := k.rnd(0, TAU)
+		var p := Vector3(cos(a) * k.rnd(0.3, 0.6), 0.96, sin(a) * k.rnd(0.3, 0.6))
+		k.rod(p, p - Vector3(0, k.rnd(0.16, 0.34), 0), 0.022, 0.003, Color("#7d8a5a"), 4)
+
+
+## Cây chết khô; ember: than còn đỏ ở đầu cành.
+static func dead_tree(k: Kit, bark: Color, ember := false) -> void:
+	var top := Vector3(k.rnd(-0.08, 0.08), 0.86, k.rnd(-0.08, 0.08))
+	k.rod(Vector3.ZERO, top * Vector3(0.5, 0.55, 0.5), 0.10, 0.075, bark, 7)
+	k.rod(top * Vector3(0.5, 0.55, 0.5), top, 0.075, 0.045, bark, 7)
+	for i in 5:
+		var a := TAU * i / 5.0
+		k.rod(Vector3(cos(a) * 0.2, -0.02, sin(a) * 0.2), Vector3(0, 0.16, 0), 0.02, 0.06, bark.darkened(0.15), 5)
+	for i in 7:
+		var a := i * 2.4 + k.rnd(-0.3, 0.3)
+		var y := 0.42 + i * 0.075
+		var d := Vector3(cos(a), k.rnd(0.35, 0.9), sin(a)).normalized()
+		var l := k.rnd(0.34, 0.58)
+		var o := top * (y / 0.86)
+		var m := o + d * l * 0.6
+		var e := o + d * l + Vector3(0, k.rnd(0.02, 0.14), 0)
+		k.rod(o, m, 0.038, 0.024, k.jit(bark, 0.1), 5)
+		k.rod(m, e, 0.024, 0.004, k.jit(bark, 0.1), 5)
+		var s := d.cross(Vector3.UP).normalized()
+		k.rod(m, m + (d + s * k.rnd(-1.0, 1.0)).normalized() * l * 0.42, 0.017, 0.003, bark, 4)
+		if ember and i % 2 == 0:
+			k.ball(e, Vector3.ONE * 0.026, Color(1.0, 0.45, 0.1, 0.0), 6)
+
+
+## Cụm sậy cao mọc ở mép nước.
+static func reed(k: Kit) -> void:
+	for i in 12:
+		var a := k.rnd(0, TAU)
+		var b := Vector3(cos(a), 0, sin(a)) * k.rnd(0.02, 0.16)
+		var t := b * 1.7 + Vector3(0, k.rnd(0.42, 0.72), 0)
+		k.rod(b, t, 0.011, 0.006, k.jit(Color("#7d8347"), 0.14), 4)
+		if i % 2:
+			k.rod(t - Vector3(0, 0.02, 0), t + Vector3(0, 0.10, 0), 0.022, 0.018, k.jit(Color("#6b4527"), 0.1), 6)
+		else:
+			_blade(k, b.lerp(t, 0.5), Vector3(cos(a), 0.8, sin(a)).normalized(), 0.3, 0.014, k.jit(Color("#8b9350"), 0.12), 0.8)
+
+
+## Cột đá ba-dan sáu cạnh, khe còn đỏ.
+static func basalt(k: Kit) -> void:
+	for q in [[0.0, 0.0, 0.62], [0.20, 0.05, 0.42], [-0.19, 0.07, 0.48], [0.08, 0.20, 0.30], [-0.10, -0.18, 0.36], [0.17, -0.16, 0.24]]:
+		var c := k.jit(Color("#3b3537"), 0.12)
+		k.lathe(Vector3(q[0], -0.05, q[1]), [[0.115, 0.0, c.darkened(0.25)], [0.11, q[2], c], [0.0, float(q[2]) + 0.012, c.lightened(0.18)]], 6, true)
+	k.ball(Vector3(0.0, -0.03, 0.02), Vector3(0.36, 0.045, 0.34), Color(1.0, 0.36, 0.06, 0.25), 10, 0.1)
+
+
+## Ngọn núi lửa ở hậu cảnh: sườn đá xẻ rãnh, miệng rực lửa, dung nham chảy xuống.
+static func volcano(k: Kit) -> void:
+	var seg := 26
+	var rows := 9
+	var H := 4.6
+	var ring := func(i: int, s: int) -> Vector3:
+		var t := float(i) / rows
+		var a := TAU * s / seg
+		var r := lerpf(4.3, 1.05, pow(t, 0.62)) * (1.0 + 0.07 * sin(a * 7.0) * (1.0 - t * 0.5) + 0.05 * sin(a * 3.0 + 1.0))
+		return Vector3(cos(a) * r, H * t + 0.12 * sin(a * 5.0) * t, sin(a) * r)
+	for i in rows:
+		for s in seg:
+			var t := float(i) / rows
+			var a := TAU * (s + 0.5) / seg
+			var c := k.jit(Color("#2d2729").lerp(Color("#6a5550"), 0.15 + 0.5 * t + 0.25 * maxf(0.0, sin(a * 7.0))), 0.10)
+			if (s == 5 or s == 6 or s == 9) and t > (0.1 if s != 9 else 0.45):
+				c = Color(1.0, 0.16 + 0.16 * t, 0.02, 0.62)
+			k.quad(ring.call(i, s), ring.call(i + 1, s), ring.call(i + 1, s + 1), ring.call(i, s + 1), c, Vector3(0, H * (i + 0.3) / rows, 0))
+	for s in seg:
+		var a0 := TAU * s / seg
+		var a1 := TAU * (s + 1) / seg
+		k.tri(Vector3(0, H - 0.25, 0), Vector3(cos(a1) * 1.05, H, sin(a1) * 1.05), Vector3(cos(a0) * 1.05, H, sin(a0) * 1.05), Color(1.0, 0.36, 0.05, 0.5), Vector3(0, H - 3.0, 0))
 
 
 static func bush(k: Kit, base: Color) -> void:

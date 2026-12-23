@@ -16,12 +16,21 @@ const FOV := 26.0
 ## Đường rộng thêm mỗi bên từng này đơn vị (nửa bề ngang gốc là 25).
 const ROAD_EXTRA := 11.0
 const DIST := 36.5
+const WATER := -7.0
+const WATER_LOW := -10.5
+const WATER_HIGH := -1.7
+## Núi lửa ở hậu cảnh: chỗ đứng và cỡ.
+var _lotus: Array[MeshInstance3D] = []   # sen nổi theo mực nước
+const PEAK := Vector2(765, 22)
+const PEAK_S := 0.52
 
 ## Bảng màu ánh sáng theo chủ đề bản đồ.
 const MOOD := [
 	{"sun": Color("#ffedc4"), "sun_e": 1.12, "amb": Color("#a9c8ee"), "amb_e": 0.46, "sky": Color("#bfe0ee"), "fog": Color("#e4e2d3"), "fog_d": 0.010},
 	{"sun": Color("#ffe2a8"), "sun_e": 1.05, "amb": Color("#8fbcc9"), "amb_e": 0.46, "sky": Color("#b6cac0"), "fog": Color("#bdc9b9"), "fog_d": 0.016},
 	{"sun": Color("#fff0dc"), "sun_e": 0.86, "amb": Color("#9db8ea"), "amb_e": 0.44, "sky": Color("#cfdcf0"), "fog": Color("#d5e1f4"), "fog_d": 0.016},
+	{"sun": Color("#ffe9b8"), "sun_e": 0.92, "amb": Color("#86a9a4"), "amb_e": 0.50, "sky": Color("#93a596"), "fog": Color("#a0b09c"), "fog_d": 0.02},
+	{"sun": Color("#ffc79a"), "sun_e": 1.10, "amb": Color("#a08cae"), "amb_e": 0.55, "sky": Color("#5a3a3c"), "fog": Color("#7a4a42"), "fog_d": 0.016},
 ]
 
 static var _bakes := {}
@@ -45,6 +54,10 @@ var _ground_mat: ShaderMaterial
 var _zoom_now := 1.0
 var _pan_now := Vector2.ZERO
 var _headless := false
+var _water: MeshInstance3D
+## Mực nước (đơn vị logic): bình thường và lúc dâng. Chỉ đầm lầy có nước dâng.
+var flood := false
+var _level := WATER
 
 
 static func toon(wind := 0.0, glow := 0.0) -> ShaderMaterial:
@@ -146,6 +159,13 @@ func _place_camera(k: float) -> void:
 	cam.rotation = Vector3(-a, 0, 0)
 
 
+## Đưa máy quay tới đích ngay, bỏ đoạn lướt.
+func settle() -> void:
+	drift = false
+	_drift_k = 0.0
+	_place_camera(1.0)
+
+
 func set_zoom(z: float, focus := Vector2.INF) -> void:
 	zoom = clampf(z, 1.0, 2.2)
 	if focus != Vector2.INF and zoom > 1.0:
@@ -178,6 +198,12 @@ func set_decals(v: PackedVector4Array, c: PackedVector4Array) -> void:
 
 func _process(delta: float) -> void:
 	_drift_t += delta
+	if _water != null and map.has("ford"):
+		_level = move_toward(_level, WATER_HIGH if flood else WATER_LOW, delta * 3.2)
+		_water.position.y = _level * PX
+		for l in _lotus:
+			l.position.y = _level * PX
+		_water.mesh.material.set_shader_parameter("level", _level)
 	_place_camera(1.0 - exp(-delta * 9.0))
 
 
@@ -248,6 +274,9 @@ func _params(m: ShaderMaterial) -> void:
 	sl.resize(20)
 	m.set_shader_parameter("slots", sl)
 	m.set_shader_parameter("theme", map.theme)
+	if map.has("ford"):
+		var fd: Array = map.ford
+		m.set_shader_parameter("ford", Vector4(fd[0].x, fd[0].y, fd[1].x, fd[1].y))
 	m.set_shader_parameter("road_extra", ROAD_EXTRA)
 	m.set_shader_parameter("region_pos", REGION.position)
 	m.set_shader_parameter("region_size", REGION.size)
@@ -342,10 +371,17 @@ func _terrain() -> void:
 		wmat.set_shader_parameter("ice", 1.0)
 		wmat.set_shader_parameter("deep", Color("#7fb6df"))
 		wmat.set_shader_parameter("shallow", Color("#c8e6f7"))
+	elif map.theme == 3:
+		wmat.set_shader_parameter("deep", Color("#2f463a"))
+		wmat.set_shader_parameter("shallow", Color("#75805a"))
+	elif map.theme == 4:
+		wmat.set_shader_parameter("lava", 1.0)
+		wmat.set_shader_parameter("flow", Vector2(0.0, 0.22))
 	wm.material = wmat
 	var wi := MeshInstance3D.new()
 	wi.mesh = wm
-	wi.position = flat(REGION.get_center(), -7.0 * PX)
+	wi.position = flat(REGION.get_center(), WATER * PX)
+	_water = wi
 	wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(wi)
 
@@ -446,6 +482,16 @@ func _scenery() -> void:
 				kinds.append([model("bamboo%d" % i, Props.bamboo, 0.012, 21 + i), 1.05])
 			kinds.append([model("tree1", func(k): Props.round_tree(k, Color("#4a653f")), 0.012, 31), 1.05])
 			kinds.append([model("banana", Props.banana, 0.03, 6), 0.95])
+		3:
+			for i in 3:
+				kinds.append([model("mangrove%d" % i, Props.mangrove, 0.008, 51 + i), 1.05])
+			kinds.append([model("dead_swamp", func(k): Props.dead_tree(k, Color("#6b6152")), 0.0, 55), 1.15])
+			kinds.append([model("reed", Props.reed, 0.05, 56), 1.1])
+		4:
+			for i in 3:
+				kinds.append([model("dead_ash%d" % i, func(k): Props.dead_tree(k, Color("#332c2d"), i > 0), 0.0, 61 + i), 1.2])
+			for i in 2:
+				kinds.append([model("basalt%d" % i, Props.basalt, 0.0, 65 + i), 1.35])
 		_:
 			for i in 2:
 				kinds.append([model("pine%d" % i, func(k): Props.pine(k, true), 0.006, 41 + i), 1.1])
@@ -455,17 +501,19 @@ func _scenery() -> void:
 		lots.append([])
 	var used := []
 	for i in 9000:
-		if used.size() >= (230 if th == 1 else 170):
+		if used.size() >= [170, 230, 170, 210, 130][th]:
 			break
 		var p := Vector2(rng.randf_range(-190, 1150), rng.randf_range(-330, 770))
 		var s := rng.randf_range(0.78, 1.18)
 		var inside := p.x > 0 and p.x < 960 and p.y > 0 and p.y < 640
 		if _road_near(p) < 50.0 or _road_near(p - Vector2(0, 45)) < 34.0 or _slot_near(p) < 66.0 or _slot_near(p - Vector2(0, 55)) < 50.0 or _water_near(p) < 30.0:
 			continue
+		if th == 4 and p.distance_to(PEAK) < 105.0:
+			continue
 		if p.distance_to(map.gate[0]) < 125.0 or used.any(func(q): return q.distance_to(p) < (44.0 if inside else 32.0)):
 			continue
 		var h := ground(p)
-		if h < 0.05 or absf(ground(p + Vector2(9, 0)) - h) > 0.14 or absf(ground(p + Vector2(0, 9)) - h) > 0.14:
+		if h < (0.02 if th == 3 else 0.05) or absf(ground(p + Vector2(9, 0)) - h) > 0.14 or absf(ground(p + Vector2(0, 9)) - h) > 0.14:
 			continue
 		if th == 0 and inside and h > 0.45 and rng.randf() < 0.55:
 			continue
@@ -479,6 +527,8 @@ func _scenery() -> void:
 	# núi đá vôi làm hậu cảnh
 	for q in [[-60, -60, 0.8], [40, -120, 1.1], [330, -70, 0.7], [520, -130, 1.2], [600, -60, 0.6], [905, -100, 1.1], [1060, -20, 0.9], [-150, 330, 0.8]]:
 		var kp := Vector2(q[0], q[1])
+		if th == 4 and kp.distance_to(PEAK) < 190.0:
+			continue   # chỗ của ngọn núi lửa
 		if _road_near(kp) > 95.0:
 			place(model("karst%d_%d" % [th, int(q[0]) % 3], func(k): Props.karst(k, th), 0.0, int(q[0]) % 3 + 9), kp, rng.randf() * TAU, q[2], -0.3)
 
@@ -500,17 +550,17 @@ func _scenery() -> void:
 			key = "tuft"
 		if key == "rice" and (th != 0 or h < 0.4):
 			continue
-		if th == 2 and key != "rock" and rng.randf() < 0.72:
+		if (th == 2 or th == 4) and key != "rock" and rng.randf() < (0.72 if th == 2 else 0.86):
 			continue
 		if key == "rock":
 			s *= rng.randf_range(0.5, 1.0)
 		bits[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), flat(p, h - 0.005)))
-	var gc: Color = [Color("#8b8d4b"), Color("#667645"), Color("#9a9878")][th]
-	_many(model("rock%d" % th, func(k): Props.rock(k, th == 2), 0.0, 3), bits.rock)
-	_many(model("bush%d" % th, func(k): Props.bush(k, [Color("#69763d"), Color("#4b633e"), Color("#dfe9f8")][th]), 0.02, 4), bits.bush)
+	var gc: Color = [Color("#8b8d4b"), Color("#667645"), Color("#9a9878"), Color("#6d7a45"), Color("#7a5f4a")][th]
+	_many(model("rock%d" % th, Props.basalt if th == 4 else (func(k): Props.rock(k, th == 2)), 0.0, 3), bits.rock)
+	_many(model("bush%d" % th, func(k): Props.bush(k, [Color("#69763d"), Color("#4b633e"), Color("#dfe9f8"), Color("#4d5f38"), Color("#5a4038")][th]), 0.02, 4), bits.bush)
 	_many(model("tuft%d" % th, func(k): Props.tuft(k, gc), 0.9, 5), bits.tuft, false)
 	_many(model("tuftb%d" % th, func(k): Props.tuft(k, gc.lightened(0.16)), 0.9, 6), bits.tuft2, false)
-	var fc := [Color("#ffd94a"), Color("#ff8db0"), Color("#fdfaf0")]
+	var fc := [Color("#ffd94a"), Color("#ff8db0"), Color("#fdfaf0")] if th != 4 else [Color("#ff9a3a"), Color("#e0503a"), Color("#ffc46a")]
 	for i in 3:
 		_many(model("fl%d_%d" % [th, i], func(k): Props.tuft(k, gc, fc[i]), 0.5, 7 + i), bits["f%d" % i], false)
 	_many(model("rice", Props.rice, 0.7, 8), bits.rice, false)
@@ -533,3 +583,17 @@ func _scenery() -> void:
 			place(model("hut", Props.hut), Vector2(q[0], q[1]), q[2], 1.05)
 		for q in [[400, 300, true], [412, 90, false], [408, 440, true], [396, 350, false]]:
 			place(model("lotus%s" % q[2], func(k): Props.lotus(k, q[2]), 0.0, 5), Vector2(q[0], q[1]), rng.randf() * TAU, 1.0).position.y = -7.0 * PX
+	elif th == 3:
+		for q in [[395, 212, true], [440, 205, false], [420, 390, true], [385, 402, false], [450, 398, true], [105, 336, true], [925, 535, true], [900, 45, false]]:
+			_lotus.append(place(model("lotus%s" % q[2], func(k): Props.lotus(k, q[2]), 0.0, 5), Vector2(q[0], q[1]), rng.randf() * TAU, 1.0))
+		for i in 90:
+			# sậy viền quanh mép nước
+			var w: Array = map.water[i % map.water.size()]
+			var p: Vector2 = w[0].lerp(w[1], rng.randf()) + Vector2.from_angle(rng.randf() * TAU) * (float(w[2]) + rng.randf_range(4.0, 14.0))
+			if _road_near(p) > 32.0 and _slot_near(p) > 48.0 and _water_near(p) > 0.0:
+				bits.f0.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.05)), at(p, -0.02)))
+		_many(model("reed", Props.reed, 0.05, 56), bits.f0.slice(-60))
+		if _clear_at(Vector2(840, 150)):
+			place(model("hut", Props.hut), Vector2(840, 150), -0.7, 1.0)
+	elif th == 4:
+		place(model("volcano", Props.volcano), PEAK, 0.35, PEAK_S, -0.4)

@@ -17,6 +17,8 @@ var _glow: MultiMesh
 var _chip: MultiMesh
 var _bolts: Array = []
 var _slashes: Array = []
+## Vệt lướt: {a, b, life, ttl, col}
+var _dashes: Array = []
 var _streak: ImmediateMesh
 var _light: OmniLight3D
 
@@ -71,7 +73,7 @@ func _multi(mesh: Mesh, sh: Shader) -> MultiMesh:
 
 
 func clear() -> void:
-	for a in [parts, rings, texts, scorches, _bolts, _slashes]:
+	for a in [parts, rings, texts, scorches, _bolts, _slashes, _dashes]:
 		a.clear()
 
 
@@ -112,6 +114,17 @@ func meteor_trail(p: Vector3, size: float) -> void:
 	_add("glow", p + _dir() * 0.1, _dir() * 0.4, randf_range(0.25, 0.45) * size, 0.35, cols.pick_random(), 0.0, -0.5)
 	if randf() < 0.5:
 		_add("soft", p, _dir() * 0.3, randf_range(0.16, 0.3) * size, 0.7, Color(0.28, 0.24, 0.23, 0.6))
+
+
+## Miệng núi lửa phụt khói lửa.
+func crater(p: Vector2, up: float) -> void:
+	var o: Vector3 = game.view.at(p, up)
+	for i in 34:
+		var d := _dir()
+		_add("glow", o, Vector3(d.x * 1.6, randf_range(2.5, 6.0), d.z * 1.6), randf_range(0.3, 0.7), randf_range(0.6, 1.3), Color("#ff8a2a") if i % 2 else Color("#ffd060"), 5.0, -0.4)
+	for i in 22:
+		var d := _dir()
+		_add("soft", o + d * 0.4, Vector3(d.x * 0.9, randf_range(1.2, 3.2), d.z * 0.9), randf_range(0.6, 1.1), randf_range(1.4, 2.6), Color(0.24, 0.20, 0.20, 0.8), 0.0, 1.2)
 
 
 func muzzle(p: Vector2, up: float) -> void:
@@ -182,6 +195,11 @@ func slash(at: Vector3, yaw: float, r: float, col: Color) -> void:
 	_slashes.append({"p": at, "yaw": yaw, "r": r, "life": 0.24, "ttl": 0.24, "col": col, "tilt": randf_range(-0.35, 0.35)})
 
 
+## Vệt sáng nối hai điểm, cho chiêu Lướt Bóng.
+func streak(a: Vector2, b: Vector2, col: Color) -> void:
+	_dashes.append({"a": game.view.at(a, 0.4), "b": game.view.at(b, 0.4), "life": 0.3, "ttl": 0.3, "col": col})
+
+
 func update(dt: float) -> void:
 	var keep := []
 	for q in parts:
@@ -196,7 +214,7 @@ func update(dt: float) -> void:
 		q.p = q.p + v * dt
 		keep.append(q)
 	parts = keep
-	for a in [rings, texts, scorches, _bolts, _slashes]:
+	for a in [rings, texts, scorches, _bolts, _slashes, _dashes]:
 		for i in range(a.size() - 1, -1, -1):
 			a[i].life = a[i].life - dt
 			if a[i].life <= 0.0:
@@ -241,7 +259,7 @@ func _flush(mm: MultiMesh, buf: PackedFloat32Array, n: int) -> void:
 func _draw_streaks() -> void:
 	_streak.clear_surfaces()
 	var trails: Array = game.stage.trails if game.stage != null and is_instance_valid(game.stage) else []
-	if _bolts.is_empty() and _slashes.is_empty() and trails.is_empty():
+	if _bolts.is_empty() and _slashes.is_empty() and _dashes.is_empty() and trails.is_empty():
 		return
 	var eye: Vector3 = game.view.cam.global_basis.z
 	_streak.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -250,6 +268,9 @@ func _draw_streaks() -> void:
 		for i in b.pts.size() - 1:
 			_ribbon(b.pts[i], b.pts[i + 1], eye, b.w * 2.6, b.w * 2.6, Color(0.55, 0.35, 1.0, a * 0.45), Color(0.55, 0.35, 1.0, a * 0.45))
 			_ribbon(b.pts[i], b.pts[i + 1], eye, b.w, b.w, Color(1, 0.97, 1, a), Color(1, 0.97, 1, a))
+	for q in _dashes:
+		var a: float = q.life / q.ttl
+		_ribbon(q.a, q.b, eye, 0.03 * a, 0.17 * a, Color(q.col, 0.0), Color(q.col, a))
 	for tr in trails:
 		_ribbon(tr[0], tr[1], eye, tr[2], 0.0, tr[3], Color(tr[3], 0.0))
 	for s in _slashes:

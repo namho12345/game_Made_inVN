@@ -1,5 +1,5 @@
 extends RefCounted
-## Ba bản đồ: đường đi, ô tháp, sông hồ, chủ đề. Toạ độ theo mặt phẳng logic 960×640.
+## Năm bản đồ: đường đi, ô tháp, sông hồ, chủ đề. Toạ độ theo mặt phẳng logic 960×640.
 ## Đợt quái và số vàng của từng bản đồ nằm ở waves.gd.
 
 const MAPS := [
@@ -71,5 +71,51 @@ const MAPS := [
 		"hero": Vector2(430, 412),
 		"water": [[Vector2(110, 540), Vector2(170, 560), 46.0]],
 		"gate": [Vector2(925, 240), 1.0], "bridges": [],
+	},
+	{
+		"name": "Đầm Lầy U Minh", "theme": 3,
+		"desc": "Nước dâng rồi rút. Lúc ngập, quái bỏ lối tắt mà đi vòng.",
+		"paths": [
+			# ngả bắc, luôn khô
+			[Vector2(-40, 150), Vector2(150, 150), Vector2(240, 85), Vector2(480, 85), Vector2(590, 150), Vector2(660, 215), Vector2(740, 260), Vector2(830, 260), Vector2(880, 320), Vector2(1000, 320)],
+			# lối giữa, lội qua bùn giữa hai đầm
+			[Vector2(-40, 150), Vector2(150, 150), Vector2(230, 230), Vector2(330, 300), Vector2(500, 300), Vector2(640, 330), Vector2(740, 260), Vector2(830, 260), Vector2(880, 320), Vector2(1000, 320)],
+			# ngả tây nam
+			[Vector2(-40, 470), Vector2(150, 470), Vector2(240, 545), Vector2(470, 545), Vector2(570, 480), Vector2(640, 400), Vector2(640, 330), Vector2(740, 260), Vector2(830, 260), Vector2(880, 320), Vector2(1000, 320)],
+			# từ rừng đước phía nam lên
+			[Vector2(770, 850), Vector2(770, 560), Vector2(740, 470), Vector2(640, 400), Vector2(640, 330), Vector2(740, 260), Vector2(830, 260), Vector2(880, 320), Vector2(1000, 320)]],
+		"slots": [
+			Vector2(130, 88), Vector2(130, 220), Vector2(190, 295), Vector2(285, 184), Vector2(235, 444), Vector2(145, 548),
+			Vector2(305, 484), Vector2(450, 484), Vector2(535, 236), Vector2(575, 380), Vector2(618, 262), Vector2(650, 488),
+			Vector2(685, 566), Vector2(690, 156), Vector2(765, 188), Vector2(765, 344), Vector2(835, 388), Vector2(870, 200)],
+		"hero": Vector2(640, 345),
+		"water": [[Vector2(370, 212), Vector2(455, 212), 36.0], [Vector2(375, 395), Vector2(470, 392), 44.0], [Vector2(80, 330), Vector2(130, 345), 40.0],
+			[Vector2(900, 520), Vector2(960, 560), 46.0], [Vector2(850, 60), Vector2(960, 20), 50.0]],
+		"gate": [Vector2(925, 320), 1.0], "bridges": [],
+		# ford: đoạn đường thấp. flood: ngả nào ngập, quái đổi sang ngả nào, ngập ở những đợt nào.
+		"ford": [Vector2(345, 300), Vector2(480, 300)],
+		"flood": {"lane": 1, "to": 0, "waves": [3, 4, 7, 8, 11, 12, 14], "name": "lối giữa", "alt": "ngả phía bắc"},
+	},
+	{
+		"name": "Hoả Diệm Sơn", "theme": 4,
+		"desc": "Núi lửa phun đá xuống đường. Quái trúng đau, lính cũng đau.",
+		"paths": [
+			[Vector2(1000, 140), Vector2(800, 140), Vector2(720, 210), Vector2(720, 330), Vector2(630, 400), Vector2(470, 400), Vector2(390, 330), Vector2(390, 220), Vector2(300, 150), Vector2(190, 150), Vector2(120, 215), Vector2(80, 300), Vector2(-40, 300)],
+			# từ đông nam
+			[Vector2(1000, 510), Vector2(780, 510), Vector2(630, 400), Vector2(470, 400), Vector2(390, 330), Vector2(390, 220), Vector2(300, 150), Vector2(190, 150), Vector2(120, 215), Vector2(80, 300), Vector2(-40, 300)],
+			# từ khe núi phía nam
+			[Vector2(440, 850), Vector2(440, 560), Vector2(340, 500), Vector2(220, 500), Vector2(150, 420), Vector2(80, 300), Vector2(-40, 300)],
+			# lối tắt từ miệng núi xuống
+			[Vector2(500, -210), Vector2(500, 60), Vector2(390, 220), Vector2(300, 150), Vector2(190, 150), Vector2(120, 215), Vector2(80, 300), Vector2(-40, 300)]],
+		"slots": [
+			Vector2(75, 172), Vector2(75, 420), Vector2(120, 104), Vector2(170, 256), Vector2(200, 88), Vector2(265, 232),
+			Vector2(290, 88), Vector2(345, 400), Vector2(380, 118), Vector2(415, 440), Vector2(460, 304), Vector2(465, 220),
+			Vector2(495, 468), Vector2(600, 464), Vector2(615, 336), Vector2(670, 508), Vector2(735, 400), Vector2(830, 224)],
+		"hero": Vector2(390, 300),
+		"water": [[Vector2(640, -420), Vector2(620, 60), 26.0], [Vector2(620, 60), Vector2(560, 240), 30.0], [Vector2(560, 240), Vector2(545, 275), 44.0],
+			[Vector2(880, 320), Vector2(930, 340), 46.0], [Vector2(250, 330), Vector2(265, 345), 42.0]],
+		"gate": [Vector2(35, 300), -1.0], "bridges": [],
+		# every: bao nhiêu giây phun một lần, n: số tảng đá, warn: báo trước mấy giây
+		"erupt": {"every": 26.0, "n": 5, "warn": 2.6, "r": 52.0, "dmg": [70, 9], "ally": 38.0},
 	},
 ]

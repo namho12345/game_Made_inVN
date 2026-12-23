@@ -9,7 +9,8 @@ uniform int water_n = 0;
 uniform vec2 slots[20];
 uniform int slot_n = 0;
 uniform float road_extra = 0.0;  // đường rộng thêm mỗi bên (so với nửa bề ngang gốc 25)
-uniform int theme = 0;           // 0 ruộng bậc thang, 1 rừng tre, 2 núi tuyết
+uniform int theme = 0;           // 0 ruộng bậc thang, 1 rừng tre, 2 núi tuyết, 3 đầm lầy, 4 núi lửa
+uniform vec4 ford = vec4(-9e3);  // đoạn đường thấp bị ngập khi nước dâng: a.xy, b.xy
 
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 hash2(vec2 p) { return vec2(hash(p), hash(p + 71.7)); }
@@ -44,6 +45,7 @@ float slot_dist(vec2 p) {
 	for (int i = 0; i < slot_n; i++) d = min(d, length(p - slots[i]));
 	return d;
 }
+float ford_near(vec2 p) { return smoothstep(52.0, 30.0, seg_dist(p, ford.xy, ford.zw) + (noise(p * 0.08) - 0.5) * 12.0); }
 // bậc thềm: trả về (độ cao, vị trí trong bậc 0..1, số bậc)
 vec3 terrace(float h, float step_h, float sharp) {
 	float t = h / step_h; float f = fract(t);
@@ -56,22 +58,24 @@ vec4 land(vec2 p) {
 	float sd = slot_dist(p);
 	float n = fbm(p * 0.0085 + float(theme) * 17.0);
 	float open = smoothstep(46.0, 130.0, d) * smoothstep(50.0, 105.0, sd) * smoothstep(12.0, 95.0, wd);
-	float raw = open * (10.0 + n * (theme == 2 ? 105.0 : 80.0));
+	float raw = open * (10.0 + n * (theme == 2 ? 105.0 : (theme == 3 ? 34.0 : (theme == 4 ? 96.0 : 80.0))));
 	// núi phía bắc và hai bên
 	float north = smoothstep(70.0, -330.0, p.y);
-	raw += pow(north, 1.25) * (theme == 2 ? 460.0 : 300.0) * (0.45 + fbm(p * 0.006 + 30.0)) * smoothstep(20.0, 120.0, d) * smoothstep(8.0, 120.0, wd);
+	raw += pow(north, 1.25) * (theme == 2 ? 460.0 : (theme == 3 ? 150.0 : (theme == 4 ? 420.0 : 300.0))) * (0.45 + fbm(p * 0.006 + 30.0)) * smoothstep(20.0, 120.0, d) * smoothstep(8.0, 120.0, wd);
 	float side = max(smoothstep(-20.0, -240.0, p.x), smoothstep(985.0, 1200.0, p.x));
 	raw += side * 130.0 * (0.4 + n) * smoothstep(30.0, 140.0, d);
 	float south = smoothstep(650.0, 800.0, p.y);
 	raw = mix(raw, raw * 0.35, south);
-	float sh = theme == 2 ? 30.0 : (theme == 1 ? 21.0 : 15.0);
+	float sh = theme == 2 || theme == 4 ? 30.0 : (theme == 1 ? 21.0 : 15.0);
 	vec3 t = terrace(raw + (noise(p * 0.03) - 0.5) * 5.0 * open, sh, theme == 0 ? 0.80 : 0.70);
-	float rough = theme == 2 ? 0.45 : 0.12;
+	float rough = theme == 2 ? 0.45 : (theme == 3 ? 0.65 : (theme == 4 ? 0.35 : 0.12));
 	float h = mix(t.x, raw, rough * open + north * 0.25);
 	// lề đường cao hơn lòng đường
 	h = max(h, 0.0) + 6.5 * smoothstep(20.0, 33.0, d + edge_noise(p) * 0.5);
 	// nền phẳng dưới tháp
 	h = mix(h, 8.0, smoothstep(66.0, 38.0, sd) * smoothstep(26.0, 34.0, d));
+	// chỗ lội: thấp hơn đường thường một chút
+	h = mix(h, -7.5, ford_near(p));
 	// lòng sông
 	h = mix(h, -20.0, smoothstep(9.0, -11.0, wd));
 	h += (noise(p * 0.11) - 0.5) * 2.2 * smoothstep(24.0, 50.0, d) * smoothstep(30.0, 60.0, sd);

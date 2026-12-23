@@ -5,6 +5,7 @@ const V = preload("res://scripts/view/view3d.gd")
 const Actor = preload("res://scripts/view/actor.gd")
 const Towers = preload("res://scripts/view/towers3d.gd")
 const Data = preload("res://scripts/data.gd")
+const Heroes = preload("res://scripts/heroes.gd")
 
 const COLS := 8
 const CELL := 128
@@ -23,7 +24,9 @@ func build() -> void:
 			keys.append("%s_%d" % [k, L])
 	for k in Data.ENEMIES:
 		keys.append(k)
-	keys.append("hero")
+	for id in Heroes.ORDER:
+		keys.append(Heroes.HEROES[id].look)
+		keys.append("")   # chừa ô trống vì vũ khí dài thò sang bên
 	keys.append("reinf")
 	var rows := ceili(float(keys.size()) / COLS)
 	var sv := SubViewport.new()
@@ -61,6 +64,8 @@ func build() -> void:
 		var c := i % COLS
 		var r := i / COLS
 		var k: String = keys[i]
+		if k == "":
+			continue
 		_at[k] = Rect2(c * CELL, r * CELL, CELL, CELL)
 		var at := Vector3((c - COLS / 2.0 + 0.5) * M, 0, 0) + up * ((rows / 2.0 - r - 0.5) * M)
 		if i < Data.TOWERS.size() * 5:
@@ -78,7 +83,7 @@ func build() -> void:
 			a.setup(look, Vector3.ZERO, 0.45)
 			a._born = 1.0
 			a.yaw = 0.45
-			a.scl = {"wolf": 2.6, "wolfking": 2.6, "bat": 2.3, "chief": 1.06, "ogre": 0.95, "king": 0.95}.get(k, 1.05)
+			a.scl = {"wolf": 2.6, "wolfking": 2.6, "bat": 2.3, "chief": 1.06, "ogre": 0.95, "king": 0.95, "golem": 0.92, "serpent": 1.15}.get(k, 1.05)
 			a.tick(0.02, at - up * (0.1 if k == "bat" else 1.22), 0.0, 0.45)
 	for i in 3:
 		await RenderingServer.frame_post_draw

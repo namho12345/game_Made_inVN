@@ -1,9 +1,10 @@
 extends SceneTree
 ## Chạy thử tự động (không cần mở editor):
-##   godot --headless --path . --script res://tests/smoke.gd -- 0      (số bản đồ: 0, 1, 2)
+##   godot --headless --path . --script res://tests/smoke.gd -- 0      (số bản đồ: 0 đến 4)
 ## Bấm qua đúng các nút như người chơi, chơi hết bản đồ, thử thua, thử mọi nhánh nâng cấp và mọi màn hình.
 
 const Data = preload("res://scripts/data.gd")
+const Heroes = preload("res://scripts/heroes.gd")
 
 var game
 var frame := 0
@@ -33,6 +34,11 @@ func _process(_delta: float) -> bool:
 		3:
 			_check(game.screen == "menu", "mở game phải vào menu")
 			game.go_screen("levels")
+		5:
+			game.menus._pick_heroes(lv)
+			game.menus._toggle_hero("nguyet")
+			game.menus._toggle_hero("hac")
+			_check(game.save.heroes == ["phong", "nguyet"], "tướng chưa mở khoá thì không chọn được")
 		6:
 			game.start_level(lv)
 		10:
@@ -44,6 +50,8 @@ func _process(_delta: float) -> bool:
 		14:
 			_branches()
 			_hero_faint()
+			_hero_skills()
+			_terrain()
 		16:
 			game.toggle_pause()
 			_check(game.paused, "tạm dừng")
@@ -83,6 +91,7 @@ func _open(s: Dictionary) -> void:
 ## Mọi nút của mọi ô phải nằm trọn trong khung hình và không đè lên nút giao diện khác.
 func _menus_fit() -> void:
 	var g = game
+	g.view.settle()
 	for i in g.slots.size():
 		_open(g.slots[i])
 		_check(not g.menu.is_empty() and g.menu.p == g.slots[i].p, "bấm ô %d phải mở đúng ô đó" % i)
@@ -131,11 +140,11 @@ func _full_run() -> void:
 			g.cast_ability("meteor", g.paths[0].pos_at(300))
 			g.cast_ability("reinf", g.paths[0].pos_at(420))
 		if n == 300:
-			g.click(g.scr(g.hero.position, 0.45))
-			_check(g.hero_sel or g.hero.dead, "chọn tướng")
+			g.press_action(g.action_buttons()[0])
+			_check(g.hero_sel != null or g.heroes[0].dead, "chọn tướng")
 			g.click(g.scr(g.paths[0].pos_at(500)))
 	_check(g.win, "đầy đủ tháp mạnh nhất phải thắng")
-	print("FULL map=%d win=%s lives=%d wave=%d/%d steps=%d hero_lv=%d stars=%d" % [lv, g.win, g.lives, g.wave, g.total_waves(), n, g.hero.level, g.stars()])
+	print("FULL map=%d win=%s lives=%d wave=%d/%d steps=%d hero_lv=%s stars=%d" % [lv, g.win, g.lives, g.wave, g.total_waves(), n, g.heroes.map(func(h): return h.level), g.stars()])
 
 
 func _lose_run() -> void:
@@ -155,14 +164,14 @@ func _lose_run() -> void:
 func _hero_faint() -> void:
 	var g = game
 	g.new_game()
-	var h = g.hero
+	var h = g.heroes[0]
 	h.position += Vector2(30, 0)
 	var at: Vector2 = h.position
-	g.hero_sel = true
+	g.hero_sel = h
 	h.hurt(1e5)
-	_check(h.dead and not g.hero_sel, "tướng hết máu phải ngất và bị bỏ chọn")
-	g._press_ability("hero")
-	_check(not g.hero_sel, "đang ngất thì không chọn được tướng")
+	_check(h.dead and g.hero_sel == null, "tướng hết máu phải ngất và bị bỏ chọn")
+	g.press_action(g.action_buttons()[0])
+	_check(g.hero_sel == null, "đang ngất thì không chọn được tướng")
 	for i in int(h.HERO_DOWN * 30.0) - 5:
 		g.step(1.0 / 30.0)
 	_check(h.dead and h.position == at, "tướng phải nằm yên tới hết giờ")
@@ -172,17 +181,186 @@ func _hero_faint() -> void:
 	print("FAINT ok")
 
 
+## Từng tướng: lên cấp đủ điểm, nâng chiêu qua đúng nút trên bảng, chiêu nào cũng phải có tác dụng.
+func _hero_skills() -> void:
+	var g = game
+	g.save.stars = [3, 3, 3, 3, 3]
+	for i in Heroes.ORDER.size():
+		var id: String = Heroes.ORDER[i]
+		g.save.heroes = [id, Heroes.ORDER[(i + 1) % 5]]
+		g.new_game()
+		_check(g.heroes.size() == 2 and g.heroes[0].hid == id, "phải ra trận đúng hai tướng đã chọn")
+		var h = g.heroes[0]
+		var o = g.heroes[1]
+		o.dead = true
+		o.respawn = 1e9
+		_check(not h.learn(0), "%s chưa có điểm thì không nâng được" % id)
+		h.gain_xp(1e6)
+		_check(h.level == Heroes.MAX_LEVEL and h.points == Heroes.MAX_LEVEL - 1, "%s lên cấp tối đa" % id)
+		g.click(g.skill_tab(h).get_center())
+		_check(g.skill_panel == h, "mở bảng nâng chiêu của %s" % id)
+		for k in 8:
+			g.click(g.skill_rows()[k % 3].get_center())
+		_check(h.points == 0 and h.ranks.reduce(func(a, b): return a + b) == Heroes.MAX_LEVEL, "%s dùng hết điểm: %s" % [id, h.ranks])
+		g.cancel_modes()
+		h.ranks = [3, 3, 3]
+		h._apply_hero_stats()
+		# bốn con quái trâu đứng sát, cho đánh 12 giây
+		var foes := []
+		var near: Dictionary = g.near_path(h.position)
+		for k in 4:
+			var e = g.spawn_enemy("orc", 0, near.path)
+			e.d = near.d - 20.0 - k * 9.0
+			e.max_hp = 1e5
+			e.hp = 1e5
+			e._place()
+			foes.append(e)
+		g.countdown = -2.0
+		g.spawn_queue.append({"t": 1e9, "type": "goblin", "wave": 0, "path": 0})
+		var hp0: float = foes.reduce(func(a, e): return a + e.hp, 0.0)
+		var b: Dictionary = g.action_buttons()[1]
+		g.press_action(b)
+		if h.hdef.skills[0].aim > 0.0:
+			_check(g.ability == "skill", "%s phải chờ chọn chỗ thả chiêu" % id)
+			g.cast_ability("skill", foes[1].position)
+			g.ability = ""
+		_check(h.skill_cd > 0.0, "chiêu của %s phải vào hồi" % id)
+		var seen := {}
+		for e in foes:
+			if e.stun_t > 0.0: seen.stun = true
+			if e.slow_t > 0.0: seen.slow = true
+		for k in 90:
+			g.step(1.0 / 30.0)
+		var burst: float = hp0 - foes.reduce(func(a, e): return a + e.hp, 0.0)
+		h.hp = h.max_hp * 0.5
+		var low: float = h.hp
+		var reinf0: int = g.units.size()
+		for k in 270:
+			g.step(1.0 / 30.0)
+			h.calm = 0.0
+			if h.hp > low + 0.3: seen.heal = true
+			low = h.hp
+		var total: float = hp0 - foes.reduce(func(a, e): return a + e.hp, 0.0)
+		_check(burst > 150.0, "chiêu %s quá yếu hoặc không trúng: %d" % [h.hdef.skills[0].name, burst])
+		_check(not h.hdef.skills[0].has("stun") or seen.has("stun"), "%s phải làm choáng" % id)
+		_check(id != "van" or (seen.has("slow") and seen.has("heal")), "Bạch Vân phải làm chậm và hồi máu")
+		_check(id != "son" or seen.has("heal"), "Thạch Sơn phải hồi máu giữa trận")
+		print("HERO %-7s 3 giây đầu=%d, 12 giây=%d máu còn=%d/%d" % [id, burst, total, h.hp, h.max_hp])
+		_check(reinf0 == 2, "không được sinh thêm lính")
+	g.save.heroes = ["phong", "nguyet"]
+	g.new_game()
+	print("HEROES ok")
+
+
+## Địa hình riêng: nước dâng đổi ngả và làm chậm quái, núi lửa làm đau cả hai phe, Quỷ Lửa nổ khi gục.
+func _terrain() -> void:
+	var g = game
+	g.new_game()
+	if g.map.has("flood"):
+		var q: Dictionary = g.map.flood
+		var wet := 0
+		for w in g.total_waves():
+			g.new_game()
+			g.wave = w
+			g.start_wave()
+			var turn: bool = q.waves.has(w + 1)
+			_check(g.view.flood == turn, "đợt %d: mực nước sai" % (w + 1))
+			if turn:
+				wet += 1
+				_check(g.spawn_queue.all(func(e): return e.path != q.lane), "đợt %d: ngả ngập vẫn có quái ra" % (w + 1))
+		_check(wet == q.waves.size(), "đủ số đợt nước dâng")
+		g.new_game()
+		_check(not g.view.flood, "ván mới thì nước phải rút")
+		var mid: Vector2 = g.map.ford[0].lerp(g.map.ford[1], 0.5)
+		var run := {}
+		for kind in ["orc", "drowned"]:
+			for up in [false, true]:
+				g.new_game()
+				for h in g.heroes:
+					h.position = Vector2(900, 60)
+				g.view.flood = up
+				g.countdown = -2.0
+				g.spawn_queue.append({"t": 1e9, "type": "goblin", "wave": 0, "path": 0})
+				var e = g.spawn_enemy(kind, 0, q.lane)
+				e.spd = e.def.spd
+				e.d = g.paths[q.lane].nearest(mid).d
+				e._place()
+				var d0: float = e.d
+				for k in 15:
+					g.step(1.0 / 30.0)
+				run[kind + str(up)] = e.d - d0
+		_check(run.orctrue < run.orcfalse * 0.7, "quái lội nước phải chậm lại: %s" % run)
+		_check(run.drownedtrue > run.drownedfalse * 0.95, "Thuỷ Quỷ lội nước không được chậm: %s" % run)
+		g.view.flood = false
+		print("FLOOD ok %s" % run)
+	if g.map.has("erupt"):
+		var foe := false
+		var ally := false
+		var hot := false
+		for r in 12:
+			g.new_game()
+			seed(r)
+			g.countdown = -2.0
+			g.spawn_queue.append({"t": 1e9, "type": "goblin", "wave": 0, "path": 0})
+			for i in 40:
+				var e = g.spawn_enemy("imp" if i % 4 == 0 else "orc", 0, i % g.paths.size())
+				e.d = 120.0 + i * 15.0
+				e.max_hp = 1e5
+				e.hp = 1e5
+				e.def = e.def.duplicate()
+				e.def.spd = 0.0
+				e._place()
+			for h in g.heroes:
+				h.rate = 1e9
+			g.erupt_t = 0.0
+			g.step(1.0 / 30.0)
+			var stones: Array = g.projectiles.filter(func(p): return p.k == "lava")
+			_check(stones.size() == g.map.erupt.n, "núi lửa phải ném đủ đá")
+			g.heroes[0].position = stones[0].to
+			g.heroes[0].home = stones[0].to
+			var hp: float = g.heroes[0].hp
+			for k in 45:
+				g.step(1.0 / 30.0)
+			_check(g.enemies.all(func(e): return e.hp > 99000.0) , "đang báo trước")
+			for k in 105:
+				g.step(1.0 / 30.0)
+				if g.heroes[0].hp < hp - 10.0: ally = true
+			for e in g.enemies:
+				if e.hp < e.max_hp - 60.0:
+					if e.def.get("fireproof", false): hot = true
+					else: foe = true
+		_check(foe, "đá núi lửa phải làm đau quái")
+		_check(ally, "đá núi lửa phải làm đau tướng đứng trong vòng")
+		_check(not hot, "Quỷ Lửa không sợ lửa")
+		print("ERUPT ok")
+	g.new_game()
+	var h = g.heroes[0]
+	var e = g.spawn_enemy("imp", 0)
+	e.position = h.position
+	var before: float = h.hp
+	e.hurt(1e6, "true")
+	_check(e.dead and h.hp < before, "Quỷ Lửa gục phải nổ làm bỏng tướng")
+	g.new_game()
+
+
 ## Mỗi nhánh đứng một mình bắn cho tới khi có tác dụng.
 func _branches() -> void:
 	var g = game
+	# ô đầu tiên mà trước và sau nó còn nhiều đường, để quái không kịp ra khỏi cổng
+	var si := 3
+	for i in range(g.slots.size() - 1, -1, -1):
+		var q: Dictionary = g.near_path(g.slots[i].p)
+		if q.dist < 70.0 and q.d > 150.0 and g.paths[q.path].total - q.d > 420.0:
+			si = i
 	for k in ["archer", "mage", "artillery", "barracks"]:
 		for b in 2:
 			g.new_game()
 			g.gold = 99999
-			g.hero.dead = true
-			g.hero.respawn = 1e9
-			g.build(g.slots[3], k)
-			var tw = g.slots[3].tower
+			for h in g.heroes:
+				h.dead = true
+				h.respawn = 1e9
+			g.build(g.slots[si], k)
+			var tw = g.slots[si].tower
 			g.upgrade(tw)
 			g.upgrade(tw)
 			g.upgrade(tw, b)

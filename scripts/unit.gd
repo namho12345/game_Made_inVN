@@ -1,19 +1,16 @@
 extends Node2D
-## Lính doanh trại, tướng Vân Phong và dân quân tiếp viện – dùng chung luật chặn đường. Hình 3D do view/stage.gd dựng.
+## Lính doanh trại, tướng và dân quân tiếp viện – dùng chung luật chặn đường. Hình 3D do view/stage.gd dựng.
+## Chỉ số và chiêu của từng tướng ở heroes.gd.
 ## kind: "soldier" | "hero" | "reinf"
 
 const Data = preload("res://scripts/data.gd")
+const Heroes = preload("res://scripts/heroes.gd")
 
-## Kinh nghiệm cần để lên cấp tiếp theo (tướng tối đa cấp 5).
-const HERO_XP := [0, 40, 110, 220, 380]
-const HERO_MAX_LEVEL := 5
 ## Tướng hết máu thì ngất tại chỗ, từng này giây sau mới tỉnh.
 const HERO_DOWN := 20.0
 ## Tướng chỉ hồi máu khi đã yên thân từng này giây.
 const HERO_REST := 4.0
 const HERO_REGEN := 6.0
-## Tướng giữ chân được từng này quái cùng lúc, và cả đám cùng xúm vào đánh tướng.
-const HERO_HOLD := 3
 
 var game
 var kind := "soldier"
@@ -44,7 +41,27 @@ var hit_n := 0
 var calm := 0.0
 var moving := false
 var level := 1
-var xp := 0
+var xp := 0.0
+# ---- riêng cho tướng
+var hid := ""
+var hdef: Dictionary
+## Bậc của ba chiêu (0 = chưa học) và số điểm chưa dùng.
+var ranks := [1, 0, 0]
+var points := 0
+var skill_cd := 0.0
+## Bộ đếm để phần hình biết vừa ra chiêu.
+var skill_n := 0
+var rate := 1.0
+## > 0: đánh xa.
+var range_a := 0.0
+var hold := 1
+var crit := 0.0
+var crit_x := 2.0
+var dodge := 0.0
+var _heal_t := 0.0
+## Quái còn phải lướt qua trong chiêu Lướt Bóng.
+var _dash: Array = []
+var _dash_t := 0.0
 
 
 func setup_soldier(g, tw, i: int) -> void:
@@ -58,14 +75,16 @@ func setup_soldier(g, tw, i: int) -> void:
 	update_home()
 
 
-func setup_hero(g, p: Vector2) -> void:
+func setup_hero(g, id: String, p: Vector2) -> void:
 	game = g
 	kind = "hero"
+	hid = id
+	hdef = Heroes.HEROES[id]
 	position = p
 	home = p
 	r = 12.0
-	spd = 110.0
-	reach_range = 75.0
+	spd = hdef.spd
+	reach_range = hdef.reach
 	_apply_hero_stats()
 	hp = max_hp
 
@@ -92,35 +111,221 @@ func apply_level() -> void:
 		hp = max_hp
 
 
+## Bậc hiện tại của chiêu `id`, và giá trị ứng với bậc đó (0 nếu chưa học).
+func rank(id: String) -> int:
+	if hid == "":
+		return 0
+	for i in 3:
+		if hdef.skills[i].id == id:
+			return ranks[i]
+	return 0
+
+
+func val(id: String, key := "val") -> float:
+	if hid == "":
+		return 0.0
+	for i in 3:
+		if hdef.skills[i].id == id and ranks[i] > 0:
+			return hdef.skills[i][key][ranks[i] - 1]
+	return 0.0
+
+
 func _apply_hero_stats() -> void:
-	max_hp = 140.0 + (level - 1) * 25.0
-	dmg = [9 + (level - 1) * 3, 15 + (level - 1) * 4]
-	armor = 0.1 + (level - 1) * 0.03
+	var L := level - 1
+	max_hp = hdef.hp[0] + L * hdef.hp[1] + val("vigor")
+	dmg = [hdef.dmg[0] + L * hdef.dmg_up[0], hdef.dmg[1] + L * hdef.dmg_up[1]]
+	armor = hdef.armor[0] + L * hdef.armor[1] + rank("vigor") * 0.05 + rank("thorns") * 0.03
+	rate = hdef.rate
+	range_a = hdef.range + rank("eagle") * 14.0
+	hold = hdef.hold + rank("wall")
+	crit = (val("eagle") + val("crit")) / 100.0
+	crit_x = 2.5 if hid == "hac" else 2.0
+	dodge = val("evade") / 100.0
 
 
-## Tướng nhận kinh nghiệm khi tự tay hạ quái.
-func gain_xp(amount: int) -> void:
-	if kind != "hero" or level >= HERO_MAX_LEVEL:
+## Dùng một điểm để nâng chiêu thứ i. Trả về false nếu hết điểm hoặc chiêu đã tối đa.
+func learn(i: int) -> bool:
+	if points <= 0 or ranks[i] >= Heroes.SKILL_MAX:
+		return false
+	points -= 1
+	ranks[i] += 1
+	var old := max_hp
+	_apply_hero_stats()
+	if not dead:
+		hp += max_hp - old
+	game.fx.text(position, "%s bậc %d" % [hdef.skills[i].name, ranks[i]], Color("#9fe0ff"), 1.7)
+	game.fx.ring(position, 34.0, Color("#9fe0ff"), 0.5)
+	game.sfx.play("upgrade", 0.1, 0.0)
+	return true
+
+
+## Tướng nhận kinh nghiệm khi quái gục gần mình, tự tay hạ thì được thêm.
+func gain_xp(amount: float) -> void:
+	if kind != "hero" or level >= Heroes.MAX_LEVEL:
 		return
 	xp += amount
-	while level < HERO_MAX_LEVEL and xp >= HERO_XP[level]:
+	while level < Heroes.MAX_LEVEL and xp >= Heroes.XP[level]:
 		level += 1
+		points += 1
 		var old := max_hp
 		_apply_hero_stats()
 		hp += max_hp - old   # chỉ thêm phần máu mới, không đầy lại cả bình
-		game.fx.text(position, "LÊN CẤP %d!" % level, Color("#ffe07a"), 1.9)
+		game.fx.text(position, "LÊN CẤP %d! +1 điểm kỹ năng" % level, Color("#ffe07a"), 1.9)
 		game.fx.burst(position, Color("#ffe07a"), 20, 120.0, 0.6)
 		game.fx.ring(position, 46.0, Color("#ffe07a"), 0.6)
 		game.sfx.play("levelup", 0.2, 0.0)
-		game.say("hero_levelup", self)
+		game.say(hdef.voice + "_levelup", self)
 
 
 func xp_progress() -> float:
-	if level >= HERO_MAX_LEVEL:
+	if level >= Heroes.MAX_LEVEL:
 		return 1.0
-	var lo: int = HERO_XP[level - 1]
-	var hi: int = HERO_XP[level]
-	return float(xp - lo) / float(hi - lo)
+	var lo: float = Heroes.XP[level - 1]
+	return (xp - lo) / (Heroes.XP[level] - lo)
+
+
+# ---------------------------------------------------------------- chiêu của tướng
+
+func can_cast() -> bool:
+	return kind == "hero" and not dead and skill_cd <= 0.0 and stun_t <= 0.0
+
+
+## Mọi đòn của người này đi qua đây để tính công hạ quái.
+func strike(e, amount: float, dtype: String, pierce := 0.0) -> void:
+	if not game.alive(e):
+		return
+	e.hurt(amount, dtype, pierce)
+	if e.dead and kind == "hero":
+		gain_xp(e.gold * 1.2)
+
+
+## Sát thương một đòn thường, đã tính chí mạng.
+func _roll(at: Vector2) -> float:
+	var x := float(randi_range(dmg[0], dmg[1]))
+	if crit > 0.0 and randf() < crit:
+		x *= crit_x
+		game.fx.text(at, "Chí mạng!", Color("#ffb35a"), 1.3)
+	return x
+
+
+## Quái còn sống trong bán kính R quanh p; air: tính cả quái bay.
+func _around(p: Vector2, R: float, air := false) -> Array:
+	return game.enemies.filter(func(e): return not e.dead and e.d > 0.0 and (air or not e.flying) and e.position.distance_to(p) <= R)
+
+
+## Ra chiêu chủ động. p chỉ dùng cho chiêu phải chọn chỗ.
+func cast(p: Vector2) -> bool:
+	if not can_cast():
+		return false
+	var s: Dictionary = hdef.skills[0]
+	var fx = game.fx
+	match s.id:
+		"whirl":
+			fx.ring(position, s.r, Color("#9ff5ee"), 0.45)
+			fx.dust(position, 14, 40.0)
+			for e in _around(position, s.r):
+				strike(e, val("whirl"), "phys", 0.3)
+			game.sfx.play("clash_heavy", 0.0, 0.04)
+		"rain":
+			for i in 20:
+				var to := p + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * float(s.aim)
+				game.projectiles.append({"k": "rain", "to": to, "t": -i * 0.07, "T": 0.45, "dmg": val("rain"), "R": 26.0, "dtype": "phys", "by": self, "pierce": val("pierce") / 100.0})
+			fx.ring(p, s.aim, Color("#b9c4ff"), 0.7)
+		"quake":
+			fx.ring(position, s.r, Color("#ffcf8a"), 0.5)
+			fx.explosion(position, float(s.r) * 0.55, false)
+			game.shake = maxf(game.shake, 6.0)
+			for e in _around(position, s.r):
+				strike(e, val("quake"), "phys", 0.3)
+				if not e.dead:
+					e.stun(val("quake", "stun"))
+			game.sfx.play("boom", 0.0)
+		"frost":
+			fx.ring(p, s.aim, Color("#cfefff"), 0.7)
+			fx.burst(p, Color("#dff6ff"), 26, 120.0, 0.5)
+			for e in _around(p, s.aim, true):
+				strike(e, val("frost"), "magic")
+				if not e.dead:
+					e.stun(val("frost", "stun"))
+					e.slow(0.5, val("frost", "stun") + 2.5)
+					fx.burst(e.position, Color("#bfeaff"), 5, 60.0, e.up())
+			game.sfx.play("ice", 0.0)
+		"dash":
+			var list := _around(position, s.r)
+			if list.is_empty():
+				fx.text(position, "Không có quái ở gần", Color("#ff9a8a"), 1.4)
+				game.sfx.play("denied", 0.15, 0.0)
+				return false
+			list.sort_custom(func(a, b): return a.position.distance_to(position) < b.position.distance_to(position))
+			_dash = list.slice(0, int(val("dash", "hits")))
+			_dash_t = 0.0
+			release()
+	skill_cd = s.cd
+	skill_n += 1
+	moving = moving and _dash.is_empty()
+	game.sfx.play("hero_slash", 0.0, 0.08)
+	game.say(hdef.voice + "_skill", self)
+	return true
+
+
+## Lướt tới từng con quái đã nhắm, mỗi 0,11 giây một con.
+func _step_dash(dt: float) -> void:
+	_dash_t -= dt
+	if _dash_t > 0.0:
+		return
+	_dash_t = 0.11
+	var e = _dash.pop_front()
+	if not game.alive(e):
+		return
+	var from := position
+	position = e.position + (e.position - position).normalized() * 9.0
+	game.fx.streak(from, position, Color("#ff8a7a"))
+	atk_n += 1
+	strike(e, val("dash"), "true")
+	game.sfx.play("clash_heavy", 0.0, 0.1, -3.0)
+	calm = 0.0
+
+
+## Chiêu tự chạy: hồi máu cho đồng đội, hồi máu giữa trận.
+func _passives(dt: float) -> void:
+	if rank("wall") > 0 and calm <= HERO_REST:
+		hp = minf(max_hp, hp + val("wall") * dt)
+	if rank("spring") > 0:
+		_heal_t -= dt
+		if _heal_t <= 0.0:
+			var any := false
+			for u in game.units:
+				if not u.dead and u.hp < u.max_hp and u.position.distance_to(position) < 115.0:
+					u.hp = minf(u.max_hp, u.hp + val("spring"))
+					game.fx.text(u.position, "+%d" % val("spring"), Color("#8dff8d"), 1.2)
+					any = true
+			_heal_t = 3.0 if any else 0.5
+			if any:
+				game.fx.ring(position, 115.0, Color("#8dffc0"), 0.6)
+				game.sfx.play("heal", 0.3, 0.05, -4.0)
+
+
+## Bắn một phát vào quái e (tướng đánh xa).
+func _shoot(e) -> void:
+	atk_n += 1
+	var magic: bool = hdef.dtype == "magic"
+	game.sfx.play("mage_cast" if magic else "arrow", 0.06, 0.12, -4.0)
+	game.projectiles.append({"k": "bolt" if magic else "arrow", "p": position, "lp": e.position, "h0": 0.62, "h1": e.up(), "tgt": e,
+		"spd": 380.0 if magic else 560.0, "dmg": _roll(e.position), "dtype": hdef.dtype, "gone": 0.0, "k01": 0.0,
+		"pierce": val("pierce") / 100.0, "by": self, "jump": int(val("arc"))})
+
+
+## Mục tiêu của tướng đánh xa: con đang áp sát mình trước, rồi tới con gần thành nhất.
+func _aim():
+	var best = null
+	for e in game.enemies:
+		if e.dead or e.d < 0.0 or e.position.distance_to(position) > range_a:
+			continue
+		if e.blocker == self:
+			return e
+		if best == null or e.left() < best.left():
+			best = e
+	return best
 
 
 ## Tiếng đòn đánh: quái cầm vũ khí thì phần lớn là kim loại chạm nhau, sói/dơi thì trúng thịt.
@@ -163,7 +368,7 @@ func holds(e) -> bool:
 	return target == e or mob.has(e)
 
 
-## Quái đi sát tướng thì dừng lại vây đánh, tới khi đủ HERO_HOLD con.
+## Quái đi sát tướng thì dừng lại vây đánh, tới khi đủ `hold` con.
 func _gather() -> void:
 	for i in range(mob.size() - 1, -1, -1):
 		var e = mob[i]
@@ -172,16 +377,22 @@ func _gather() -> void:
 				e.blocker = null
 			mob.remove_at(i)
 	for e in game.enemies:
-		if mob.size() >= HERO_HOLD - 1:
+		if mob.size() >= hold - (0 if range_a > 0.0 else 1):
 			return
 		if e != target and not e.dead and not e.flying and e.blocker == null and position.distance_to(e.position) < e.r + r + 8.0:
 			e.blocker = self
 			mob.append(e)
 
 
-func hurt(amount: float) -> void:
-	if dead:
+## by: con quái gây ra đòn này (nếu có), để dội lại sát thương.
+func hurt(amount: float, by = null) -> void:
+	if dead or not _dash.is_empty():
 		return
+	if dodge > 0.0 and by != null and randf() < dodge:
+		game.fx.text(position, "Né!", Color("#cfd2ff"), 1.3)
+		return
+	if by != null and kind == "hero" and rank("thorns") > 0:
+		strike(by, val("thorns"), "true")
 	hp -= amount * (1.0 - armor)
 	hit_n += 1
 	calm = 0.0
@@ -192,7 +403,9 @@ func hurt(amount: float) -> void:
 		moving = false
 		game.fx.burst(position, Color("#cfd6e0"), 8, 90.0, 0.4)
 		if kind == "hero":
-			game.hero_sel = false
+			_dash.clear()
+			if game.hero_sel == self:
+				game.hero_sel = null
 			game.fx.text(position, "Ngất!", Color("#ffb0a0"), 1.5)
 			game.sfx.play("hero_die", 0.5, 0.0)
 		else:
@@ -212,6 +425,7 @@ func move_to(p: Vector2, dt: float) -> bool:
 func update(dt: float) -> void:
 	stun_t -= dt
 	calm += dt
+	skill_cd = maxf(0.0, skill_cd - dt)
 	if dead:
 		if kind == "reinf":
 			return
@@ -222,7 +436,7 @@ func update(dt: float) -> void:
 			if kind == "hero":
 				game.fx.burst(position, Color("#ffe07a"), 14, 100.0, 0.5)
 				game.sfx.play("hero_respawn", 0.5, 0.0)
-				game.say("hero_respawn", self)
+				game.say(hdef.voice + "_respawn", self)
 			else:
 				position = tower.position + Vector2(0, 6)
 				game.sfx.play("respawn", 0.2, 0.05, -6.0)
@@ -236,11 +450,28 @@ func update(dt: float) -> void:
 			game.fx.smoke(position, 1.0)
 			game.sfx.play("poof", 0.2)
 			return
+	if kind == "hero":
+		_passives(dt)
+		if not _dash.is_empty():
+			_step_dash(dt)
+			return
 	if stun_t > 0.0:
 		return
 	if kind == "hero" and moving:
 		if move_to(home, dt):
 			moving = false
+		return
+	if range_a > 0.0:
+		_gather()
+		target = _aim()
+		atk_cd -= dt
+		if target != null and atk_cd <= 0.0:
+			atk_cd = rate
+			_shoot(target)
+		if target == null:
+			move_to(home, dt)
+		if calm > HERO_REST:
+			hp = minf(max_hp, hp + HERO_REGEN * dt)
 		return
 	if target != null and not game.alive(target):
 		target = null
@@ -275,13 +506,17 @@ func update(dt: float) -> void:
 		else:
 			atk_cd -= dt
 			if atk_cd <= 0.0:
-				atk_cd = 0.8 if kind == "hero" else 1.0
+				atk_cd = rate
 				atk_n += 1
 				game.sfx.play("hero_slash" if kind == "hero" else "swing", 0.08, 0.1, -6.0)
 				_hit_sound(e)
-				e.hurt(randi_range(dmg[0], dmg[1]), "phys")
-				if e.dead:
-					gain_xp(e.gold * 2)
+				var x := _roll(e.position)
+				strike(e, x, "phys")
+				if rank("cleave") > 0 and atk_n % 4 == 0:
+					game.fx.ring(position, 52.0, Color("#9ff5ee"), 0.3)
+					for q in _around(position, 52.0):
+						if q != e:
+							strike(q, x * val("cleave") / 100.0, "phys")
 	else:
 		move_to(home, dt)
 		if kind != "hero":
