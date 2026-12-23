@@ -1,0 +1,313 @@
+extends RefCounted
+## Bộ dựng mô hình 3D bằng code: hộp vát cạnh, trụ, tiện tròn, khối tán lá, mái ngói...
+## Màu lưu theo đỉnh. Màu có alpha < 1 là phần tự phát sáng.
+
+var v := PackedVector3Array()
+var n := PackedVector3Array()
+var c := PackedColorArray()
+## Xương đang gắn cho các đỉnh thêm vào (dùng cho thú có xương).
+var bone := 0
+var b := PackedInt32Array()
+var xf := Transform3D.IDENTITY
+var _stack: Array[Transform3D] = []
+var rng := RandomNumberGenerator.new()
+
+
+func _init(seed_value := 1) -> void:
+	rng.seed = seed_value
+
+
+func push(at := Vector3.ZERO, euler := Vector3.ZERO, scl := Vector3.ONE) -> void:
+	_stack.push_back(xf)
+	xf = xf * Transform3D(Basis.from_euler(euler).scaled_local(scl), at)
+
+
+func pop() -> void:
+	xf = _stack.pop_back()
+
+
+func rnd(a: float, b: float) -> float:
+	return rng.randf_range(a, b)
+
+
+func jit(col: Color, k := 0.08) -> Color:
+	var q := rng.randf_range(-k, k)
+	var o := col.lightened(q) if q > 0.0 else col.darkened(-q)
+	o.a = col.a
+	return o
+
+
+func _put(p: Vector3, nm: Vector3, col: Color) -> void:
+	v.append(xf * p)
+	n.append((xf.basis * nm).normalized())
+	c.append(col)
+	b.append(bone)
+
+
+## Tam giác phẳng, pháp tuyến hướng ra xa điểm `inside`.
+func tri(a: Vector3, b: Vector3, d: Vector3, col: Color, inside := Vector3.INF) -> void:
+	var nm := (b - a).cross(d - a).normalized()
+	if inside != Vector3.INF and nm.dot(a - inside) < 0.0:
+		nm = -nm
+	_put(a, nm, col)
+	_put(b, nm, col)
+	_put(d, nm, col)
+
+
+func quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, col: Color, inside := Vector3.INF) -> void:
+	tri(a, b, d, col, inside)
+	tri(a, d, e, col, inside)
+
+
+## Hộp vát cạnh. at = tâm.
+func box(at: Vector3, size: Vector3, col: Color, bevel := 0.02, taper := 1.0) -> void:
+	var h := size / 2.0
+	var b := minf(bevel, minf(h.x, minf(h.y, h.z)) * 0.8)
+	var p := func(sx: float, sy: float, sz: float, ax: int) -> Vector3:
+		var q := Vector3(sx * (h.x - b), sy * (h.y - b), sz * (h.z - b))
+		q[ax] += [sx, sy, sz][ax] * b
+		if sy > 0.0:
+			q.x *= taper
+			q.z *= taper
+		return at + q
+	for s in [-1.0, 1.0]:
+		quad(p.call(s, -1, -1, 0), p.call(s, 1, -1, 0), p.call(s, 1, 1, 0), p.call(s, -1, 1, 0), col, at)
+		quad(p.call(-1, s, -1, 1), p.call(1, s, -1, 1), p.call(1, s, 1, 1), p.call(-1, s, 1, 1), col.lightened(0.06) if s > 0.0 and col.a >= 1.0 else col, at)
+		quad(p.call(-1, -1, s, 2), p.call(1, -1, s, 2), p.call(1, 1, s, 2), p.call(-1, 1, s, 2), col, at)
+	if b < 0.004:
+		return
+	var e := col.lightened(0.16) if col.a >= 1.0 else col
+	for s in [-1.0, 1.0]:
+		for t in [-1.0, 1.0]:
+			quad(p.call(s, t, -1, 0), p.call(s, t, 1, 0), p.call(s, t, 1, 1), p.call(s, t, -1, 1), e, at)
+			quad(p.call(s, -1, t, 0), p.call(s, 1, t, 0), p.call(s, 1, t, 2), p.call(s, -1, t, 2), e, at)
+			quad(p.call(-1, s, t, 1), p.call(1, s, t, 1), p.call(1, s, t, 2), p.call(-1, s, t, 2), e, at)
+			for u in [-1.0, 1.0]:
+				tri(p.call(s, t, u, 0), p.call(s, t, u, 1), p.call(s, t, u, 2), e, at)
+
+
+## Thanh tròn từ a tới b, hai đầu bán kính ra, rb.
+func rod(a: Vector3, b: Vector3, ra: float, rb: float, col: Color, seg := 8, col_b := Color(0, 0, 0, 0)) -> void:
+	var cb := col_b if col_b != Color(0, 0, 0, 0) else col
+	var d := (b - a).normalized()
+	var u := d.cross(Vector3.RIGHT if absf(d.x) < 0.9 else Vector3.UP).normalized()
+	var w := d.cross(u)
+	for i in seg:
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		var n0 := u * cos(a0) + w * sin(a0)
+		var n1 := u * cos(a1) + w * sin(a1)
+		var k := d * ((ra - rb) / maxf(0.001, a.distance_to(b)))
+		_put(a + n0 * ra, n0 + k, col)
+		_put(b + n0 * rb, n0 + k, cb)
+		_put(b + n1 * rb, n1 + k, cb)
+		_put(a + n0 * ra, n0 + k, col)
+		_put(b + n1 * rb, n1 + k, cb)
+		_put(a + n1 * ra, n1 + k, col)
+		if ra > 0.004:
+			tri(a, a + n0 * ra, a + n1 * ra, col, b)
+		if rb > 0.004:
+			tri(b, b + n0 * rb, b + n1 * rb, cb, a)
+
+
+## Ống cong qua nhiều điểm.
+func tube(pts: Array, r0: float, r1: float, col: Color, seg := 6) -> void:
+	for i in pts.size() - 1:
+		rod(pts[i], pts[i + 1], lerpf(r0, r1, float(i) / (pts.size() - 1)), lerpf(r0, r1, float(i + 1) / (pts.size() - 1)), col, seg)
+
+
+## Tiện tròn quanh trục Y: prof = [[bán kính, y, màu], ...]
+func lathe(at: Vector3, prof: Array, seg := 16, flat := false, spin := 0.0) -> void:
+	for i in prof.size() - 1:
+		var r0: float = prof[i][0]
+		var r1: float = prof[i + 1][0]
+		var y0: float = prof[i][1]
+		var y1: float = prof[i + 1][1]
+		var col: Color = prof[i + 1][2]
+		var nr := y1 - y0
+		var ny := r0 - r1
+		for s in seg:
+			var a0 := TAU * s / seg + spin
+			var a1 := TAU * (s + 1) / seg + spin
+			var d0 := Vector3(cos(a0), 0, sin(a0))
+			var d1 := Vector3(cos(a1), 0, sin(a1))
+			var dm := (d0 + d1).normalized()
+			var n0 := (dm if flat else d0) * nr + Vector3(0, ny, 0)
+			var n1 := (dm if flat else d1) * nr + Vector3(0, ny, 0)
+			var up := Vector3(0, y0, 0)
+			var uq := Vector3(0, y1, 0)
+			_put(at + d0 * r0 + up, n0, col)
+			_put(at + d0 * r1 + uq, n0, col)
+			_put(at + d1 * r1 + uq, n1, col)
+			_put(at + d0 * r0 + up, n0, col)
+			_put(at + d1 * r1 + uq, n1, col)
+			_put(at + d1 * r0 + up, n1, col)
+
+
+## Khối cầu dẹt; lump > 0 thì gồ ghề (đá, tán lá). top = màu phía trên.
+func ball(at: Vector3, r: Vector3, col: Color, seg := 10, lump := 0.0, top := Color(0, 0, 0, 0), flat := false) -> void:
+	var rings := maxi(4, seg / 2 + 1)
+	var pts := []
+	var ph := rng.randf() * 50.0
+	for i in rings + 1:
+		var row := []
+		var th := PI * i / rings
+		for s in seg:
+			var a := TAU * (s + (0.5 if i % 2 else 0.0)) / seg
+			var d := Vector3(sin(th) * cos(a), cos(th), sin(th) * sin(a))
+			var k := 1.0
+			if lump > 0.0:
+				k += lump * (sin(d.x * 5.1 + ph) * cos(d.y * 4.3 + ph * 1.7) + sin(d.z * 6.3 + ph * 0.6) * 0.7)
+			row.append(d * k)
+		pts.append(row)
+	var hi := top if top != Color(0, 0, 0, 0) else col
+	for i in rings:
+		for s in seg:
+			var s1 := (s + 1) % seg
+			var odd := i % 2 == 1
+			var q0: Vector3 = pts[i][s]
+			var q1: Vector3 = pts[i][s1]
+			var q2: Vector3 = pts[i + 1][s]
+			var q3: Vector3 = pts[i + 1][s1]
+			var tris := [[q0, q1, q3], [q0, q3, q2]] if odd else [[q0, q1, q2], [q1, q3, q2]]
+			for t in tris:
+				if (t[1] - t[0]).cross(t[2] - t[0]).length_squared() < 1e-9:
+					continue
+				var fn: Vector3 = (t[1] - t[0]).cross(t[2] - t[0]).normalized()
+				if fn.dot(t[0] + t[1] + t[2]) < 0.0:
+					fn = -fn
+				for p in t:
+					var nm: Vector3 = fn if flat else (p / r * r.x).normalized()
+					_put(at + p * r, nm, col.lerp(hi, smoothstep(-0.5, 0.9, p.y)))
+
+
+## Mái dốc bốn phía lợp ngói âm dương, góc mái cong lên. half = nửa cạnh dưới, top = nửa cạnh trên.
+func tile_roof(y0: float, y1: float, half: Vector2, top: Vector2, col: Color, curl := 0.12, pitch := 0.085, trim := Color("#f0c04a")) -> void:
+	var rows := maxi(3, int((half - top).length() / 0.11))
+	for side in 4:
+		var turned := side % 2 == 1
+		var hw := half.y if turned else half.x
+		var tw := top.y if turned else top.x
+		var hd := half.x if turned else half.y
+		var td := top.x if turned else top.y
+		push(Vector3.ZERO, Vector3(0, PI / 2.0 * side, 0))
+		var pt := func(u: float, k: float) -> Vector3:
+			# u: -1..1 dọc mép, k: 0 đỉnh mái → 1 mép dưới; mái lõm nhẹ rồi hất lên
+			var w := lerpf(tw, hw, k)
+			var y := lerpf(y1, y0, pow(k, 0.82)) + curl * pow(absf(u), 4.0) * k * k
+			return Vector3(u * w, y, lerpf(td, hd, k) + 0.04 * pow(absf(u), 4.0) * k)
+		for r in rows:
+			var k0 := float(r) / rows
+			var k1 := float(r + 1) / rows + 0.02
+			var w := lerpf(tw, hw, (k0 + k1) / 2.0)
+			var cnt := maxi(1, int(round(w * 2.0 / pitch)))
+			for i in cnt:
+				var u0 := -1.0 + 2.0 * i / cnt
+				var u1 := -1.0 + 2.0 * (i + 1) / cnt
+				var um := (u0 + u1) / 2.0
+				var cc := jit(col, 0.13)
+				var lift := Vector3(0, 0.030, 0.012)
+				var lip := Vector3(0, 0.016, 0.0)
+				var a: Vector3 = pt.call(u0, k0)
+				var b: Vector3 = pt.call(um, k0) + lift * 0.7
+				var d: Vector3 = pt.call(u1, k0)
+				var e: Vector3 = pt.call(u0, k1) + lip
+				var f: Vector3 = pt.call(um, k1) + lift + lip
+				var g: Vector3 = pt.call(u1, k1) + lip
+				var under := Vector3(0, y0 - 5.0, 0)
+				quad(a, b, f, e, cc.lightened(0.05), under)
+				quad(b, d, g, f, cc.darkened(0.08), under)
+				tri(e, f, g, cc.darkened(0.35), Vector3(0, y0, 0))
+		# diềm dưới và bờ nóc góc
+		for i in 8:
+			var u0 := -1.0 + i / 4.0
+			var u1 := -1.0 + (i + 1) / 4.0
+			rod(pt.call(u0, 1.0), pt.call(u1, 1.0), 0.018, 0.018, trim.darkened(0.25), 5)
+		var prev: Vector3 = pt.call(1.0, 0.0)
+		for i in 6:
+			var q: Vector3 = pt.call(1.0, (i + 1) / 6.0)
+			rod(prev + Vector3(0, 0.03, 0), q + Vector3(0, 0.03, 0), 0.032, 0.032, col.darkened(0.3), 6)
+			prev = q
+		rod(prev + Vector3(0, 0.02, 0), prev + Vector3(0.07, 0.13, 0.07), 0.034, 0.008, trim, 6)
+		pop()
+	# mặt dưới mái
+	var u := y0 - 0.005
+	quad(Vector3(-half.x, u, -half.y), Vector3(half.x, u, -half.y), Vector3(half.x, u, half.y), Vector3(-half.x, u, half.y), col.darkened(0.6), Vector3(0, y0 + 1.0, 0))
+
+
+## Mái rạ: nhiều lớp bện, mép lởm chởm.
+func thatch(y0: float, y1: float, half: Vector2, top: Vector2, col: Color, layers := 4) -> void:
+	for l in range(layers - 1, -1, -1):
+		var k0 := maxf(0.0, float(l) / layers - 0.05)
+		var k1 := float(l + 1) / layers
+		for side in 4:
+			var turned := side % 2 == 1
+			var hw := half.y if turned else half.x
+			var tw := top.y if turned else top.x
+			var hd := half.x if turned else half.y
+			var td := top.x if turned else top.y
+			push(Vector3.ZERO, Vector3(0, PI / 2.0 * side, 0))
+			var w0 := lerpf(tw, hw, k0)
+			var w1 := lerpf(tw, hw, k1)
+			var cnt := maxi(3, int(w1 * 2.0 / 0.055))
+			var puff := 0.05
+			for i in cnt:
+				var u0 := -1.0 + 2.0 * i / cnt
+				var u1 := -1.0 + 2.0 * (i + 1) / cnt
+				var drop := rnd(-0.035, 0.03)
+				var cc := jit(col, 0.17).darkened(0.12 * (1.0 - k1))
+				var a := Vector3(u0 * w0, lerpf(y1, y0, k0) + puff * 0.3, lerpf(td, hd, k0))
+				var b := Vector3(u1 * w0, a.y, a.z)
+				var e := Vector3(u0 * w1, lerpf(y1, y0, k1) + puff + drop, lerpf(td, hd, k1) + 0.03)
+				var g := Vector3(u1 * w1, e.y, e.z)
+				quad(a, b, g, e, cc, Vector3(0, y0 - 5.0, 0))
+				quad(e, g, g - Vector3(0, 0.07, 0.03), e - Vector3(0, 0.07, 0.03), cc.darkened(0.3), Vector3(0, e.y, 0))
+			pop()
+	var u := y0 - 0.01
+	quad(Vector3(-half.x, u, -half.y), Vector3(half.x, u, -half.y), Vector3(half.x, u, half.y), Vector3(-half.x, u, half.y), col.darkened(0.65), Vector3(0, y0 + 1.0, 0))
+
+
+## Vòng đá xếp (chân tháp).
+func stone_ring(at: Vector3, r: float, h: float, col: Color, rows := 2, seg := 14, taper := 0.94) -> void:
+	for row in rows:
+		var rr := r * lerpf(1.0, taper, float(row) / maxi(1, rows))
+		var hh := h / rows
+		for i in seg:
+			var a := TAU * (i + (0.5 if row % 2 else 0.0)) / seg
+			push(at + Vector3(cos(a) * rr * 0.86, hh * (row + 0.5), sin(a) * rr * 0.86), Vector3(0, -a, 0))
+			box(Vector3.ZERO, Vector3(rr * 0.32, hh * 0.97, TAU * rr / seg * 0.96), jit(col, 0.12), 0.022)
+			pop()
+	lathe(at, [[0.0, h * 0.97, col], [r * taper * 0.9, h * 0.97, col.darkened(0.1)]], seg)
+
+
+## Đèn lồng đỏ treo.
+func lantern(at: Vector3, r := 0.07) -> void:
+	rod(at + Vector3(0, r * 2.4, 0), at + Vector3(0, r, 0), 0.006, 0.006, Color("#3a2414"), 4)
+	lathe(at, [[r * 0.4, -r, Color("#f0c04a")], [r * 0.85, -r * 0.6, Color(0.95, 0.25, 0.12, 0.55)], [r, 0.0, Color(1.0, 0.34, 0.14, 0.45)],
+		[r * 0.85, r * 0.6, Color(0.95, 0.25, 0.12, 0.55)], [r * 0.4, r, Color("#f0c04a")]], 10)
+	rod(at + Vector3(0, -r, 0), at + Vector3(0, -r * 2.1, 0), 0.012, 0.004, Color("#d8342a"), 5)
+
+
+func arrays(skinned := false) -> Array:
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_COLOR] = c
+	if skinned:
+		var bi := PackedInt32Array()
+		var bw := PackedFloat32Array()
+		for i in b:
+			bi.append_array([i, 0, 0, 0])
+			bw.append_array([1.0, 0.0, 0.0, 0.0])
+		arr[Mesh.ARRAY_BONES] = bi
+		arr[Mesh.ARRAY_WEIGHTS] = bw
+	return arr
+
+
+func mesh(mat: Material, skinned := false) -> ArrayMesh:
+	var arr := arrays(skinned)
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.surface_set_material(0, mat)
+	return m

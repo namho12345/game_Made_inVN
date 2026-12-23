@@ -1,0 +1,36 @@
+extends SceneTree
+## Kiểm tra âm thanh: chờ thread tổng hợp xong, đối chiếu tên âm được gọi trong code.
+##   godot --headless --path . --script res://tests/audio_check.gd
+
+const USED := ["arrow", "hit_flesh", "hit_armor", "mage_cast", "crystal_hit", "catapult", "boom",
+	"meteor_fall", "meteor_boom", "march", "die_goblin", "die_orc", "die_wolf", "die_shaman", "die_bat",
+	"die_ogre", "roar", "stomp", "atk_stab", "atk_axe", "atk_bite", "atk_smash", "swing", "clash",
+	"hero_slash", "clash_heavy", "scrape", "shield_block", "soldier_die", "hero_die", "hero_ack", "respawn", "hero_respawn", "levelup", "poof",
+	"heal", "build", "upgrade", "sell", "coin", "menu_open", "hover", "select", "denied", "flag", "tick",
+	"horn", "bell", "win", "lose", "ice", "zap", "cannon", "howl", "summon"]
+
+var game
+var start := 0
+
+
+func _initialize() -> void:
+	load("res://scripts/save.gd").enabled = false
+	start = Time.get_ticks_msec()
+	game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+
+
+func _process(_delta: float) -> bool:
+	var s = game.sfx
+	if s.music_player.stream != null:
+		var missing := USED.filter(func(n): return not s.sounds.has(n))
+		print("AUDIO_READY ms=%d sounds=%d music_sec=%.1f missing=%s" % [
+			Time.get_ticks_msec() - start, s.sounds.size(), s.music_player.stream.get_length(), missing])
+		for n in USED:
+			if s.sounds.has(n):
+				s.play(n, 0.0)
+		return true
+	if Time.get_ticks_msec() - start > 60000:
+		print("AUDIO_TIMEOUT")
+		return true
+	return false

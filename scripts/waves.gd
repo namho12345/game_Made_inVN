@@ -1,0 +1,80 @@
+extends RefCounted
+## Đợt quái của từng bản đồ. Mỗi đợt gồm nhiều nhóm:
+## t = loại quái, n = số lượng, i = giãn cách (giây), d = trễ bắt đầu, p = ngả đường (mặc định 0, -1 = chia đều các ngả).
+
+const START_GOLD := [340, 400, 500]
+## Máu quái nhân thêm theo bản đồ, và mỗi đợt sau trâu thêm bao nhiêu.
+const HP_MUL := [1.0, 1.1, 1.2]
+const HP_STEP := [0.055, 0.06, 0.06]
+## Thưởng vàng khi gọi mỗi đợt mới (từ đợt 2): gốc + bước × số đợt.
+const BONUS := [48, 10]
+
+const WAVES := [
+	[
+		[{"t": "goblin", "n": 8, "i": 1.1, "d": 0.0}],
+		[{"t": "goblin", "n": 10, "i": 0.9, "d": 0.0}, {"t": "wolf", "n": 4, "i": 1.2, "d": 6.0}],
+		[{"t": "orc", "n": 5, "i": 2.0, "d": 0.0}, {"t": "goblin", "n": 10, "i": 0.8, "d": 3.0}],
+		[{"t": "bat", "n": 8, "i": 1.0, "d": 0.0}, {"t": "wolf", "n": 8, "i": 0.8, "d": 4.0}],
+		[{"t": "shaman", "n": 5, "i": 1.6, "d": 0.0}, {"t": "orc", "n": 6, "i": 1.8, "d": 2.0}, {"t": "goblin", "n": 12, "i": 0.6, "d": 5.0}],
+		[{"t": "wolf", "n": 14, "i": 0.55, "d": 0.0}, {"t": "bat", "n": 10, "i": 0.9, "d": 5.0}],
+		[{"t": "orc", "n": 12, "i": 1.2, "d": 0.0}, {"t": "shaman", "n": 7, "i": 1.4, "d": 4.0}],
+		[{"t": "goblin", "n": 25, "i": 0.4, "d": 0.0}, {"t": "bat", "n": 12, "i": 0.8, "d": 3.0}, {"t": "ogre", "n": 1, "i": 1.0, "d": 10.0}],
+		[{"t": "orc", "n": 14, "i": 1.0, "d": 0.0}, {"t": "wolf", "n": 16, "i": 0.5, "d": 3.0}, {"t": "shaman", "n": 8, "i": 1.1, "d": 6.0}],
+		[{"t": "goblin", "n": 20, "i": 0.5, "d": 0.0}, {"t": "orc", "n": 10, "i": 1.2, "d": 4.0}, {"t": "chief", "n": 1, "i": 1.0, "d": 9.0}, {"t": "bat", "n": 10, "i": 0.8, "d": 12.0}],
+	],
+	[
+		[{"t": "goblin", "n": 12, "i": 0.8, "d": 0.0}],
+		[{"t": "wolf", "n": 8, "i": 0.8, "d": 0.0}, {"t": "goblin", "n": 10, "i": 0.7, "d": 4.0}],
+		[{"t": "assassin", "n": 5, "i": 1.6, "d": 0.0}, {"t": "goblin", "n": 14, "i": 0.6, "d": 3.0}],
+		[{"t": "shield", "n": 4, "i": 2.2, "d": 0.0}, {"t": "orc", "n": 6, "i": 1.5, "d": 4.0}],
+		[{"t": "bat", "n": 14, "i": 0.8, "d": 0.0}, {"t": "assassin", "n": 6, "i": 1.3, "d": 5.0}],
+		[{"t": "necro", "n": 2, "i": 6.0, "d": 0.0}, {"t": "orc", "n": 8, "i": 1.4, "d": 2.0}],
+		[{"t": "wolf", "n": 20, "i": 0.45, "d": 0.0}, {"t": "shaman", "n": 6, "i": 1.4, "d": 4.0}],
+		[{"t": "shield", "n": 8, "i": 1.6, "d": 0.0}, {"t": "bat", "n": 12, "i": 0.8, "d": 4.0}, {"t": "shaman", "n": 5, "i": 1.5, "d": 6.0}],
+		[{"t": "ogre", "n": 2, "i": 8.0, "d": 0.0}, {"t": "assassin", "n": 10, "i": 1.0, "d": 3.0}],
+		[{"t": "necro", "n": 4, "i": 4.0, "d": 0.0}, {"t": "goblin", "n": 24, "i": 0.4, "d": 2.0}, {"t": "bat", "n": 12, "i": 0.8, "d": 8.0}],
+		[{"t": "shield", "n": 10, "i": 1.3, "d": 0.0}, {"t": "orc", "n": 12, "i": 1.0, "d": 3.0}, {"t": "wolf", "n": 14, "i": 0.5, "d": 10.0}],
+		[{"t": "wolf", "n": 16, "i": 0.6, "d": 0.0}, {"t": "wolfking", "n": 1, "i": 1.0, "d": 6.0}, {"t": "assassin", "n": 10, "i": 1.0, "d": 9.0}, {"t": "shaman", "n": 6, "i": 1.5, "d": 12.0}],
+	],
+	[
+		[{"t": "goblin", "n": 14, "i": 0.8, "d": 0.0, "p": 0}],
+		[{"t": "goblin", "n": 10, "i": 0.8, "d": 0.0, "p": 1}, {"t": "orc", "n": 4, "i": 2.0, "d": 4.0, "p": 0}],
+		[{"t": "wolf", "n": 12, "i": 0.7, "d": 0.0, "p": -1}, {"t": "goblin", "n": 10, "i": 0.7, "d": 4.0, "p": 0}],
+		[{"t": "bat", "n": 14, "i": 0.8, "d": 0.0, "p": 1}, {"t": "shield", "n": 4, "i": 2.0, "d": 3.0, "p": 0}],
+		[{"t": "orc", "n": 12, "i": 1.2, "d": 0.0, "p": -1}, {"t": "shaman", "n": 6, "i": 1.6, "d": 4.0, "p": -1}],
+		[{"t": "assassin", "n": 12, "i": 0.9, "d": 0.0, "p": -1}, {"t": "goblin", "n": 16, "i": 0.5, "d": 4.0, "p": 1}],
+		[{"t": "necro", "n": 3, "i": 5.0, "d": 0.0, "p": 0}, {"t": "shield", "n": 6, "i": 1.8, "d": 2.0, "p": 1}],
+		[{"t": "ogre", "n": 2, "i": 6.0, "d": 0.0, "p": -1}, {"t": "bat", "n": 16, "i": 0.7, "d": 4.0, "p": -1}],
+		[{"t": "wolf", "n": 24, "i": 0.4, "d": 0.0, "p": -1}, {"t": "shaman", "n": 8, "i": 1.3, "d": 4.0, "p": 0}],
+		[{"t": "shield", "n": 12, "i": 1.2, "d": 0.0, "p": -1}, {"t": "necro", "n": 3, "i": 5.0, "d": 4.0, "p": 1}],
+		[{"t": "assassin", "n": 16, "i": 0.7, "d": 0.0, "p": -1}, {"t": "bat", "n": 16, "i": 0.7, "d": 5.0, "p": -1}, {"t": "orc", "n": 10, "i": 1.2, "d": 6.0, "p": 0}],
+		[{"t": "ogre", "n": 4, "i": 5.0, "d": 0.0, "p": -1}, {"t": "shaman", "n": 8, "i": 1.4, "d": 3.0, "p": -1}, {"t": "goblin", "n": 24, "i": 0.4, "d": 8.0, "p": -1}],
+		[{"t": "shield", "n": 12, "i": 1.1, "d": 0.0, "p": -1}, {"t": "necro", "n": 5, "i": 3.5, "d": 3.0, "p": -1}, {"t": "wolf", "n": 20, "i": 0.5, "d": 10.0, "p": -1}],
+		[{"t": "orc", "n": 14, "i": 1.0, "d": 0.0, "p": -1}, {"t": "king", "n": 1, "i": 1.0, "d": 6.0, "p": 0}, {"t": "assassin", "n": 12, "i": 1.0, "d": 10.0, "p": 1}, {"t": "bat", "n": 14, "i": 0.8, "d": 14.0, "p": -1}],
+	],
+]
+
+
+## Tổng hợp một đợt thành [[loại, số lượng], ...] để xem trước.
+static func summary(level: int, idx: int) -> Array:
+	var out := []
+	for g in WAVES[level][idx]:
+		var hit := false
+		for o in out:
+			if o[0] == g.t:
+				o[1] += g.n
+				hit = true
+		if not hit:
+			out.append([g.t, g.n])
+	return out
+
+
+## Các ngả đường có quái đi trong đợt idx.
+static func entries(level: int, idx: int, n_paths: int) -> Array:
+	var out := []
+	for g in WAVES[level][idx]:
+		var p: int = g.get("p", 0)
+		for k in ([p] if p >= 0 else range(n_paths)):
+			if not out.has(k):
+				out.append(k)
+	return out

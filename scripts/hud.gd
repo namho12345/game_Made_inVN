@@ -1,0 +1,406 @@
+extends Node2D
+## Giao diện trong trận: thanh trạng thái, thanh máu, nút kỹ năng, vòng nút xây tháp, xem trước đợt quái.
+## Chỉ vẽ; bấm chuột do game.click() xử lý theo cùng toạ độ. Các màn menu nằm ở menus.gd.
+
+const Painter = preload("res://scripts/painter.gd")
+const Data = preload("res://scripts/data.gd")
+const Waves = preload("res://scripts/waves.gd")
+const Sprites = preload("res://scripts/sprites.gd")
+
+const GOLD := Color("#d9b25a")
+const CREAM := Color("#f0e4c8")
+const YELLOW := Color("#ffe7a0")
+const GREEN := Color("#5fd35f")
+const PANEL_W := 300.0
+
+var game
+var panel_sb: StyleBoxFlat
+var bubble_sb: StyleBoxFlat
+var draw_count := 0
+var _shown_gold := 0.0
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	panel_sb = StyleBoxFlat.new()
+	panel_sb.bg_color = Color(0.1, 0.063, 0.03, 0.92)
+	panel_sb.border_color = GOLD
+	panel_sb.set_border_width_all(2)
+	panel_sb.set_corner_radius_all(10)
+	bubble_sb = StyleBoxFlat.new()
+	bubble_sb.set_border_width_all(2)
+	bubble_sb.set_corner_radius_all(12)
+
+
+func _process(delta: float) -> void:
+	_shown_gold = lerpf(_shown_gold, game.gold, 1.0 - exp(-delta * 12.0))
+	if absf(_shown_gold - game.gold) < 1.0:
+		_shown_gold = game.gold
+	queue_redraw()
+
+
+func _draw() -> void:
+	draw_count += 1
+	var g = game
+	if g.loading or g.screen != "play" or g.view == null:
+		return
+	var P = Painter.new(self)
+	var f: Font = g.font
+	var now := Time.get_ticks_msec() / 1000.0
+	_bars(P)
+	_floaters(P, f)
+	if not Sprites.draw(self, "ui_panel", 0, Transform2D(0.0, Vector2(8, 7))):
+		P.box(panel_sb, Rect2(10, 10, PANEL_W, 40))
+	_heart(P, Vector2(32, 30))
+	P.text(f, str(g.lives), Vector2(46, 30), 17, Color("#ff9a8a") if g.lives <= 5 else Color.WHITE)
+	_coin(P, Vector2(98, 30), 8.0)
+	P.text(f, str(int(_shown_gold)), Vector2(112, 30), 17, Color("#ffe07a"))
+	_skull(P, Vector2(184, 30), 0.9)
+	P.text(f, "Đợt %d/%d" % [g.wave, g.total_waves()], Vector2(198, 30), 17, Color.WHITE)
+
+	_round_btn(P, Data.BTN_SPEED, 20.0, g.speed == 2)
+	P.text(f, "x%d" % g.speed, Data.BTN_SPEED, 14, Color.WHITE, "center")
+	var bp: Vector2 = Data.BTN_PAUSE
+	_round_btn(P, bp, 20.0, g.paused)
+	P.rect(Rect2(bp.x - 6, bp.y - 7, 4, 14), Color.WHITE)
+	P.rect(Rect2(bp.x + 2, bp.y - 7, 4, 14), Color.WHITE)
+
+	_boss_bar(P, f)
+	_abilities(P, f)
+	if not g.over and not g.win and not g.paused:
+		_wave_buttons(P, f, now)
+		for sp in g.speech:
+			var at: Vector2 = sp.who.position
+			_bubble(P, f, g.scr(at, sp.up), sp.text, clampf(sp.life / 0.3, 0.0, 1.0))
+		_menu(P, f)
+		_hint(P, f)
+	P.reset()
+
+
+# ---------------------------------------------------------------- bám theo cảnh 3D
+
+func _bars(P) -> void:
+	var g = game
+	for e in g.enemies:
+		if e.dead or e.hp >= e.max_hp or e.boss:
+			continue
+		var k: float = g.px_at(e.position)
+		var big: bool = e.def.get("big", false)
+		var c: Vector2 = g.scr(e.position, e.up() * 1.9 + (0.25 if not e.flying else -0.75))
+		P.hp_bar(c, (46.0 if big else 24.0) * k, e.hp / e.max_hp, GREEN)
+	for u in g.units:
+		if u.dead or u.hp >= u.max_hp:
+			continue
+		var hero: bool = u.kind == "hero"
+		var c: Vector2 = g.scr(u.position, 1.62 if hero else 1.22)
+		P.hp_bar(c, (30.0 if hero else 18.0) * g.px_at(u.position), u.hp / u.max_hp, Color("#ffd24a") if hero else Color("#6fb8ff"))
+	# số cấp dưới chân tháp
+	for tw in g.towers:
+		var n: int = tw.level + 1 if tw.branch < 0 else 4
+		var k: float = g.px_at(tw.position)
+		var c: Vector2 = g.scr(tw.position + Vector2(0, 30))
+		for i in n:
+			P.circle_o(c + Vector2((i - (n - 1) / 2.0) * 8.0 * k, 0), 2.4 * k, Color("#ffd84a") if tw.branch < 0 else Color("#ff8a4a"), 1.4)
+
+
+func _floaters(P, f: Font) -> void:
+	for q in game.fx.texts:
+		var c: Vector2 = game.scr(q.p, q.up)
+		var a := clampf(q.life * 2.0, 0.0, 1.0)
+		P.text(f, q.s, c, 15, Color(q.col, a), "center")
+
+
+func _boss_bar(P, f: Font) -> void:
+	for e in game.enemies:
+		if e.boss and not e.dead:
+			var w := 300.0
+			var r := Rect2(480 - w / 2 + 30, 34, w, 12)
+			P.box(panel_sb, r.grow_individual(12, 26, 12, 8))
+			P.text(f, e.def.name, Vector2(r.position.x + w / 2, 21), 15, Color("#ffb0a0"), "center")
+			P.lit = false
+			P.rect(r, Color("#2b120e"))
+			P.rect(Rect2(r.position, Vector2(w * clampf(e.hp / e.max_hp, 0.0, 1.0), r.size.y)), Color("#d8402f"))
+			P.lit = true
+			return
+
+
+# ---------------------------------------------------------------- khối giao diện
+
+func _wave_buttons(P, f: Font, now: float) -> void:
+	var g = game
+	var list: Array = g.wave_buttons()
+	var over = null
+	for c in list:
+		var pulse := 1.0 + sin(now * 5.0) * 0.06
+		P.push()
+		P.translate(c)
+		P.scale(Vector2(pulse, pulse))
+		P.circle(Vector2(1, 3), 23.0, Color(0, 0, 0, 0.35))
+		P.circle(Vector2.ZERO, 22.0, Color("#8a1d1d"))
+		P.ring(Vector2.ZERO, 22.0, Color("#ffcf5a"), 3.0)
+		if g.countdown > 0.05:
+			P.ring(Vector2.ZERO, 26.0, Color("#ffef9a"), 4.0, -PI / 2, -PI / 2 + TAU * (g.countdown / Data.WAVE_GAP))
+		_skull(P, Vector2.ZERO, 1.15)
+		P.pop()
+		if g.mouse.distance_to(c) < 26.0:
+			over = c
+	if over != null or (g.wave == 0 and not list.is_empty() and g.menu.is_empty()):
+		_wave_preview(P, f, over if over != null else list[0])
+
+
+## Đợt tới có những quái gì, đặc điểm ra sao.
+func _wave_preview(P, f: Font, c: Vector2) -> void:
+	var g = game
+	var rows: Array = Waves.summary(g.level, g.wave)
+	var w := 286.0
+	var h := 40.0 + rows.size() * 34.0 + 24.0
+	var x := clampf(c.x + 34.0, 8.0, Data.W - w - 8.0)
+	if x < c.x + 28.0 and c.x > Data.W / 2:
+		x = c.x - w - 34.0
+	var y := clampf(c.y - 30.0, 58.0, Data.H - h - 60.0)
+	P.box(panel_sb, Rect2(x, y, w, h))
+	P.text(f, "Đợt %d sắp tới" % (g.wave + 1), Vector2(x + 14, y + 20), 15, YELLOW)
+	for i in rows.size():
+		var d: Dictionary = Data.ENEMIES[rows[i][0]]
+		var yy := y + 54.0 + i * 34.0
+		g.icons.draw(self, rows[i][0], Vector2(x + 30, yy), 19.0)
+		P.text(f, "%d %s" % [rows[i][1], d.name], Vector2(x + 54, yy - 7), 14, Color("#ffb0a0") if d.get("boss", false) else Color.WHITE)
+		P.text(f, d.desc, Vector2(x + 54, yy + 9), 11, CREAM)
+	var foot := "Bấm để gọi quái ra"
+	if g.countdown > 0.0:
+		foot = "Bấm để gọi sớm, thưởng %d vàng" % ceili(g.countdown)
+	P.text(f, foot, Vector2(x + 14, y + h - 15), 12, YELLOW)
+
+
+func _abilities(P, f: Font) -> void:
+	var g = game
+	for b in Data.ABTN:
+		var id: String = b.id
+		var c: Vector2 = b.p
+		var active: bool = (id == "hero" and g.hero_sel) or g.ability == id
+		_round_btn(P, c, 27.0, active)
+		match id:
+			"meteor":
+				_icon_meteor(P, c)
+			"reinf":
+				g.icons.draw(self, "reinf", c, 20.0)
+			_:
+				g.icons.draw(self, "hero", c + Vector2(0, -1), 21.0)
+		P.reset()
+		var frac := 0.0
+		var label := ""
+		if id == "hero":
+			if g.hero.dead:
+				frac = g.hero.respawn / 15.0
+				label = "%ds" % ceili(g.hero.respawn)
+		elif g.cd[id] > 0.0:
+			frac = g.cd[id] / Data.ABIL[id].cd
+			label = "%ds" % ceili(g.cd[id])
+		if frac > 0.02:
+			var pts := PackedVector2Array([c])
+			pts.append_array(Painter.arc_pts(c, 22.0, -PI / 2, -PI / 2 + TAU * minf(frac, 0.99), 24))
+			P.poly(pts, Color(0, 0, 0, 0.62))
+			P.text(f, label, c, 14, Color.WHITE, "center")
+		if id == "hero":
+			P.hp_bar(c + Vector2(0, 31), 42.0, clampf(g.hero.hp / g.hero.max_hp, 0.0, 1.0), Color("#ffd24a"))
+			P.rect(Rect2(c.x - 21, c.y + 36, 42, 2), Color(0, 0, 0, 0.6))
+			P.rect(Rect2(c.x - 21, c.y + 36, 42 * g.hero.xp_progress(), 2), Color("#7fd0ff"))
+			P.circle(c + Vector2(20, -19), 9.0, Color("#123247"))
+			P.text(f, str(g.hero.level), c + Vector2(20, -19), 12, Color("#bfe8ff"), "center")
+		if g.mouse.distance_to(c) < 27.0:
+			var tip: String = {"hero": "Tướng %s – chọn rồi bấm chỗ cần tới (phím 1)" % Data.HERO_NAME,
+				"meteor": "Mưa thiên thạch – nổ cả một vùng (phím 2)", "reinf": "Dân quân – 2 người chặn đường 15 giây (phím 3)"}[id]
+			_tip(P, f, Vector2(14, c.y - 66), tip)
+
+
+## Dòng hướng dẫn ở đáy màn hình, chỉ hiện khi cần.
+func _hint(P, f: Font) -> void:
+	var g = game
+	var s := ""
+	if g.hero_sel:
+		s = "Bấm vào nơi muốn tướng %s đi tới · chuột phải để bỏ chọn" % Data.HERO_NAME
+	elif g.ability == "meteor":
+		s = "Bấm vào nơi thả mưa thiên thạch · chuột phải để huỷ"
+	elif g.ability == "reinf":
+		s = "Bấm vào nơi gọi dân quân · chuột phải để huỷ"
+	elif g.rally_tower != null:
+		s = "Bấm lên đường gần trại để dời lính tới đó"
+	elif g.wave == 0 and g.towers.is_empty() and g.menu.is_empty():
+		s = "Bấm vào bệ đá để xây tháp, rồi bấm nút đầu lâu để gọi quái"
+	if s != "":
+		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 28.0
+		var r := Rect2(clampf(560 - w / 2, 212.0, Data.W - w - 8.0), 592, w, 32)
+		P.box(panel_sb, r)
+		P.text(f, s, r.get_center(), 14, YELLOW, "center")
+
+
+func _menu(P, f: Font) -> void:
+	var g = game
+	if g.menu.is_empty():
+		return
+	var mc: Vector2 = g.menu_center()
+	P.ring(mc, 66.0, Color(1.0, 0.9, 0.6, 0.55), 2.0)
+	var hb = g.hovered_button(g.mouse)
+	for b in g.menu_buttons():
+		var c: Vector2 = b.p
+		var icon: String = b.icon
+		var hot: bool = hb != null and hb.p == c
+		var r := 26.0 if hot and b.ok else 24.0
+		_round_btn(P, c, r, hot and b.ok)
+		if Data.TOWERS.has(icon):
+			g.icons.draw(self, "%s_%d" % [icon, b.look], c + Vector2(0, -5), 25.0, Color.WHITE if b.ok else Color(0.45, 0.42, 0.42))
+		elif icon == "up":
+			var arrow := PackedVector2Array([Vector2(0, -12), Vector2(11, 1), Vector2(5, 1), Vector2(5, 11),
+				Vector2(-5, 11), Vector2(-5, 1), Vector2(-11, 1)])
+			for i in arrow.size():
+				arrow[i] += c + Vector2(0, -3)
+			P.poly(arrow, GREEN if b.ok else Color("#6a6a60"))
+		elif icon == "sell":
+			_coin(P, c + Vector2(0, -3), 10.0)
+			P.line(c + Vector2(-9, 6), c + Vector2(9, -12), Color("#d8402f"), 3.0)
+		elif icon == "rally":
+			P.line(c + Vector2(-6, 12), c + Vector2(-6, -12), Color("#d9c7a0"), 2.0)
+			P.tri(c + Vector2(-6, -12), c + Vector2(10, -6), c + Vector2(-6, 0), Color("#4f9aff"))
+		if b.cost >= 0:
+			P.lit = false
+			var rr := Rect2(c.x - 20, c.y + 15, 40, 17)
+			P.rect(rr, Color("#1d140c"))
+			P.rect_line(rr, GOLD, 1.0)
+			P.lit = true
+			P.text(f, ("+%d" if icon == "sell" else "%d") % b.cost, Vector2(c.x, c.y + 23), 12, Color("#ffd84a") if b.ok else Color("#ff9a8a"), "center")
+	var title := ""
+	var line1 := ""
+	var line2 := ""
+	if hb != null:
+		title = hb.title
+		line1 = hb.info
+		if hb.cost > 0 and not hb.ok:
+			line2 = "Còn thiếu %d vàng" % (hb.cost - g.gold)
+	elif g.menu.kind == "tower":
+		var tw = g.menu.tw
+		title = tw.title() + ("" if tw.branch >= 0 else " cấp %d" % (tw.level + 1))
+		var dm: Array = tw.stat("dmg")
+		if tw.kind == "barracks":
+			line1 = "3 lính · máu %d · đòn %d–%d" % [tw.stat("hp"), dm[0], dm[1]]
+		else:
+			line1 = "Sát thương %d–%d · mỗi %.1f giây" % [dm[0], dm[1], tw.stat("rate")]
+	if title == "":
+		return
+	var w := 236.0
+	var h := 50.0 if line2 == "" else 68.0
+	var x := clampf(mc.x - w / 2, 8.0, Data.W - w - 8.0)
+	var y := mc.y - 106.0 - h
+	if y < 56.0:
+		y = mc.y + 102.0
+	P.box(panel_sb, Rect2(x, y, w, h))
+	P.text(f, title, Vector2(x + 12, y + 16), 15, YELLOW)
+	P.text(f, line1, Vector2(x + 12, y + 35), 12, CREAM)
+	if line2 != "":
+		P.text(f, line2, Vector2(x + 12, y + 53), 12, Color("#ffb0a0"))
+
+
+# ---------------------------------------------------------------- icon
+
+## Bong bóng lời thoại có đuôi chỉ xuống người nói.
+func _bubble(P, f: Font, anchor: Vector2, text: String, a: float) -> void:
+	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 22.0
+	var h := 28.0
+	var x := clampf(anchor.x - w / 2, 6.0, Data.W - w - 6.0)
+	var y := clampf(anchor.y - h, 56.0, Data.H - h - 70.0)
+	var paper := Color(0.16, 0.1, 0.05, 0.92 * a)
+	bubble_sb.bg_color = paper
+	bubble_sb.border_color = Color(0.85, 0.7, 0.35, a)
+	var tx := clampf(anchor.x, x + 14.0, x + w - 14.0)
+	P.tri(Vector2(tx - 7, y + h - 3), Vector2(tx + 7, y + h - 3), Vector2(tx, y + h + 9), Color(0.85, 0.7, 0.35, a))
+	P.box(bubble_sb, Rect2(x, y, w, h))
+	P.tri(Vector2(tx - 5, y + h - 3), Vector2(tx + 5, y + h - 3), Vector2(tx, y + h + 6), paper)
+	P.text(f, text, Vector2(x + w / 2, y + h / 2), 14, Color(1.0, 0.86, 0.45, a), "center")
+
+
+func _tip(P, f: Font, pos: Vector2, label: String) -> void:
+	var w := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 18.0
+	P.box(panel_sb, Rect2(pos, Vector2(w, 26)))
+	P.text(f, label, pos + Vector2(9, 13), 12, YELLOW)
+
+
+func _round_btn(P, c: Vector2, r: float, active: bool) -> void:
+	if active:
+		P.circle(c, r + 5.0, Color(1.0, 0.9, 0.45, 0.35))
+	if not Sprites.draw(self, "ui_btn", 1 if active else 0, Transform2D(0.0, Vector2(r, r) / 25.0, 0.0, c)):
+		_btn_art(P, active)
+
+
+## Nút tròn: vành vàng chạm khắc, lòng gỗ. Vẽ ở gốc toạ độ, bán kính 25.
+static func _btn_art(P, active: bool) -> void:
+	P.circle(Vector2(1.5, 3.5), 26.0, Color(0, 0, 0, 0.3))
+	P.circle_o(Vector2.ZERO, 25.0, Color("#ffd76a") if active else Color("#c4933d"), 1.2)
+	for i in 24:
+		var d := Vector2.from_angle(TAU * i / 24.0)
+		P.line(d * 21.8, d * 24.4, Color(0.3, 0.16, 0.03, 0.5), 0.8)
+	P.ring(Vector2.ZERO, 24.2, Color(1, 0.95, 0.7, 0.6), 0.7, PI, PI * 1.6)
+	P.circle_o(Vector2.ZERO, 20.6, Color("#5b3b21"), 1.2)
+	P.lit = false
+	for i in 9:
+		var y := -17.0 + i * 4.2
+		var w := sqrt(maxf(0.0, 19.6 * 19.6 - y * y))
+		P.line(Vector2(-w, y), Vector2(w, y + P.rnd(-0.8, 0.8)), Color(0.14, 0.06, 0.02, 0.4), 0.7)
+	P.lit = true
+	P.ring(Vector2.ZERO, 19.4, Color(0, 0, 0, 0.35), 2.0, PI, TAU)
+
+
+## Bảng trạng thái: tấm gỗ ghép, nẹp vàng, đinh tán ở góc.
+static func _panel_art(P) -> void:
+	P.rect(Rect2(3, 5, PANEL_W + 2.0, 42), Color(0, 0, 0, 0.3))
+	for i in 3:
+		P.wood(Rect2(2, 2 + i * 14, PANEL_W, 14), P.jitter(Color("#4f321c"), 0.12))
+	P.rect(Rect2(6, 6, PANEL_W - 8.0, 34), Color(0.05, 0.02, 0.01, 0.35))
+	P.rect_line(Rect2(2, 2, PANEL_W, 42), Color("#d9a94b"), 2.4)
+	P.rect_line(Rect2(4.4, 4.4, PANEL_W - 4.8, 37.2), Color(0.2, 0.1, 0.02, 0.7), 0.9)
+	for x in [6.0, PANEL_W - 2.0]:
+		for y in [6.0, 40.0]:
+			P.poly_o(PackedVector2Array([Vector2(x - 5, y), Vector2(x, y - 5), Vector2(x + 5, y), Vector2(x, y + 5)]), Color("#e8bd5a"), 0.9)
+			P.circle(Vector2(x, y), 1.8, Color("#c5362a"))
+
+
+static func register(sprites) -> void:
+	sprites.add("ui_btn", Vector2(64, 66), Vector2(32, 32), 2, func(P, i): _btn_art(P, i == 1), 0.6)
+	sprites.add("ui_panel", Vector2(PANEL_W + 10.0, 52), Vector2.ZERO, 1, func(P, _i): _panel_art(P), 0.6)
+
+
+func _heart(P, c: Vector2) -> void:
+	var left := Painter.cubic_pts(Vector2(0, 7), Vector2(-12, -2), Vector2(-7, -11), Vector2(0, -5))
+	var right := Painter.cubic_pts(Vector2(0, -5), Vector2(7, -11), Vector2(12, -2), Vector2(0, 7))
+	var pts := PackedVector2Array()
+	for i in left.size():
+		pts.append(c + left[i])
+	for i in range(1, right.size() - 1):
+		pts.append(c + right[i])
+	P.poly(pts, Color("#e8394a"))
+
+
+func _coin(P, c: Vector2, r: float) -> void:
+	P.circle(c + Vector2(0, 1), r, Color("#b8860b"))
+	P.circle(c, r, Color("#ffd24a"))
+	P.circle(c + Vector2(-2, -2), r * 0.35, Color("#fff3b0"))
+
+
+func _skull(P, c: Vector2, s: float) -> void:
+	P.push()
+	P.translate(c)
+	P.scale(Vector2(s, s))
+	var bone := Color("#f2eee4")
+	var dark := Color("#2a1a10")
+	P.circle(Vector2(0, -2), 8.0, bone)
+	P.rect(Rect2(-5, 3, 10, 6), bone)
+	P.circle(Vector2(-3, -2), 2.4, dark)
+	P.circle(Vector2(3, -2), 2.4, dark)
+	P.rect(Rect2(-3, 6, 1.5, 3), dark)
+	P.rect(Rect2(1.5, 6, 1.5, 3), dark)
+	P.pop()
+
+
+func _icon_meteor(P, c: Vector2) -> void:
+	P.tri(c + Vector2(12, -12), c + Vector2(2, -5), c + Vector2(5, 2), Color("#ff9a2a"))
+	P.circle(c + Vector2(-3, 4), 12.0, Color(1.0, 0.54, 0.0, 0.3))
+	P.circle(c + Vector2(-3, 4), 8.0, Color("#ffcc55"))
+	P.circle(c + Vector2(-2, 5), 4.0, Color("#7a3a12"))

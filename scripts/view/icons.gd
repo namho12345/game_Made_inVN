@@ -1,0 +1,106 @@
+extends Node
+## Chụp mô hình 3D thành ảnh biểu tượng cho giao diện: tháp (5 dạng), quái, tướng. Chụp một lần lúc mở game.
+
+const V = preload("res://scripts/view/view3d.gd")
+const Actor = preload("res://scripts/view/actor.gd")
+const Towers = preload("res://scripts/view/towers3d.gd")
+const Data = preload("res://scripts/data.gd")
+
+const COLS := 8
+const CELL := 128
+const M := 3.0   # mỗi ô rộng M mét
+
+var tex: ImageTexture
+var _at := {}
+
+
+func build() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var keys := []
+	for k in Data.TOWERS:
+		for L in 5:
+			keys.append("%s_%d" % [k, L])
+	for k in Data.ENEMIES:
+		keys.append(k)
+	keys.append("hero")
+	keys.append("reinf")
+	var rows := ceili(float(keys.size()) / COLS)
+	var sv := SubViewport.new()
+	sv.size = Vector2i(COLS, rows) * CELL
+	sv.own_world_3d = true
+	sv.transparent_bg = true
+	sv.msaa_3d = Viewport.MSAA_4X
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(sv)
+	var root := Node3D.new()
+	sv.add_child(root)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = rows * M
+	cam.far = 120.0
+	var tilt := deg_to_rad(24.0)
+	cam.rotation.x = -tilt
+	cam.position = Vector3(0, sin(tilt), cos(tilt)) * 50.0
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0, 0, 0, 0)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#b9cdf0")
+	env.ambient_light_energy = 0.55
+	cam.environment = env
+	root.add_child(cam)
+	var sun := DirectionalLight3D.new()
+	sun.look_at_from_position(Vector3(-5, 7, 8), Vector3.ZERO)
+	sun.light_energy = 1.15
+	sun.light_color = Color("#fff0d0")
+	root.add_child(sun)
+	# trải mô hình trên mặt phẳng vuông góc hướng nhìn để không che nhau
+	var up := cam.basis.y
+	for i in keys.size():
+		var c := i % COLS
+		var r := i / COLS
+		var k: String = keys[i]
+		_at[k] = Rect2(c * CELL, r * CELL, CELL, CELL)
+		var at := Vector3((c - COLS / 2.0 + 0.5) * M, 0, 0) + up * ((rows / 2.0 - r - 0.5) * M)
+		if i < Data.TOWERS.size() * 5:
+			var t := Towers.build(k.get_slice("_", 0), int(k.get_slice("_", 1)))
+			root.add_child(t)
+			t.scale = Vector3.ONE * 1.08
+			t.position = at - up * 1.18
+			t.rotation.y = -0.35
+			if t.get_meta("parts").has("lamp"):
+				t.get_meta("parts").lamp.visible = false
+		else:
+			var a = Actor.new()
+			root.add_child(a)
+			var look: String = Data.ENEMIES[k].get("look", k) if Data.ENEMIES.has(k) else k
+			a.setup(look, Vector3.ZERO, 0.45)
+			a._born = 1.0
+			a.yaw = 0.45
+			a.scl = {"wolf": 2.6, "wolfking": 2.6, "bat": 2.3, "chief": 1.06, "ogre": 0.95, "king": 0.95}.get(k, 1.05)
+			a.tick(0.02, at - up * (0.1 if k == "bat" else 1.22), 0.0, 0.45)
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	var img := sv.get_texture().get_image()
+	img.generate_mipmaps()
+	tex = ImageTexture.create_from_image(img)
+	sv.queue_free()
+
+
+## Vẽ biểu tượng `key` vào ô vuông tâm c, nửa cạnh r.
+func draw(ci: CanvasItem, key: String, c: Vector2, r: float, tint := Color.WHITE) -> void:
+	if tex == null or not _at.has(key):
+		return
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	ci.draw_texture_rect_region(tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), _at[key], tint)
+
+
+## Ảnh rời để gắn vào nút / danh sách.
+func atlas(key: String) -> Texture2D:
+	if tex == null or not _at.has(key):
+		return null
+	var a := AtlasTexture.new()
+	a.atlas = tex
+	a.region = _at[key]
+	return a
