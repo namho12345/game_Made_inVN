@@ -8,8 +8,9 @@ const MAX_LEVEL := 7
 const SKILL_MAX := 3
 ## Kinh nghiệm cần để đạt cấp 1, 2, 3...
 const XP := [0, 45, 130, 290, 540, 880, 1300]
-## Bản đồ ngắn thì lên cấp nhanh hơn, để ván nào cũng kịp dùng điểm kỹ năng.
-const XP_MUL := [1.8, 1.4, 1.05, 1.05, 1.0]
+## Màn ngắn thì lên cấp nhanh hơn, để ván nào cũng kịp dùng điểm kỹ năng: hệ số = XP_GOAL / tổng vàng của mọi quái trong màn.
+const XP_GOAL := 3750.0
+const XP_MUL_MAX := 3.0
 ## Tướng đứng trong tầm này khi quái gục cũng được chia kinh nghiệm.
 const XP_NEAR := 190.0
 
@@ -43,7 +44,7 @@ const HEROES := {
 	},
 	"son": {
 		"name": "Thạch Sơn", "role": "Hộ vệ", "desc": "Rất trâu, giữ chân nhiều quái.",
-		"look": "hero_son", "voice": "son", "col": "#ffc978", "stars": 2,
+		"look": "hero_son", "voice": "son", "col": "#ffc978", "stars": 6,
 		"hp": [220.0, 36.0], "armor": [0.22, 0.03], "dmg": [8, 12], "dmg_up": [2, 3], "dtype": "phys",
 		"spd": 88.0, "rate": 1.1, "range": 0.0, "hold": 4, "reach": 70.0,
 		"skills": [
@@ -54,7 +55,7 @@ const HEROES := {
 	},
 	"van": {
 		"name": "Bạch Vân", "role": "Pháp sư", "desc": "Phép xuyên giáp, đỡ đần đồng đội.",
-		"look": "hero_van", "voice": "van", "col": "#cfefff", "stars": 5,
+		"look": "hero_van", "voice": "van", "col": "#cfefff", "stars": 15,
 		"hp": [90.0, 15.0], "armor": [0.0, 0.02], "dmg": [10, 16], "dmg_up": [3, 5], "dtype": "magic",
 		"spd": 98.0, "rate": 1.25, "range": 145.0, "hold": 1, "reach": 0.0,
 		"skills": [
@@ -65,7 +66,7 @@ const HEROES := {
 	},
 	"hac": {
 		"name": "Hắc Phong", "role": "Thích khách", "desc": "Rất nhanh, đòn chí mạng. Mỏng máu.",
-		"look": "hero_hac", "voice": "hac", "col": "#ff9a8a", "stars": 8,
+		"look": "hero_hac", "voice": "hac", "col": "#ff9a8a", "stars": 30,
 		"hp": [105.0, 16.0], "armor": [0.0, 0.02], "dmg": [7, 11], "dmg_up": [2, 3], "dtype": "phys",
 		"spd": 150.0, "rate": 0.45, "range": 0.0, "hold": 1, "reach": 100.0,
 		"skills": [

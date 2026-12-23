@@ -1,5 +1,5 @@
 extends RefCounted
-## Đợt quái của từng bản đồ. Mỗi đợt gồm nhiều nhóm:
+## Đợt quái của ba màn trùm vẽ tay (các màn khác nằm trong data/levels.json, cùng cách viết). Mỗi đợt gồm nhiều nhóm:
 ## t = loại quái, n = số lượng, i = giãn cách (giây), d = trễ bắt đầu, p = ngả đường (mặc định 0; mảng = chia đều các ngả đó; -1 = chia đều mọi ngả).
 
 const START_GOLD := [400, 500, 540, 560, 700]
@@ -89,9 +89,9 @@ const WAVES := [
 
 
 ## Tổng hợp một đợt thành [[loại, số lượng], ...] để xem trước.
-static func summary(level: int, idx: int) -> Array:
+static func summary(map: Dictionary, idx: int) -> Array:
 	var out := []
-	for g in WAVES[level][idx]:
+	for g in map.waves[idx]:
 		var hit := false
 		for o in out:
 			if o[0] == g.t:
@@ -110,9 +110,9 @@ static func lanes(g: Dictionary, n_paths: int) -> Array:
 
 ## Các ngả đường có quái đi trong đợt idx.
 ## detour: {ngả bị ngập: ngả đi thay}.
-static func entries(level: int, idx: int, n_paths: int, detour := {}) -> Array:
+static func entries(map: Dictionary, idx: int, n_paths: int, detour := {}) -> Array:
 	var out := []
-	for g in WAVES[level][idx]:
+	for g in map.waves[idx]:
 		for q in lanes(g, n_paths):
 			var k: int = detour.get(q, q)
 			if not out.has(k):

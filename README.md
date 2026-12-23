@@ -1,12 +1,12 @@
 # Thành Lũy Cuối Cùng (Godot 4)
 
-Game thủ thành 3D góc nhìn nghiêng: 5 bản đồ, 5 tướng (mỗi ván chọn 2), 4 loại tháp (mỗi loại 3 cấp + 2 nhánh cuối), 16 loại quái, trong đó 5 trùm.
+Game thủ thành 3D góc nhìn nghiêng: 32 màn chơi trên 5 vùng đất, 5 tướng (mỗi ván chọn 2), 4 loại tháp (mỗi loại 3 cấp + 2 nhánh cuối), 16 loại quái, trong đó 5 trùm.
 
 ## Chơi ngay
-**[Tải game cho Windows (41 MB)](https://github.com/namho12345/game_Made_inVN/raw/main/tai-ve/ThanhLuyCuoiCung-windows.zip)**, giải nén rồi bấm đúp `ThanhLuyCuoiCung.exe`. Cần Windows 64-bit, không cần cài Godot.
+**[Tải game cho Windows (48 MB)](https://github.com/namho12345/game_Made_inVN/raw/main/tai-ve/ThanhLuyCuoiCung-windows.zip)**, giải nén rồi bấm đúp `ThanhLuyCuoiCung.exe`. Cần Windows 64-bit, không cần cài Godot.
 Nếu Windows hiện cảnh báo SmartScreen (do file chưa có chữ ký số), bấm **More info** → **Run anyway**.
 
-Muốn xem thử mọi bản đồ và tướng mà không phải mở khoá: chạy `ThanhLuyCuoiCung.exe -- --mo-het` (không ghi đè tiến trình).
+Muốn xem thử mọi màn và tướng mà không phải mở khoá: chạy `ThanhLuyCuoiCung.exe -- --mo-het` (không ghi đè tiến trình).
 
 Tiến trình lưu ở `%APPDATA%/Godot/app_userdata/Thành Lũy Cuối Cùng/save.cfg`.
 
@@ -29,13 +29,13 @@ Mỗi tướng có 3 chiêu, mỗi chiêu 3 bậc; điểm không đủ nâng h�
 |---|---|---|---|---|
 | Vân Phong | Đại đao | Xoay Đao | Đao Phong, Giáp Rồng | có sẵn |
 | Thu Nguyệt | Nỏ thủ | Mưa Tên | Tên Phá Giáp, Mắt Ưng | có sẵn |
-| Thạch Sơn | Hộ vệ | Nện Đất | Khiên Gai, Thành Đồng | 2 sao |
-| Bạch Vân | Pháp sư | Băng Phong | Suối Lành, Tia Lan | 5 sao |
-| Hắc Phong | Thích khách | Lướt Bóng | Thân Pháp, Tử Huyệt | 8 sao |
+| Thạch Sơn | Hộ vệ | Nện Đất | Khiên Gai, Thành Đồng | 6 sao |
+| Bạch Vân | Pháp sư | Băng Phong | Suối Lành, Tia Lan | 15 sao |
+| Hắc Phong | Thích khách | Lướt Bóng | Thân Pháp, Tử Huyệt | 30 sao |
 
-## Bản đồ có cơ chế riêng
-- **Đầm Lầy U Minh**: một số đợt nước dâng ngập lối giữa, quái đổi sang ngả phía bắc; con nào còn lội dưới nước thì chậm một nửa, trừ Thuỷ Quỷ.
-- **Hoả Diệm Sơn**: núi lửa định kỳ ném đá xuống đường, chỗ rơi hiện vòng đỏ báo trước; đá làm đau cả quái lẫn quân mình.
+## Màn có cơ chế riêng
+- **Đầm Lầy U Minh** (màn 31): một số đợt nước dâng ngập lối giữa, quái đổi sang ngả phía bắc; con nào còn lội dưới nước thì chậm một nửa, trừ Thuỷ Quỷ.
+- **Hoả Diệm Sơn** (màn 32): núi lửa định kỳ ném đá xuống đường, chỗ rơi hiện vòng đỏ báo trước; đá làm đau cả quái lẫn quân mình.
 
 ## Mở để sửa
 Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** để chạy.
@@ -45,8 +45,9 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/data.gd` | Con số cân bằng: tháp, nhánh nâng cấp, quái, kỹ năng, câu hô |
 | `scripts/heroes.gd` | Năm tướng: chỉ số, chiêu, số sao để mở khoá, đường kinh nghiệm |
 | `scripts/skill_icons.gd` | Biểu tượng của 15 chiêu |
-| `scripts/waves.gd` | Đợt quái, vàng khởi đầu, độ trâu theo từng bản đồ |
-| `scripts/levels.gd` | Năm bản đồ: đường đi, ô tháp, sông hồ, cổng, nước dâng, núi lửa |
+| `data/levels.json` | 27 màn sinh sẵn: đường đi, ô tháp, đợt quái, luật riêng (không sửa tay, xem mục Thêm màn chơi) |
+| `scripts/levels.gd` | Đọc danh sách màn; chứa năm màn trùm vẽ tay (10, 20, 30, 31, 32), nước dâng, núi lửa |
+| `scripts/waves.gd` | Đợt quái, vàng khởi đầu, độ trâu của năm màn vẽ tay |
 | `scripts/game.gd` | Điều phối ván chơi: `step(dt)`, xử lý chuột, chuyển màn hình |
 | `scripts/tower.gd`, `enemy.gd`, `unit.gd` | Luật của tháp / quái / lính và tướng (không vẽ gì) |
 | `scripts/hud.gd`, `menus.gd` | Giao diện trong trận / các màn menu |
@@ -63,11 +64,21 @@ Luật chơi chạy trên mặt phẳng 960×640, phần 3D chỉ đọc trạng
 **Đổi trang phục nhân vật:** sửa `scripts/view/cast.gd` rồi chạy
 `godot --headless --path . --script res://tools/bake_cast.gd -- hero` (bỏ `-- hero` để đúc lại tất cả).
 
+## Thêm màn chơi
+Danh sách màn nằm ở bảng `LEVELS` trong `tools/make_levels.py`: tên, kiểu đường, số đợt, luật riêng (đêm, ít mạng, ít vàng, quái dồn dập, cấm tháp).
+```
+python tools/make_levels.py --anh xem.png                                              (sinh màn, kèm ảnh xem nhanh; cần Pillow)
+godot --headless --path . --script res://tools/tune_levels.gd -- 3 4 > log.txt         (bot chơi thử màn thứ 4, 5 để tìm độ khó)
+python tools/make_levels.py --hp log.txt                                               (ghi độ khó vào dữ liệu)
+godot --headless --path . --script res://tests/levels_check.gd                         (soát lại mọi màn)
+```
+
 ## Test tự động
 ```
-godot --headless --path . --script res://tests/smoke.gd -- 0      (0 đến 4 = bản đồ)
+godot --headless --path . --script res://tests/smoke.gd -- 9      (số thứ tự màn, 0 đến 31)
+godot --headless --path . --script res://tests/levels_check.gd
 godot --headless --path . --script res://tests/audio_check.gd
-godot --path . --script res://tests/screenshot.gd -- anh.png
+godot --path . --script res://tests/screenshot.gd -- anh.png 9
 ```
 
 ## Xuất lại file .exe

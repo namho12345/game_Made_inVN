@@ -33,6 +33,11 @@ const MOOD := [
 	{"sun": Color("#ffc79a"), "sun_e": 1.10, "amb": Color("#a08cae"), "amb_e": 0.55, "sky": Color("#5a3a3c"), "fog": Color("#7a4a42"), "fog_d": 0.016},
 ]
 
+## Đêm trăng: thay cho bảng màu theo chủ đề ở những màn đánh đêm.
+const NIGHT := {"sun": Color("#a9c0ff"), "sun_e": 0.8, "amb": Color("#7f97d6"), "amb_e": 0.62, "sky": Color("#1b2645"), "fog": Color("#2c3a63"), "fog_d": 0.016}
+## Chỉ giữ địa hình của vài màn chơi gần nhất, mỗi màn tốn vài chục MB.
+const KEEP_BAKES := 3
+
 static var _bakes := {}
 static var _mats := {}
 static var _meshes := {}
@@ -86,7 +91,7 @@ static func flat(p: Vector2, y := 0.0) -> Vector3:
 
 func setup(idx: int, path_list: Array) -> void:
 	level = idx
-	map = Levels.MAPS[idx]
+	map = Levels.get_level(idx)
 	paths = path_list
 	_headless = DisplayServer.get_name() == "headless"
 	cam = Camera3D.new()
@@ -210,7 +215,7 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- dựng cảnh
 
 func _lights() -> void:
-	var mood: Dictionary = MOOD[map.theme]
+	var mood: Dictionary = NIGHT if map.night else MOOD[map.theme]
 	var sun := DirectionalLight3D.new()
 	sun.look_at_from_position(Vector3(-7, 12, 6.5), Vector3.ZERO)
 	sun.light_color = mood.sun
@@ -334,6 +339,13 @@ func _bake() -> void:
 		_bakes[level] = {"h": hi, "ht": ht, "ct": texs[0], "nt": texs[1]}
 		a.queue_free()
 		b.queue_free()
+	else:
+		# vừa dùng lại thì xếp xuống cuối hàng chờ dọn
+		var again: Dictionary = _bakes[level]
+		_bakes.erase(level)
+		_bakes[level] = again
+	while _bakes.size() > KEEP_BAKES:
+		_bakes.erase(_bakes.keys()[0])
 	hmap = _bakes[level].h
 
 
@@ -500,6 +512,8 @@ func _scenery() -> void:
 	for i in kinds.size():
 		lots.append([])
 	var used := []
+	if map.made < 0:
+		_landmarks(th, rng, used)
 	for i in 9000:
 		if used.size() >= [170, 230, 170, 210, 130][th]:
 			break
@@ -565,7 +579,11 @@ func _scenery() -> void:
 		_many(model("fl%d_%d" % [th, i], func(k): Props.tuft(k, gc, fc[i]), 0.5, 7 + i), bits["f%d" % i], false)
 	_many(model("rice", Props.rice, 0.7, 8), bits.rice, false)
 
-	# điểm nhấn theo bản đồ
+	if map.made < 0:
+		if th != 2:
+			_lotuses(rng)
+		return
+	# điểm nhấn của bản đồ vẽ tay
 	if th == 0:
 		for q in [[330, 95, 0.3], [700, 395, -0.5], [985, 440, -1.1]]:
 			if _clear_at(Vector2(q[0], q[1])):
@@ -597,3 +615,44 @@ func _scenery() -> void:
 			place(model("hut", Props.hut), Vector2(840, 150), -0.7, 1.0)
 	elif th == 4:
 		place(model("volcano", Props.volcano), PEAK, 0.35, PEAK_S, -0.4)
+
+
+## Nhà, trâu, đống rơm cho màn sinh sẵn: tự tìm chỗ trống. Chỗ đã đặt ghi vào used để cây né ra.
+func _landmarks(th: int, rng: RandomNumberGenerator, used: Array) -> void:
+	var want := [["hut", 2, 40.0], ["hay", 4, 18.0], ["buffalo", 3, 20.0]]
+	if th == 1:
+		want = [["hut", 2, 40.0]]
+	elif th == 2:
+		want = []
+	for w in want:
+		var left: int = w[1]
+		for i in 400:
+			if left == 0:
+				break
+			var p := Vector2(rng.randf_range(50, 910), rng.randf_range(60, 600))
+			if not _clear_at(p, w[2]) or _water_near(p) < 46.0 or p.distance_to(map.gate[0]) < 150.0 or used.any(func(q): return q.distance_to(p) < 74.0):
+				continue
+			var h := ground(p)
+			var tilt := 0.0
+			for o in [Vector2(24, 0), Vector2(-24, 0), Vector2(0, 24), Vector2(0, -24)]:
+				tilt = maxf(tilt, absf(ground(p + o) - h))
+			if tilt > 0.16:
+				continue
+			left -= 1
+			used.append(p)
+			if w[0] == "hut":
+				for o in [Vector2(30, 0), Vector2(-30, 0), Vector2(0, 34)]:
+					used.append(p + o)
+			var fn: Callable = {"hut": Props.hut, "hay": Props.haystack, "buffalo": Props.buffalo}[w[0]]
+			place(model(w[0], fn), p, rng.randf_range(-0.9, 0.9) if w[0] == "hut" else rng.randf() * TAU, 1.05 if w[0] == "hut" else 0.95)
+
+
+## Sen nổi trên ao và khúc sông trong khung hình, chừa gầm cầu.
+func _lotuses(rng: RandomNumberGenerator) -> void:
+	for q in map.water:
+		for i in 5:
+			var p: Vector2 = q[0].lerp(q[1], rng.randf()) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, q[2] * 0.5)
+			if p.y < 20.0 or p.y > 630.0 or map.bridges.any(func(b): return absf(b.y - p.y) < 58.0):
+				continue
+			var bloom := i < 2
+			place(model("lotus%s" % bloom, func(k): Props.lotus(k, bloom), 0.0, 5), p, rng.randf() * TAU, 1.0).position.y = -7.0 * PX

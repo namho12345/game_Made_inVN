@@ -179,7 +179,7 @@ func _wave_buttons(P, f: Font, now: float) -> void:
 		P.circle(Vector2.ZERO, 22.0, Color("#8a1d1d"))
 		P.ring(Vector2.ZERO, 22.0, Color("#ffcf5a"), 3.0)
 		if g.countdown > 0.05:
-			P.ring(Vector2.ZERO, 26.0, Color("#ffef9a"), 4.0, -PI / 2, -PI / 2 + TAU * (g.countdown / Data.WAVE_GAP))
+			P.ring(Vector2.ZERO, 26.0, Color("#ffef9a"), 4.0, -PI / 2, -PI / 2 + TAU * minf(g.countdown / g.map.gap, 1.0))
 		_skull(P, Vector2.ZERO, 1.15)
 		P.pop()
 		if g.mouse.distance_to(c) < 26.0:
@@ -191,7 +191,7 @@ func _wave_buttons(P, f: Font, now: float) -> void:
 ## Đợt tới có những quái gì, đặc điểm ra sao.
 func _wave_preview(P, f: Font, c: Vector2) -> void:
 	var g = game
-	var rows: Array = Waves.summary(g.level, g.wave)
+	var rows: Array = Waves.summary(g.map, g.wave)
 	var w := 286.0
 	var wet: bool = not g.detour(g.wave).is_empty()
 	var h := 40.0 + rows.size() * 34.0 + 24.0 + (20.0 if wet else 0.0)
@@ -401,7 +401,9 @@ func _menu(P, f: Font) -> void:
 		elif icon == "rally":
 			P.line(c + Vector2(-6, 12), c + Vector2(-6, -12), Color("#d9c7a0"), 2.0)
 			P.tri(c + Vector2(-6, -12), c + Vector2(10, -6), c + Vector2(-6, 0), Color("#4f9aff"))
-		if b.cost >= 0:
+		if b.get("banned", false):
+			P.line(c + Vector2(-13, -16), c + Vector2(13, 8), Color("#d8402f"), 3.5)
+		elif b.cost >= 0:
 			P.lit = false
 			var rr := Rect2(c.x - 20, c.y + 15, 40, 17)
 			P.rect(rr, Color("#1d140c"))
@@ -414,7 +416,7 @@ func _menu(P, f: Font) -> void:
 	if hb != null:
 		title = hb.title
 		line1 = hb.info
-		if hb.cost > 0 and not hb.ok:
+		if hb.cost > 0 and not hb.ok and not hb.get("banned", false):
 			line2 = "Còn thiếu %d vàng" % (hb.cost - g.gold)
 	elif g.menu.kind == "tower":
 		var tw = g.menu.tw

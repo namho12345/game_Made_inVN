@@ -1,10 +1,11 @@
 extends SceneTree
 ## Chạy thử tự động (không cần mở editor):
-##   godot --headless --path . --script res://tests/smoke.gd -- 0      (số bản đồ: 0 đến 4)
+##   godot --headless --path . --script res://tests/smoke.gd -- 9      (số thứ tự màn, từ 0 đến 31)
 ## Bấm qua đúng các nút như người chơi, chơi hết bản đồ, thử thua, thử mọi nhánh nâng cấp và mọi màn hình.
 
 const Data = preload("res://scripts/data.gd")
 const Heroes = preload("res://scripts/heroes.gd")
+const Levels = preload("res://scripts/levels.gd")
 
 var game
 var frame := 0
@@ -105,18 +106,19 @@ func _menus_fit() -> void:
 func _full_run() -> void:
 	var g = game
 	g.gold = 99999
-	var kinds := ["archer", "barracks", "mage", "artillery"]
+	var kinds: Array = g.map.towers
+	var nk := kinds.size()
 	for i in g.slots.size():
 		var s = g.slots[i]
 		_open(s)
-		_check(_press(kinds[i % 4]), "nút xây %s" % kinds[i % 4])
+		_check(_press(kinds[i % nk]), "nút xây %s" % kinds[i % nk])
 		_check(s.tower != null, "không xây được tháp ở ô %d" % i)
 		for k in 2:
 			g.menu = {"kind": "tower", "tw": s.tower, "p": s.p}
 			_press("up")
 		_check(s.tower.level == 2, "nâng cấp ô %d" % i)
 		g.menu = {"kind": "tower", "tw": s.tower, "p": s.p}
-		_check(_press(kinds[i % 4], 3 + i % 2), "nút chọn nhánh")
+		_check(_press(kinds[i % nk], 3 + i % 2), "nút chọn nhánh")
 		_check(s.tower.branch == i % 2, "chọn nhánh ô %d" % i)
 	var bt = g.slots[1].tower
 	g.menu = {"kind": "tower", "tw": bt, "p": bt.position}
@@ -127,7 +129,7 @@ func _full_run() -> void:
 	g.menu = {"kind": "tower", "tw": g.slots[3].tower, "p": g.slots[3].p}
 	_press("sell")
 	_check(g.slots[3].tower == null, "bán tháp")
-	g.build(g.slots[3], "mage")
+	g.build(g.slots[3], g.map.towers[0])
 	g.click(g.wave_buttons()[0])
 	_check(g.wave == 1, "nút gọi đợt")
 	var n := 0
@@ -153,10 +155,11 @@ func _lose_run() -> void:
 	g.gold = 0
 	g.start_wave()
 	var n := 0
-	while not g.over and n < 100000:
+	while not g.over and not g.win and n < 100000:
 		g.step(1.0 / 30.0)
 		n += 1
-	_check(g.over, "không xây gì thì phải thua")
+	# ba màn đầu để làm quen: hai tướng tự giữ được, nhưng không đủ 3 sao
+	_check(g.over if lv > 2 else g.stars() < 3, "không xây gì thì phải thua (màn 1–3: không được 3 sao)")
 	print("EMPTY over=%s wave=%d" % [g.over, g.wave])
 
 
@@ -184,7 +187,8 @@ func _hero_faint() -> void:
 ## Từng tướng: lên cấp đủ điểm, nâng chiêu qua đúng nút trên bảng, chiêu nào cũng phải có tác dụng.
 func _hero_skills() -> void:
 	var g = game
-	g.save.stars = [3, 3, 3, 3, 3]
+	for i in Levels.count():
+		g.save.stars[Levels.get_level(i).id] = 3
 	for i in Heroes.ORDER.size():
 		var id: String = Heroes.ORDER[i]
 		g.save.heroes = [id, Heroes.ORDER[(i + 1) % 5]]
@@ -352,7 +356,7 @@ func _branches() -> void:
 		var q: Dictionary = g.near_path(g.slots[i].p)
 		if q.dist < 70.0 and q.d > 150.0 and g.paths[q.path].total - q.d > 420.0:
 			si = i
-	for k in ["archer", "mage", "artillery", "barracks"]:
+	for k in ["archer", "mage", "artillery", "barracks"].filter(func(x): return g.map.towers.has(x)):
 		for b in 2:
 			g.new_game()
 			g.gold = 99999
@@ -373,13 +377,15 @@ func _branches() -> void:
 			g.countdown = -2.0
 			g.spawn_queue.append({"t": 1e9, "type": "goblin", "wave": 0, "path": 0})
 			var seen := {}
+			var hit := {}   # nhớ cả con đã trúng đòn rồi mới ra khỏi cổng
 			for i in 240:
 				g.step(1.0 / 30.0)
 				for e in g.enemies:
+					if e.hp < 1e5: hit[e.get_instance_id()] = true
 					if e.slow_t > 0.0: seen["chậm"] = true
 					if e.burn_t > 0.0: seen["cháy"] = true
 					if e.stun_t > 0.0: seen["choáng"] = true
-			var hurt: int = g.enemies.filter(func(e): return e.hp < 1e5).size()
+			var hurt: int = hit.size()
 			_check(hurt > 0, "%s không gây sát thương" % tw.title())
 			var need: String = {"mage0": "chậm", "artillery0": "cháy", "artillery1": "choáng"}.get(k + str(b), "")
 			_check(need == "" or seen.has(need), "%s phải làm quái bị %s" % [tw.title(), need])
