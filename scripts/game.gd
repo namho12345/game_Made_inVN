@@ -98,7 +98,7 @@ func _ready() -> void:
 	menus = Menus.new()
 	menus.game = self
 	layer.add_child(menus)
-	await load_level(clampi(save.last_level, 0, Levels.MAPS.size() - 1))
+	await load_level(clampi(save.last_level, 0, Levels.count() - 1))
 	var ui := Sprites.new()
 	add_child(ui)
 	HUD.register(ui)
@@ -115,7 +115,7 @@ func load_level(idx: int) -> void:
 	if idx != level:
 		loading = true
 		level = idx
-		map = Levels.MAPS[idx]
+		map = Levels.get_level(idx)
 		_clear_entities()
 		fx.clear()
 		if view != null:
@@ -151,7 +151,7 @@ func go_screen(name: String) -> void:
 
 
 func total_waves() -> int:
-	return Waves.WAVES[level].size()
+	return map.waves.size()
 
 
 func _clear_entities() -> void:
@@ -173,8 +173,8 @@ func new_game() -> void:
 	_clear_entities()
 	for s in slots:
 		s.tower = null
-	gold = Waves.START_GOLD[level]
-	lives = Data.START_LIVES
+	gold = map.gold
+	lives = map.lives
 	wave = 0
 	t = 0.0
 	countdown = -1.0
@@ -256,7 +256,7 @@ func start_wave() -> void:
 	if bonus > 0:
 		gold += bonus
 		fx.text(at, "+%d vàng" % bonus, Color("#ffd84a"), 1.2)
-	for g in Waves.WAVES[level][wave]:
+	for g in map.waves[wave]:
 		var lanes := Waves.lanes(g, paths.size())
 		for k in g.n:
 			spawn_queue.append({"t": t + g.d + k * g.i, "type": g.t, "wave": wave, "path": lanes[k % lanes.size()]})
@@ -270,7 +270,7 @@ func start_wave() -> void:
 
 func spawn_enemy(kind: String, wave_idx: int, path_idx := 0):
 	var e = Enemy.new()
-	e.setup(self, kind, Waves.HP_MUL[level] * (1.0 + wave_idx * Waves.HP_STEP[level]), path_idx)
+	e.setup(self, kind, map.hp * (1.0 + wave_idx * map.hp_step), path_idx)
 	enemies.append(e)
 	entities.add_child(e)
 	if e.def.get("big", false):
@@ -308,7 +308,7 @@ func on_enemy_escaped(e) -> void:
 
 func build(slot: Dictionary, kind: String) -> void:
 	var d: Dictionary = Data.TOWERS[kind]
-	if gold < d.cost[0] or slot.tower != null:
+	if gold < d.cost[0] or slot.tower != null or not map.towers.has(kind):
 		return
 	gold -= d.cost[0]
 	var tw = Tower.new()
@@ -522,7 +522,12 @@ func _process(delta: float) -> void:
 
 
 func stars() -> int:
-	return 0 if not win else (3 if lives >= 18 else (2 if lives >= 10 else 1))
+	return 0 if not win else (3 if lives >= star_lives(3) else (2 if lives >= star_lives(2) else 1))
+
+
+## Phải giữ được ít nhất bao nhiêu mạng để có n sao.
+func star_lives(n: int) -> int:
+	return ceili(map.lives * (0.9 if n == 3 else 0.5))
 
 
 func step(dt: float) -> void:
@@ -542,7 +547,7 @@ func step(dt: float) -> void:
 		fx.smoke(e.position, 0.9)
 	_summoned.clear()
 	if countdown == -2.0 and spawn_queue.is_empty():
-		countdown = Data.WAVE_GAP if wave < total_waves() else -3.0
+		countdown = map.gap if wave < total_waves() else -3.0
 	if countdown >= 0.0:
 		var before := countdown
 		countdown -= dt
@@ -746,8 +751,9 @@ func menu_buttons() -> Array:
 			var k: String = kinds[i]
 			var d: Dictionary = Data.TOWERS[k]
 			var cost: int = d.cost[0]
-			B.append({"p": c + offs[i], "icon": k, "look": 0, "cost": cost, "ok": gold >= cost,
-				"title": d.name, "info": d.desc, "act": build.bind(slot, k)})
+			var allowed: bool = map.towers.has(k)
+			B.append({"p": c + offs[i], "icon": k, "look": 0, "cost": cost, "ok": gold >= cost and allowed, "banned": not allowed,
+				"title": d.name, "info": d.desc if allowed else "Màn này không dùng được", "act": build.bind(slot, k)})
 	else:
 		var tw = menu.tw
 		if tw.branch >= 0:
@@ -795,7 +801,7 @@ func wave_buttons() -> Array:
 	if not can_call_wave():
 		return []
 	var out := []
-	for i in Waves.entries(level, wave, paths.size()):
+	for i in Waves.entries(map, wave, paths.size()):
 		var c := scr(paths[i].pos_at(0.0), 0.5)
 		out.append(Vector2(clampf(c.x, 34.0, Data.W - 34.0), clampf(c.y, 84.0, Data.H - 120.0)))
 	return out

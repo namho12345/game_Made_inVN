@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dựng một cảnh đang đánh nhau rồi chụp màn hình:
-##   godot --path . --script res://tests/screenshot.gd -- <đường_dẫn_png> [bản đồ 0–2]
+##   godot --path . --script res://tests/screenshot.gd -- <đường_dẫn_png> [màn 0–29]
 
 var game
 var frame := 0
@@ -29,9 +29,9 @@ func _process(_delta: float) -> bool:
 		g.start_level(lv)
 	if frame == 6:
 		g.gold = 9999
-		var kinds := ["archer", "barracks", "mage", "artillery"]
+		var kinds: Array = g.map.towers
 		for i in g.slots.size():
-			g.build(g.slots[i], kinds[i % 4])
+			g.build(g.slots[i], kinds[i % kinds.size()])
 			for k in i % 3:
 				g.upgrade(g.slots[i].tower)
 		g.wave = 4
