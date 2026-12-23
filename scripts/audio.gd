@@ -109,13 +109,14 @@ func play_music(name: String) -> void:
 		music_players[name].play()
 
 
-## Phát giọng câu hô (nếu có file). Câu mới cắt ngang câu cũ.
-func speak(key: String, idx: int) -> void:
+## Phát giọng câu hô (nếu có file), trả về độ dài tính bằng giây. Câu mới cắt ngang câu cũ.
+func speak(key: String, idx: int) -> float:
 	var arr: Array = voices.get(key, [])
 	if idx >= arr.size() or arr[idx] == null:
-		return
+		return 0.0
 	voice_player.stream = arr[idx]
 	voice_player.play()
+	return arr[idx].get_length()
 
 
 func _load_voices() -> void:

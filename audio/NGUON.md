@@ -13,3 +13,6 @@ CC0 cho dùng tự do, kể cả thương mại, không bắt buộc ghi nguồn
 
 Nhạc trong `music/` và các khúc nhạc hiệu (tù và, lên cấp, thắng, thua…) soạn riêng cho game trên thang ngũ cung,
 chơi bằng nhạc cụ thu mẫu của MuseScore_General (Frank Wen, Michael Cowgill, S. Christian Collins – giấy phép MIT).
+
+Giọng hô tiếng Việt trong `voice/vi/` là **giọng máy đọc**, tạo bằng [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)
+(Supertone, giấy phép OpenRAIL-M, hãng không giữ quyền với âm thanh tạo ra) qua `tools/make_voices_vi.py`.

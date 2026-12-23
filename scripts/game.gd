@@ -232,8 +232,8 @@ func say(key: String, who) -> void:
 	_last_say = key
 	_last_say_ms = now
 	var idx := randi() % lines.size()
-	speech = [{"text": lines[idx], "who": who, "up": 1.15 if who == hero else 2.3, "life": 2.2}]
-	sfx.speak(key, idx)
+	var life := maxf(1.8, sfx.speak(key, idx) + 0.3)
+	speech = [{"text": lines[idx], "who": who, "up": 1.15 if who == hero else 2.3, "life": life}]
 
 
 func add_unit(u) -> void:

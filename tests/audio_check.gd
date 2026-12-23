@@ -1,5 +1,6 @@
 extends SceneTree
-## Kiểm tra âm thanh: đối chiếu tên âm được gọi trong code với file có thật, nhạc nền phải phát được.
+## Kiểm tra âm thanh: đối chiếu tên âm được gọi trong code với file có thật, câu thoại nào cũng phải có
+## file giọng, nhạc nền phải phát được.
 ##   godot --headless --path . --script res://tests/audio_check.gd
 
 const USED := ["arrow", "hit_flesh", "hit_armor", "mage_cast", "crystal_hit", "catapult", "boom",
@@ -24,6 +25,10 @@ func _process(_delta: float) -> bool:
 	var s = game.sfx
 	if s != null and game.menus != null and not game.loading and s._track != "":
 		var missing := USED.filter(func(n): return not s.sounds.has(n))
+		for key in s.voices:
+			for i in s.voices[key].size():
+				if s.voices[key][i] == null:
+					missing.append("voice/%s_%d" % [key, i])
 		var files := 0
 		for n in s.sounds:
 			files += s.sounds[n].size()

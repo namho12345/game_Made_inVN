@@ -68,8 +68,9 @@ const ENEMIES := {
 }
 
 ## Ngôn ngữ câu hô: "en" hoặc "vi". File giọng: res://audio/voice/<ngôn ngữ>/<khoá>_<số thứ tự>.wav|ogg|mp3
-## Tạo lại file giọng bằng tools/make_voices.ps1 (danh sách câu trong đó phải khớp với ở đây).
-const VOICE_LANG := "en"
+## Bong bóng thoại lấy đúng câu ở đây, nên sửa câu nào thì phải tạo lại file giọng của câu đó:
+## tiếng Việt bằng tools/make_voices_vi.py, tiếng Anh bằng tools/make_voices.ps1.
+const VOICE_LANG := "vi"
 
 static func voice_lines() -> Dictionary:
 	return VOICE_LINES_EN if VOICE_LANG == "en" else VOICE_LINES_VI
@@ -109,7 +110,7 @@ const VOICE_LINES_VI := {
 	"artillery_select": ["Đá tảng sẵn sàng!", "Chỉ chỗ cho ta nện!", "Căng dây chờ lệnh!"],
 	"artillery_upgrade": ["Đá to hơn, nện mạnh hơn!"],
 	"hero_select": ["Vân Phong nghe lệnh!", "Đao đã tuốt khỏi vỏ!", "Tướng quân có mặt!"],
-	"hero_move": ["Tiến lên!", "Theo ta!", "Rõ!"],
+	"hero_move": ["Tiến lên!", "Theo ta!", "Ta đi ngay!"],
 	"hero_respawn": ["Ta đã trở lại!"],
 	"hero_levelup": ["Sức mạnh dâng trào!"],
 	"reinf": ["Dân quân tới đây!"],
