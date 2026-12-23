@@ -2,9 +2,14 @@ extends RefCounted
 ## Bộ dựng mô hình 3D bằng code: hộp vát cạnh, trụ, tiện tròn, khối tán lá, mái ngói...
 ## Màu lưu theo đỉnh. Màu có alpha < 1 là phần tự phát sáng.
 
+## Màu nào là kim loại (và bóng tới mức nào). Đỉnh mang đúng màu này sẽ có ánh kim, xem shaders/toon.gdshader.
+const METAL := {Color("#f0c04a"): 1.0, Color("#c3ccd6"): 0.9, Color("#dfe5ec"): 0.9, Color("#6a6f7a"): 0.6}
+
 var v := PackedVector3Array()
 var n := PackedVector3Array()
 var c := PackedColorArray()
+## Độ ánh kim của từng đỉnh (x), gửi cho shader qua UV.
+var sheen := PackedVector2Array()
 ## Xương đang gắn cho các đỉnh thêm vào (dùng cho thú có xương).
 var bone := 0
 var b := PackedInt32Array()
@@ -42,6 +47,7 @@ func _put(p: Vector3, nm: Vector3, col: Color) -> void:
 	n.append((xf.basis * nm).normalized())
 	c.append(col)
 	b.append(bone)
+	sheen.append(Vector2(METAL.get(col, 0.0), 0.0))
 
 
 ## Tam giác phẳng, pháp tuyến hướng ra xa điểm `inside`.
@@ -288,12 +294,45 @@ func lantern(at: Vector3, r := 0.07) -> void:
 	rod(at + Vector3(0, -r, 0), at + Vector3(0, -r * 2.1, 0), 0.012, 0.004, Color("#d8342a"), 5)
 
 
+## Tối dần về phía chân (y = 0 → h) để mô hình bám đất, không như đang nổi.
+func shade_ground(h := 0.35, k := 0.35) -> void:
+	for i in v.size():
+		if v[i].y < h and c[i].a >= 1.0:
+			c[i] = c[i].darkened(k * (1.0 - clampf(v[i].y / h, 0.0, 1.0)))
+
+
+## Tảng đá đẽo mặt phẳng: vài vòng lệch nhau, mỗi mặt một sắc, mặt trên sáng (hoặc phủ tuyết).
+func boulder(at: Vector3, r: Vector3, col: Color, top: Color, seg := 7) -> void:
+	var rows := [[0.92, 0.0], [1.0, 0.34], [0.80, 0.72], [0.42, 0.97]]
+	var pts := []
+	for i in rows.size():
+		var row := []
+		for s in seg:
+			var a := TAU * (s + 0.5 * (i % 2)) / seg + rnd(-0.16, 0.16)
+			var rr: float = rows[i][0] * rnd(0.84, 1.10)
+			row.append(at + Vector3(cos(a) * rr * r.x, (rows[i][1] + rnd(-0.05, 0.05) * i) * r.y, sin(a) * rr * r.z))
+		pts.append(row)
+	var mid := at + Vector3(0, r.y * 0.4, 0)
+	for i in rows.size() - 1:
+		for s in seg:
+			var s1 := (s + 1) % seg
+			var lit := float(i) / (rows.size() - 1)
+			var q: Array = [pts[i][s], pts[i][s1], pts[i + 1][s], pts[i + 1][s1]]
+			var tris := [[q[0], q[1], q[3]], [q[0], q[3], q[2]]] if i % 2 else [[q[0], q[1], q[2]], [q[1], q[3], q[2]]]
+			for t in tris:
+				tri(t[0], t[1], t[2], jit(col.lerp(top, lit * lit * 0.9), 0.10), mid)
+	var peak := at + Vector3(rnd(-0.1, 0.1) * r.x, r.y * 1.04, rnd(-0.1, 0.1) * r.z)
+	for s in seg:
+		tri(pts[-1][s], pts[-1][(s + 1) % seg], peak, jit(top, 0.05), mid)
+
+
 func arrays(skinned := false) -> Array:
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v
 	arr[Mesh.ARRAY_NORMAL] = n
 	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_TEX_UV] = sheen
 	if skinned:
 		var bi := PackedInt32Array()
 		var bw := PackedFloat32Array()

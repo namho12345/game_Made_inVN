@@ -66,7 +66,7 @@ func build() -> void:
 		if i < Data.TOWERS.size() * 5:
 			var t := Towers.build(k.get_slice("_", 0), int(k.get_slice("_", 1)))
 			root.add_child(t)
-			t.scale = Vector3.ONE * 1.08
+			t.scale = Vector3.ONE * 0.99
 			t.position = at - up * 1.18
 			t.rotation.y = -0.35
 			if t.get_meta("parts").has("lamp"):

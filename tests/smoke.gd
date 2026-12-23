@@ -43,6 +43,7 @@ func _process(_delta: float) -> bool:
 			_lose_run()
 		14:
 			_branches()
+			_hero_faint()
 		16:
 			game.toggle_pause()
 			_check(game.paused, "tạm dừng")
@@ -130,7 +131,7 @@ func _full_run() -> void:
 			g.cast_ability("meteor", g.paths[0].pos_at(300))
 			g.cast_ability("reinf", g.paths[0].pos_at(420))
 		if n == 300:
-			g.click(g.scr(g.hero.position, 0.6))
+			g.click(g.scr(g.hero.position, 0.45))
 			_check(g.hero_sel or g.hero.dead, "chọn tướng")
 			g.click(g.scr(g.paths[0].pos_at(500)))
 	_check(g.win, "đầy đủ tháp mạnh nhất phải thắng")
@@ -148,6 +149,27 @@ func _lose_run() -> void:
 		n += 1
 	_check(g.over, "không xây gì thì phải thua")
 	print("EMPTY over=%s wave=%d" % [g.over, g.wave])
+
+
+## Tướng hết máu: ngất tại chỗ, tự bỏ chọn, đủ giờ thì tỉnh lại ngay chỗ đó.
+func _hero_faint() -> void:
+	var g = game
+	g.new_game()
+	var h = g.hero
+	h.position += Vector2(30, 0)
+	var at: Vector2 = h.position
+	g.hero_sel = true
+	h.hurt(1e5)
+	_check(h.dead and not g.hero_sel, "tướng hết máu phải ngất và bị bỏ chọn")
+	g._press_ability("hero")
+	_check(not g.hero_sel, "đang ngất thì không chọn được tướng")
+	for i in int(h.HERO_DOWN * 30.0) - 5:
+		g.step(1.0 / 30.0)
+	_check(h.dead and h.position == at, "tướng phải nằm yên tới hết giờ")
+	for i in 8:
+		g.step(1.0 / 30.0)
+	_check(not h.dead and h.hp == h.max_hp and h.position.distance_to(at) < 20.0, "hết giờ thì tỉnh lại tại chỗ")
+	print("FAINT ok")
 
 
 ## Mỗi nhánh đứng một mình bắn cho tới khi có tác dụng.

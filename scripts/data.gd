@@ -8,7 +8,7 @@ const HERO_NAME := "Vân Phong"
 const START_LIVES := 20
 const WAVE_GAP := 22.0
 const RALLY_RANGE := 170.0
-const SOLDIER_OFF := [Vector2(0, -12), Vector2(-13, 9), Vector2(13, 9)]
+const SOLDIER_OFF := [Vector2(0, -17), Vector2(-15, 11), Vector2(15, 11)]
 const SELL_RATE := 0.6
 
 ## Ba cấp đầu là mảng 3 phần tử; "branch" là hai hướng nâng cấp cuối (chọn một).

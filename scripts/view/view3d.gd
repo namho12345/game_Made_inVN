@@ -13,12 +13,14 @@ const REGION := Rect2(-260, -460, 1480, 1360)
 const HRES := Vector2i(740, 680)
 const PITCH := 50.0
 const FOV := 26.0
+## Đường rộng thêm mỗi bên từng này đơn vị (nửa bề ngang gốc là 25).
+const ROAD_EXTRA := 11.0
 const DIST := 36.5
 
 ## Bảng màu ánh sáng theo chủ đề bản đồ.
 const MOOD := [
-	{"sun": Color("#ffedc4"), "sun_e": 1.12, "amb": Color("#a9c8ee"), "amb_e": 0.46, "sky": Color("#bfe0ee"), "fog": Color("#d9e8d8"), "fog_d": 0.010},
-	{"sun": Color("#ffe2a8"), "sun_e": 1.05, "amb": Color("#8fbcc9"), "amb_e": 0.46, "sky": Color("#a5cfc6"), "fog": Color("#a9cfbf"), "fog_d": 0.016},
+	{"sun": Color("#ffedc4"), "sun_e": 1.12, "amb": Color("#a9c8ee"), "amb_e": 0.46, "sky": Color("#bfe0ee"), "fog": Color("#e4e2d3"), "fog_d": 0.010},
+	{"sun": Color("#ffe2a8"), "sun_e": 1.05, "amb": Color("#8fbcc9"), "amb_e": 0.46, "sky": Color("#b6cac0"), "fog": Color("#bdc9b9"), "fog_d": 0.016},
 	{"sun": Color("#fff0dc"), "sun_e": 0.86, "amb": Color("#9db8ea"), "amb_e": 0.44, "sky": Color("#cfdcf0"), "fog": Color("#d5e1f4"), "fog_d": 0.016},
 ]
 
@@ -96,7 +98,7 @@ func setup(idx: int, path_list: Array) -> void:
 func ground(p: Vector2) -> float:
 	for b in map.bridges:
 		var q: Vector2 = p - b
-		if absf(q.x) < 54.0 and absf(q.y) < 34.0:
+		if absf(q.x) < 54.0 and absf(q.y) < 46.0:
 			return 0.05 + cos(clampf(q.x / 54.0, -1.0, 1.0) * PI / 2.0) * 0.16
 	if hmap == null:
 		return 0.0
@@ -246,6 +248,7 @@ func _params(m: ShaderMaterial) -> void:
 	sl.resize(20)
 	m.set_shader_parameter("slots", sl)
 	m.set_shader_parameter("theme", map.theme)
+	m.set_shader_parameter("road_extra", ROAD_EXTRA)
 	m.set_shader_parameter("region_pos", REGION.position)
 	m.set_shader_parameter("region_size", REGION.size)
 
@@ -333,8 +336,8 @@ func _terrain() -> void:
 	wmat.set_shader_parameter("height_map", _bakes[level].ht)
 	if map.theme == 1:
 		wmat.set_shader_parameter("flow", Vector2(0.0, 0.5))
-		wmat.set_shader_parameter("deep", Color("#0f5a63"))
-		wmat.set_shader_parameter("shallow", Color("#58b39b"))
+		wmat.set_shader_parameter("deep", Color("#2b5753"))
+		wmat.set_shader_parameter("shallow", Color("#849f82"))
 	elif map.theme == 2:
 		wmat.set_shader_parameter("ice", 1.0)
 		wmat.set_shader_parameter("deep", Color("#7fb6df"))
@@ -362,6 +365,16 @@ func path_near(p: Vector2) -> float:
 	for q in paths:
 		d = minf(d, q.nearest(p).dist)
 	return d
+
+
+## Như path_near nhưng tính cho đường đã nới rộng (dùng khi rải cây cối).
+func _road_near(p: Vector2) -> float:
+	return path_near(p) - ROAD_EXTRA
+
+
+## Chỗ đặt nhà, trâu, đống rơm: không được nằm trên đường hay ô tháp.
+func _clear_at(p: Vector2, r := 34.0) -> bool:
+	return _road_near(p) > r + 25.0 and _slot_near(p) > r + 28.0
 
 
 ## Khoảng cách tới mép nước (âm = đang ở dưới nước).
@@ -410,9 +423,11 @@ func _scenery() -> void:
 	for s in map.slots:
 		# (bệ đá nằm yên cả khi có tháp ở trên)
 		place(model("slot", Props.slot), s, rng.randf() * TAU)
-	place(model("gate", Props.gate), map.gate[0], PI / 2.0 * map.gate[1], 0.82, 0.0)
+	place(model("gate", Props.gate), map.gate[0], PI / 2.0 * map.gate[1], 1.0, 0.0)
 	for b in map.bridges:
-		place(model("bridge", Props.bridge), b).position.y = 0.0
+		var br := place(model("bridge", Props.bridge), b)
+		br.position.y = 0.0
+		br.scale.z = 1.42
 	var start: Vector2 = map.paths[0][0]
 	var near: Vector2 = map.paths[0][1]
 	place(model("signpost", Props.signpost), start.lerp(near, 0.24) + Vector2(0, 42))
@@ -422,14 +437,14 @@ func _scenery() -> void:
 	match th:
 		0:
 			for i in 3:
-				var c: Color = [Color("#5b9c33"), Color("#76a836"), Color("#4c8c3c")][i]
+				var c: Color = [Color("#64793f"), Color("#8c8447"), Color("#506a43")][i]
 				kinds.append([model("tree0_%d" % i, func(k): Props.round_tree(k, c, i == 1), 0.012, 11 + i), 1.0])
 			kinds.append([model("bamboo", Props.bamboo, 0.012, 5), 0.8])
 			kinds.append([model("banana", Props.banana, 0.03, 6), 0.95])
 		1:
 			for i in 3:
 				kinds.append([model("bamboo%d" % i, Props.bamboo, 0.012, 21 + i), 1.05])
-			kinds.append([model("tree1", func(k): Props.round_tree(k, Color("#3a7a3c")), 0.012, 31), 1.05])
+			kinds.append([model("tree1", func(k): Props.round_tree(k, Color("#4a653f")), 0.012, 31), 1.05])
 			kinds.append([model("banana", Props.banana, 0.03, 6), 0.95])
 		_:
 			for i in 2:
@@ -445,7 +460,7 @@ func _scenery() -> void:
 		var p := Vector2(rng.randf_range(-190, 1150), rng.randf_range(-330, 770))
 		var s := rng.randf_range(0.78, 1.18)
 		var inside := p.x > 0 and p.x < 960 and p.y > 0 and p.y < 640
-		if path_near(p) < 50.0 or path_near(p - Vector2(0, 45)) < 34.0 or _slot_near(p) < 66.0 or _slot_near(p - Vector2(0, 55)) < 50.0 or _water_near(p) < 30.0:
+		if _road_near(p) < 50.0 or _road_near(p - Vector2(0, 45)) < 34.0 or _slot_near(p) < 66.0 or _slot_near(p - Vector2(0, 55)) < 50.0 or _water_near(p) < 30.0:
 			continue
 		if p.distance_to(map.gate[0]) < 125.0 or used.any(func(q): return q.distance_to(p) < (44.0 if inside else 32.0)):
 			continue
@@ -464,14 +479,14 @@ func _scenery() -> void:
 	# núi đá vôi làm hậu cảnh
 	for q in [[-60, -60, 0.8], [40, -120, 1.1], [330, -70, 0.7], [520, -130, 1.2], [600, -60, 0.6], [905, -100, 1.1], [1060, -20, 0.9], [-150, 330, 0.8]]:
 		var kp := Vector2(q[0], q[1])
-		if path_near(kp) > 95.0:
+		if _road_near(kp) > 95.0:
 			place(model("karst%d_%d" % [th, int(q[0]) % 3], func(k): Props.karst(k, th), 0.0, int(q[0]) % 3 + 9), kp, rng.randf() * TAU, q[2], -0.3)
 
 	# đá, bụi, cỏ, hoa, lúa
 	var bits := {"rock": [], "bush": [], "tuft": [], "tuft2": [], "f0": [], "f1": [], "f2": [], "rice": []}
 	for i in 5200:
 		var p := Vector2(rng.randf_range(-120, 1080), rng.randf_range(-160, 700))
-		var d := path_near(p)
+		var d := _road_near(p)
 		if d < 29.0 or _slot_near(p) < 44.0 or _water_near(p) < 9.0:
 			continue
 		var h := ground(p)
@@ -490,9 +505,9 @@ func _scenery() -> void:
 		if key == "rock":
 			s *= rng.randf_range(0.5, 1.0)
 		bits[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), flat(p, h - 0.005)))
-	var gc: Color = [Color("#79a834"), Color("#4e8a3a"), Color("#9aa07a")][th]
+	var gc: Color = [Color("#8b8d4b"), Color("#667645"), Color("#9a9878")][th]
 	_many(model("rock%d" % th, func(k): Props.rock(k, th == 2), 0.0, 3), bits.rock)
-	_many(model("bush%d" % th, func(k): Props.bush(k, [Color("#5c9a35"), Color("#37753a"), Color("#dfe9f8")][th]), 0.02, 4), bits.bush)
+	_many(model("bush%d" % th, func(k): Props.bush(k, [Color("#69763d"), Color("#4b633e"), Color("#dfe9f8")][th]), 0.02, 4), bits.bush)
 	_many(model("tuft%d" % th, func(k): Props.tuft(k, gc), 0.9, 5), bits.tuft, false)
 	_many(model("tuftb%d" % th, func(k): Props.tuft(k, gc.lightened(0.16)), 0.9, 6), bits.tuft2, false)
 	var fc := [Color("#ffd94a"), Color("#ff8db0"), Color("#fdfaf0")]
@@ -503,12 +518,14 @@ func _scenery() -> void:
 	# điểm nhấn theo bản đồ
 	if th == 0:
 		for q in [[330, 95, 0.3], [700, 395, -0.5], [985, 440, -1.1]]:
-			if _slot_near(Vector2(q[0], q[1])) > 62.0:
+			if _clear_at(Vector2(q[0], q[1])):
 				place(model("hut", Props.hut), Vector2(q[0], q[1]), q[2], 1.05)
-		for q in [[372, 118], [300, 108], [668, 420], [60, 330], [540, 90]]:
-			place(model("hay", Props.haystack), Vector2(q[0], q[1]), rng.randf() * TAU, 0.95)
-		for q in [[590, 95, 0.4], [85, 400, 2.4], [700, 540, -0.6]]:
-			place(model("buffalo", Props.buffalo), Vector2(q[0], q[1]), q[2], 1.15)
+		for q in [[372, 118], [300, 108], [668, 420], [60, 330], [430, 40], [60, 590]]:
+			if _clear_at(Vector2(q[0], q[1]), 16.0):
+				place(model("hay", Props.haystack), Vector2(q[0], q[1]), rng.randf() * TAU, 0.95)
+		for q in [[395, 330, 0.4], [40, 385, 2.4], [735, 615, -0.6], [660, 60, 2.6]]:
+			if _clear_at(Vector2(q[0], q[1]), 16.0):
+				place(model("buffalo", Props.buffalo), Vector2(q[0], q[1]), q[2], 0.95)
 		for q in [[398, 190, true], [446, 204, true], [420, 212, false], [440, 183, false], [380, 203, false]]:
 			place(model("lotus%s" % q[2], func(k): Props.lotus(k, q[2]), 0.0, 5), Vector2(q[0], q[1]), rng.randf() * TAU, 1.0).position.y = -7.0 * PX
 	elif th == 1:

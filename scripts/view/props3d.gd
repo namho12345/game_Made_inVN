@@ -11,8 +11,8 @@ const STONE := Color("#a8a091")
 
 ## Tán lá: lõi tối bên trong, bên ngoài phủ lá nhỏ chĩa ra, càng lên trên càng sáng.
 static func _leafy(k: Kit, at: Vector3, r: float, base: Color, n: int, size: float) -> void:
-	k.ball(at, Vector3.ONE * r * 0.93, base.darkened(0.42), 9, 0.06, base.darkened(0.12), true)
-	var sun := Color.from_hsv(base.h - 0.035, minf(base.s * 1.05, 1.0), minf(base.v * 1.5, 0.92)) if base.s > 0.15 else Color.WHITE
+	k.ball(at, Vector3.ONE * r * 0.93, base.darkened(0.36), 9, 0.06, base.darkened(0.08), true)
+	var sun := Color.from_hsv(base.h - 0.035, base.s * 0.92, minf(base.v * 1.34, 0.80)) if base.s > 0.15 else Color.WHITE
 	for i in n:
 		# rải đều trên mặt cầu, bỏ phần đáy không nhìn thấy
 		var y := 1.0 - (i + 0.5) / n * 1.55
@@ -40,7 +40,7 @@ static func round_tree(k: Kit, base: Color, fruit := false) -> void:
 		var a := i * TAU / 4.0 + 0.4
 		k.rod(Vector3(cos(a) * 0.16, 0.0, sin(a) * 0.16), Vector3(0, 0.16, 0), 0.022, 0.06, Color("#6b4628"), 5)
 	for q in [[0.0, 0.92, 0.0, 0.46], [-0.33, 0.78, 0.10, 0.31], [0.34, 0.80, 0.05, 0.31], [0.05, 0.78, 0.34, 0.31], [-0.02, 0.80, -0.32, 0.31], [0.08, 1.24, 0.0, 0.33], [-0.2, 1.12, 0.12, 0.27]]:
-		_leafy(k, Vector3(q[0] + k.rnd(-0.05, 0.05), q[1], q[2] + k.rnd(-0.05, 0.05)), q[3] * k.rnd(0.94, 1.08), k.jit(base, 0.07), 46, 0.17)
+		_leafy(k, Vector3(q[0] + k.rnd(-0.05, 0.05), q[1], q[2] + k.rnd(-0.05, 0.05)), q[3] * k.rnd(0.94, 1.08), k.jit(base, 0.07), 66, 0.145)
 	if fruit:
 		for i in 14:
 			var a := k.rnd(0, TAU)
@@ -52,7 +52,7 @@ static func pine(k: Kit, snow: bool) -> void:
 	for l in 5:
 		var y := 0.28 + l * 0.27
 		var r := 0.52 - l * 0.088
-		var g := Color("#2f6b48").lightened(l * 0.05)
+		var g := Color("#3a5a49").lightened(l * 0.05)
 		var pts := 11
 		for i in pts:
 			var a0 := TAU * i / pts + l * 0.3
@@ -85,7 +85,7 @@ static func bamboo(k: Kit) -> void:
 		var b := Vector3(cos(a) * k.rnd(0.03, 0.28), 0, sin(a) * k.rnd(0.03, 0.28))
 		var h := k.rnd(1.35, 2.15)
 		var lean := Vector3(b.x, 0, b.z) * k.rnd(0.7, 1.7)
-		var col := k.jit(Color("#8db13f") if i % 3 else Color("#b9b04a"), 0.12)
+		var col := k.jit(Color("#8f9a52") if i % 3 else Color("#b3a35a"), 0.12)
 		var prev := b
 		var n := 8
 		for s in n:
@@ -96,18 +96,18 @@ static func bamboo(k: Kit) -> void:
 			if s > 2:
 				for z in 5:
 					var d := Vector3.FORWARD.rotated(Vector3.UP, k.rnd(0, TAU)) + Vector3(0, k.rnd(-0.1, 0.4), 0)
-					_blade(k, q, d.normalized(), k.rnd(0.24, 0.40), 0.032, k.jit(Color("#7fb23c").lerp(Color("#c2d65e"), t * k.rnd(0.2, 0.9)), 0.12), 1.0)
+					_blade(k, q, d.normalized(), k.rnd(0.24, 0.40), 0.032, k.jit(Color("#5b6f3e").lerp(Color("#a19c58"), t * k.rnd(0.2, 0.9)), 0.12), 1.0)
 			prev = q
 
 
 static func banana(k: Kit) -> void:
-	k.rod(Vector3.ZERO, Vector3(0.03, 0.85, 0), 0.095, 0.06, Color("#a9ad5c"), 8, Color("#8fae4a"))
+	k.rod(Vector3.ZERO, Vector3(0.03, 0.85, 0), 0.095, 0.06, Color("#a39f62"), 8, Color("#8f9658"))
 	for i in 8:
 		var a := TAU * i / 8.0 + k.rnd(-0.2, 0.2)
 		var d := Vector3(cos(a), 0, sin(a))
 		var side := d.cross(Vector3.UP)
 		var l := k.rnd(0.65, 0.9)
-		var col := k.jit(Color("#6db03a"), 0.1)
+		var col := k.jit(Color("#677a3d"), 0.1)
 		var prev := Vector3(0.03, 0.84, 0)
 		var pw := 0.02
 		for s in 6:
@@ -117,16 +117,33 @@ static func banana(k: Kit) -> void:
 			var dn := Vector3(0, -0.05, 0)
 			k.quad(prev, prev + side * pw + dn, q + side * w + dn, q, col, prev - Vector3(0, 2, 0))
 			k.quad(prev, prev - side * pw + dn, q - side * w + dn, q, col.darkened(0.12), prev - Vector3(0, 2, 0))
-			k.rod(prev, q, 0.012, 0.01, Color("#d5e07a"), 4)
+			k.rod(prev, q, 0.012, 0.01, Color("#c0c088"), 4)
 			prev = q
 			pw = w
+	k.tube([Vector3(0.03, 0.82, 0.02), Vector3(0.10, 0.80, 0.14), Vector3(0.12, 0.62, 0.19), Vector3(0.12, 0.44, 0.19)], 0.020, 0.013, Color("#7f9a3e"), 6)
+	for row in 3:
+		for i in 7:
+			var a := TAU * i / 7.0 + row * 0.4
+			var d := Vector3(cos(a), 0, sin(a))
+			var p := Vector3(0.12, 0.72 - row * 0.075, 0.185)
+			k.tube([p + d * 0.012, p + d * 0.055 + Vector3(0, 0.012, 0), p + d * 0.068 + Vector3(0, 0.055, 0)], 0.018, 0.008, k.jit(Color("#e9d24a") if row < 2 else Color("#b5cc4c"), 0.08), 5)
+	k.lathe(Vector3(0.12, 0.34, 0.19), [[0.0, 0.0, Color("#6e2348")], [0.034, 0.035, Color("#8a2d58")], [0.036, 0.075, Color("#8a2d58")], [0.0, 0.12, Color("#a8487a")]], 8)
 
 
+## Cụm đá: ba tảng đẽo mặt phẳng, rêu (hoặc tuyết) phủ phía trên, vài viên sỏi dưới chân.
 static func rock(k: Kit, snow := false) -> void:
-	var c := Color("#948f86") if not snow else Color("#7f8798")
-	var hi := Color("#c4beb0") if not snow else Color("#f3f7ff")
-	k.ball(Vector3(0, 0.12, 0), Vector3(0.30, 0.24, 0.26), c.darkened(0.2), 9, 0.13, hi, true)
-	k.ball(Vector3(0.26, 0.05, 0.10), Vector3(0.15, 0.12, 0.14), c.darkened(0.15), 7, 0.13, hi, true)
+	var c := Color("#847d72") if not snow else Color("#6f7a90")
+	var hi := Color("#cfc7b4") if not snow else Color("#f6faff")
+	k.boulder(Vector3(-0.04, -0.03, 0), Vector3(0.27, 0.36, 0.24), c, hi, 8)
+	k.boulder(Vector3(0.23, -0.03, 0.09), Vector3(0.17, 0.20, 0.16), c.lightened(0.05), hi, 7)
+	k.boulder(Vector3(-0.22, -0.03, 0.17), Vector3(0.11, 0.12, 0.11), c.darkened(0.06), hi, 6)
+	for i in 5:
+		var a := k.rnd(0, TAU)
+		k.boulder(Vector3(cos(a) * k.rnd(0.30, 0.40), -0.02, sin(a) * k.rnd(0.28, 0.36)), Vector3.ONE * k.rnd(0.03, 0.055), c, hi, 5)
+	if not snow:
+		for q in [[-0.10, 0.30, 0.06, 0.11], [0.05, 0.31, -0.05, 0.08], [0.24, 0.155, 0.10, 0.08]]:
+			k.ball(Vector3(q[0], q[1], q[2]), Vector3(q[3], q[3] * 0.38, q[3] * 0.9), Color("#5e6d3c"), 8, 0.12, Color("#8f985c"), true)
+	k.shade_ground(0.14, 0.3)
 
 
 ## Núi đá vôi dựng đứng có cây bụi trên đỉnh.
@@ -155,12 +172,12 @@ static func karst(k: Kit, theme: int) -> void:
 		if theme < 2:
 			for z in 7:
 				var a := k.rnd(0, TAU)
-				k.ball(Vector3(q[0] + cos(a) * r * k.rnd(0.0, 0.62), h - k.rnd(0.32, 0.62), q[1] + sin(a) * r * k.rnd(0.0, 0.62)), Vector3.ONE * k.rnd(0.16, 0.32) * r * 1.3, Color("#386b2f"), 8, 0.1, Color("#86b548"), true)
+				k.ball(Vector3(q[0] + cos(a) * r * k.rnd(0.0, 0.62), h - k.rnd(0.32, 0.62), q[1] + sin(a) * r * k.rnd(0.0, 0.62)), Vector3.ONE * k.rnd(0.16, 0.32) * r * 1.3, Color("#44572f"), 8, 0.1, Color("#838c4f"), true)
 
 
 static func bush(k: Kit, base: Color) -> void:
 	for q in [[0.0, 0.14, 0.0, 0.2], [0.18, 0.10, 0.05, 0.15], [-0.17, 0.10, 0.03, 0.15], [0.02, 0.09, 0.16, 0.14]]:
-		_leafy(k, Vector3(q[0], q[1], q[2]), q[3], k.jit(base, 0.07), 24, 0.10)
+		_leafy(k, Vector3(q[0], q[1], q[2]), q[3], k.jit(base, 0.07), 34, 0.088)
 
 
 static func tuft(k: Kit, base: Color, flower := Color(0, 0, 0, 0)) -> void:
@@ -207,26 +224,79 @@ static func hut(k: Kit) -> void:
 	k.box(Vector3(0.27, 0.42, 0.385), Vector3(0.26, 0.2, 0.02), Color(1.0, 0.72, 0.3, 0.6), 0.005)
 	k.thatch(0.66, 1.16, Vector2(0.78, 0.62), Vector2(0.42, 0.05), Color("#d9ad4a"), 4)
 	k.rod(Vector3(-0.44, 1.19, 0), Vector3(0.44, 1.19, 0), 0.045, 0.045, Color("#b98d38"), 6)
+	for s in [-1.0, 1.0]:
+		for z in [-1.0, 1.0]:
+			k.rod(Vector3(s * 0.40, 1.08, z * 0.11), Vector3(s * 0.43, 1.32, -z * 0.10), 0.020, 0.014, Color("#7a4f2a"), 5)
+	k.box(Vector3(-0.25, 0.05, 0.54), Vector3(0.34, 0.07, 0.16), Color("#a89a7e"), 0.015)
+	k.rod(Vector3(0.10, 0.62, 0.45), Vector3(0.46, 0.62, 0.45), 0.010, 0.010, Color("#7a4f2a"), 5)
+	for i in 6:
+		k.rod(Vector3(0.13 + i * 0.06, 0.61, 0.45), Vector3(0.13 + i * 0.06, 0.50, 0.45), 0.017, 0.010, k.jit(Color("#f0b030"), 0.12), 5)
+	for q in [[0.27, 0.42, 0.40, 0.022, 0.2], [0.27, 0.42, 0.40, 0.26, 0.022]]:
+		k.box(Vector3(q[0], q[1], q[2]), Vector3(q[3], q[4], 0.014), Color("#6b4322"), 0.0)
 	k.lathe(Vector3(0.78, 0.0, 0.3), [[0.0, 0.0, Color("#a5623a")], [0.1, 0.0, Color("#a5623a")], [0.14, 0.1, Color("#b8703f")], [0.11, 0.2, Color("#b8703f")], [0.08, 0.2, Color("#2a5b74")], [0.0, 0.18, Color("#2a5b74")]], 10)
 
 
+## Cây rơm: nhiều lớp rơm rủ quanh một cọc tre, mép lởm chởm.
 static func haystack(k: Kit) -> void:
-	k.lathe(Vector3.ZERO, [[0.28, 0.0, Color("#c79a3a")], [0.33, 0.16, Color("#dcb04a")], [0.24, 0.38, Color("#e8c25c")], [0.04, 0.56, Color("#efd07a")]], 11, true)
-	k.rod(Vector3(0, 0.4, 0), Vector3(0, 0.72, 0), 0.02, 0.015, WOOD, 5)
+	var prof := [[0.05, 0.74], [0.17, 0.62], [0.27, 0.46], [0.33, 0.30], [0.35, 0.15], [0.32, 0.0]]
+	k.lathe(Vector3.ZERO, [[0.29, 0.0, Color("#8f6a22")], [0.31, 0.16, Color("#a67c2c")], [0.24, 0.42, Color("#b98d38")], [0.03, 0.70, Color("#cda043")]], 12)
+	for l in range(prof.size() - 2, -1, -1):
+		var r0: float = prof[l][0]
+		var r1: float = prof[l + 1][0] + 0.025
+		var n := 14 + l * 5
+		for i in n:
+			var a0 := TAU * i / n + k.rnd(-0.03, 0.03)
+			var a1 := a0 + TAU / n * 1.12
+			var y1: float = prof[l + 1][1] + k.rnd(-0.045, 0.02)
+			if l == prof.size() - 2:
+				y1 = maxf(y1, 0.0)
+			var c := k.jit(Color("#d39a34").lerp(Color("#e9c360"), 1.0 - l / 4.0), 0.15)
+			var a := Vector3(cos(a0) * r0, prof[l][1] + 0.02, sin(a0) * r0)
+			var b := Vector3(cos(a1) * r0, prof[l][1] + 0.02, sin(a1) * r0)
+			var d := Vector3(cos(a1) * r1, y1, sin(a1) * r1)
+			var e := Vector3(cos(a0) * r1, y1, sin(a0) * r1)
+			k.quad(a, b, d, e, c, Vector3(0, prof[l + 1][1], 0))
+	k.rod(Vector3(0, 0.6, 0), Vector3(0, 0.96, 0), 0.020, 0.014, Color("#cdb75a"), 6)
+	k.rod(Vector3(0, 0.70, 0), Vector3(0, 0.75, 0), 0.050, 0.044, Color("#8f5a2a"), 8)
+	for i in 9:
+		var a := k.rnd(0, TAU)
+		var p := Vector3(cos(a) * k.rnd(0.33, 0.46), 0.012, sin(a) * k.rnd(0.33, 0.46))
+		var q := k.rnd(0, TAU)
+		k.rod(p, p + Vector3(cos(q) * 0.11, 0.004, sin(q) * 0.11), 0.008, 0.006, Color("#dcb04a"), 4)
 
 
-## Trâu nằm nghỉ bên ruộng.
+## Trâu đứng gặm cỏ, trên lưng có con cò trắng đậu.
 static func buffalo(k: Kit) -> void:
-	var g := Color("#5d5a63")
-	k.ball(Vector3(0, 0.2, 0), Vector3(0.36, 0.2, 0.2), g.darkened(0.25), 12, 0.03, g.lightened(0.12))
-	k.ball(Vector3(0.4, 0.3, 0.03), Vector3(0.14, 0.11, 0.1), g.darkened(0.15), 9, 0.0, g.lightened(0.1))
-	k.ball(Vector3(0.51, 0.27, 0.03), Vector3(0.07, 0.065, 0.075), Color("#8d8087"), 8)
+	var g := Color("#5b5765")
+	var hi := g.lightened(0.16)
+	for x in [-0.23, 0.20]:
+		for s in [-1.0, 1.0]:
+			k.rod(Vector3(x, 0.26, s * 0.10), Vector3(x + 0.02, 0.06, s * 0.105), 0.060, 0.038, g, 8)
+			k.rod(Vector3(x + 0.02, 0.06, s * 0.105), Vector3(x + 0.025, 0.0, s * 0.105), 0.042, 0.048, Color("#2b272e"), 8)
+	k.ball(Vector3(-0.04, 0.33, 0), Vector3(0.33, 0.175, 0.175), g.darkened(0.18), 14, 0.0, hi)
+	k.ball(Vector3(-0.22, 0.34, 0), Vector3(0.16, 0.17, 0.165), g.darkened(0.1), 11, 0.0, hi)
+	k.ball(Vector3(0.17, 0.37, 0), Vector3(0.17, 0.17, 0.15), g.darkened(0.1), 11, 0.0, hi)
+	k.rod(Vector3(0.24, 0.37, 0), Vector3(0.43, 0.27, 0.02), 0.110, 0.075, g, 9)
+	k.lathe(Vector3(0.335, 0.215, 0.012), [[0.0, 0.0, Color("#cfc6c4")], [0.055, 0.01, Color("#cfc6c4")], [0.04, 0.035, Color("#cfc6c4")]], 8)
+	# đầu cúi xuống, mõm sáng màu
+	k.ball(Vector3(0.46, 0.26, 0.02), Vector3(0.095, 0.085, 0.075), g, 10, 0.0, hi)
+	k.rod(Vector3(0.48, 0.25, 0.02), Vector3(0.58, 0.15, 0.025), 0.066, 0.050, g, 8)
+	k.ball(Vector3(0.592, 0.142, 0.025), Vector3(0.050, 0.045, 0.055), Color("#a8989c"), 8)
 	for s in [-1.0, 1.0]:
-		k.tube([Vector3(0.36, 0.38, 0.03 + s * 0.07), Vector3(0.33, 0.44, 0.03 + s * 0.17), Vector3(0.25, 0.51, 0.03 + s * 0.2), Vector3(0.18, 0.54, 0.03 + s * 0.15)], 0.03, 0.008, Color("#e6dcc0"), 6)
-		k.ball(Vector3(0.36, 0.32, 0.03 + s * 0.14), Vector3(0.03, 0.025, 0.06), g, 6)
-		k.ball(Vector3(0.47, 0.34, 0.03 + s * 0.075), Vector3.ONE * 0.016, Color("#1a1210"), 5)
-		k.rod(Vector3(0.22, 0.07, s * 0.16), Vector3(0.38, 0.03, s * 0.2), 0.05, 0.04, g.darkened(0.2), 6)
-	k.tube([Vector3(-0.34, 0.24, 0), Vector3(-0.44, 0.16, 0.05), Vector3(-0.46, 0.05, 0.1)], 0.02, 0.012, g, 5)
+		k.tube([Vector3(0.43, 0.32, 0.02 + s * 0.05), Vector3(0.40, 0.37, 0.02 + s * 0.17), Vector3(0.33, 0.43, 0.02 + s * 0.24), Vector3(0.23, 0.47, 0.02 + s * 0.22), Vector3(0.16, 0.48, 0.02 + s * 0.15)], 0.036, 0.007, Color("#eadfc2"), 7)
+		k.ball(Vector3(0.41, 0.28, 0.02 + s * 0.115), Vector3(0.028, 0.020, 0.055), g.darkened(0.1), 7)
+		k.ball(Vector3(0.515, 0.265, 0.02 + s * 0.062), Vector3.ONE * 0.015, Color("#120d10"), 6)
+	k.tube([Vector3(-0.35, 0.40, 0), Vector3(-0.41, 0.30, 0.03), Vector3(-0.40, 0.18, 0.05)], 0.018, 0.010, g, 5)
+	k.ball(Vector3(-0.40, 0.15, 0.05), Vector3(0.020, 0.045, 0.020), Color("#2b272e"), 6)
+	# cò trắng
+	var w := Color("#fbfbf6")
+	for z in [-0.015, 0.015]:
+		k.rod(Vector3(-0.10, 0.49, z), Vector3(-0.10, 0.58, z), 0.005, 0.005, Color("#3b3a30"), 4)
+	k.ball(Vector3(-0.115, 0.61, 0), Vector3(0.070, 0.038, 0.036), w, 9)
+	k.rod(Vector3(-0.17, 0.605, 0), Vector3(-0.23, 0.58, 0), 0.026, 0.004, w, 5)
+	k.tube([Vector3(-0.06, 0.625, 0), Vector3(-0.03, 0.66, 0), Vector3(-0.05, 0.70, 0), Vector3(-0.02, 0.735, 0)], 0.017, 0.012, w, 6)
+	k.ball(Vector3(-0.012, 0.742, 0), Vector3(0.024, 0.018, 0.017), w, 7)
+	k.rod(Vector3(0.005, 0.740, 0), Vector3(0.065, 0.722, 0), 0.007, 0.001, Color("#f0a020"), 4)
 
 
 ## Ô xây tháp: nền đất nện lát đá phiến không đều, viền đá thấp, cọc mốc buộc dải đỏ.
@@ -316,6 +386,15 @@ static func gate(k: Kit) -> void:
 	k.box(Vector3(0, 1.34, 0.44), Vector3(0.66, 0.2, 0.04), Color("#8a2f1f"), 0.01)
 	for i in 3:
 		k.ball(Vector3(-0.18 + i * 0.18, 1.34, 0.47), Vector3(0.045, 0.045, 0.02), GOLD, 7)
+	for sx in [-1.0, 1.0]:
+		# phướn đỏ treo mặt tường
+		k.rod(Vector3(sx * 1.12, 1.02, 0.37), Vector3(sx * 1.50, 1.02, 0.37), 0.018, 0.018, GOLD, 6)
+		k.box(Vector3(sx * 1.31, 0.70, 0.355), Vector3(0.30, 0.60, 0.016), Color("#c23326"), 0.0)
+		k.tri(Vector3(sx * 1.31 - 0.15, 0.40, 0.355), Vector3(sx * 1.31 + 0.15, 0.40, 0.355), Vector3(sx * 1.31, 0.27, 0.355), Color("#c23326"), Vector3(sx * 1.31, 0.4, -1))
+		k.push(Vector3(sx * 1.31, 0.74, 0.368), Vector3(PI / 2.0, 0, 0))
+		k.lathe(Vector3.ZERO, [[0.06, 0.0, GOLD], [0.10, 0.0, GOLD], [0.10, 0.008, GOLD], [0.06, 0.008, GOLD]], 14)
+		k.pop()
+		_lion(k, Vector3(sx * 0.92, 0.0, 0.66), sx)
 	# lầu trên
 	for x in [-0.66, -0.22, 0.22, 0.66]:
 		for z in [-0.34, 0.34]:
@@ -333,6 +412,25 @@ static func gate(k: Kit) -> void:
 	for s in [-1.0, 1.0]:
 		k.tube([Vector3(s * 0.42, 3.0, 0), Vector3(s * 0.52, 3.12, 0), Vector3(s * 0.44, 3.22, 0), Vector3(s * 0.54, 3.32, 0)], 0.045, 0.012, GOLD, 6)
 		k.lantern(Vector3(s * 0.86, 1.78, 0.42), 0.1)
+
+
+## Nghê đá ngồi trên bệ, canh hai bên cổng.
+static func _lion(k: Kit, at: Vector3, s: float) -> void:
+	var c := Color("#c9c0ac")
+	k.push(at, Vector3(0, -s * 0.15, 0))
+	k.box(Vector3(0, 0.08, 0), Vector3(0.30, 0.16, 0.34), c.darkened(0.18), 0.02)
+	k.ball(Vector3(0, 0.27, -0.05), Vector3(0.105, 0.125, 0.12), c, 10)
+	k.ball(Vector3(0, 0.35, 0.02), Vector3(0.09, 0.12, 0.08), c, 10)
+	for x in [-0.055, 0.055]:
+		k.rod(Vector3(x, 0.32, 0.07), Vector3(x, 0.17, 0.10), 0.034, 0.030, c, 7)
+		k.ball(Vector3(x, 0.175, 0.125), Vector3(0.036, 0.022, 0.045), c, 7)
+		k.ball(Vector3(x * 0.75, 0.515, 0.125), Vector3.ONE * 0.014, Color("#3a2c22"), 5)
+	k.ball(Vector3(0, 0.49, 0.045), Vector3(0.088, 0.082, 0.085), c.lightened(0.05), 10)
+	k.box(Vector3(0, 0.465, 0.125), Vector3(0.085, 0.055, 0.06), c.lightened(0.08), 0.015)
+	for i in 9:
+		var a := -0.5 + i * (PI + 1.0) / 8.0
+		k.ball(Vector3(cos(a) * 0.092, 0.485 + sin(a) * 0.085, 0.01), Vector3.ONE * 0.032, c.darkened(0.10), 6)
+	k.pop()
 
 
 ## Cầu gỗ cong bắc theo trục X.
@@ -356,19 +454,41 @@ static func bridge(k: Kit) -> void:
 			k.rod(Vector3((t0 - 0.5) * L, arc.call(t0) + 0.28, z), Vector3((t1 - 0.5) * L, arc.call(t1) + 0.28, z), 0.026, 0.026, Color("#9c6433"), 6)
 
 
+## Sen: lá tròn xẻ khía có gân, vành hơi cong; bông nở ba lớp cánh và nụ.
 static func lotus(k: Kit, bloom: bool) -> void:
-	for i in 4:
-		var p := Vector3(k.rnd(-0.3, 0.3), 0.0, k.rnd(-0.25, 0.25))
-		k.lathe(p, [[0.0, 0.012, Color("#8cc25a")], [k.rnd(0.1, 0.16), 0.02, k.jit(Color("#4f9a44"), 0.1)]], 9)
+	for i in 5:
+		var p := Vector3(k.rnd(-0.30, 0.30), 0.008 + i * 0.004, k.rnd(-0.25, 0.25))
+		var r := k.rnd(0.10, 0.17)
+		var c := k.jit(Color("#587d4c"), 0.12)
+		var spin := k.rnd(0, TAU)
+		var n := 15
+		for s in n:
+			if s == 0:
+				continue
+			var a0 := spin + TAU * s / n
+			var a1 := spin + TAU * (s + 1) / n
+			var d0 := Vector3(cos(a0), 0, sin(a0))
+			var d1 := Vector3(cos(a1), 0, sin(a1))
+			var lift := Vector3(0, 0.018, 0)
+			var cc := c.lightened(0.10) if s % 2 else c
+			k.tri(p, p + d0 * r * 0.84, p + d1 * r * 0.84, cc, Vector3(0, -9, 0))
+			k.quad(p + d0 * r * 0.84, p + d1 * r * 0.84, p + d1 * r + lift, p + d0 * r + lift, cc.lightened(0.16), Vector3(0, -9, 0))
+		k.ball(p + Vector3(0, 0.004, 0), Vector3(0.016, 0.006, 0.016), Color("#b0c088"), 6)
+	var bud := Vector3(k.rnd(-0.16, 0.16), 0, k.rnd(-0.22, -0.12))
+	k.rod(bud, bud + Vector3(0, 0.13, 0), 0.008, 0.007, Color("#5d8f3c"), 5)
+	k.lathe(bud + Vector3(0, 0.12, 0), [[0.0, 0.0, Color("#ff9cc0")], [0.032, 0.03, Color("#ff8db5")], [0.024, 0.07, Color("#ff6fa0")], [0.0, 0.11, Color("#f0508a")]], 8)
 	if bloom:
-		for ring in 2:
-			for i in 7:
-				var a := TAU * i / 7.0 + ring * 0.4
+		var o0 := Vector3(0, 0.05, 0)
+		k.rod(Vector3.ZERO, o0, 0.012, 0.012, Color("#5d8f3c"), 5)
+		for ring in 3:
+			var n := 9 - ring
+			for i in n:
+				var a := TAU * i / n + ring * 0.35
 				var d := Vector3(cos(a), 0, sin(a))
-				var o := d.cross(Vector3.UP) * 0.035
-				var y := 0.03
-				var t := d * (0.12 - ring * 0.04) + Vector3(0, 0.1 + ring * 0.045, 0)
-				var m := t * 0.55 + Vector3(0, y, 0)
-				k.tri(Vector3(0, y, 0), m + o, m - o, Color("#ffd3e2"), Vector3(0, -1, 0))
-				k.tri(m + o, t + Vector3(0, y, 0), m - o, Color("#ff7fae"), Vector3(0, -1, 0))
-		k.ball(Vector3(0, 0.07, 0), Vector3(0.03, 0.03, 0.03), GOLD, 6)
+				var o := d.cross(Vector3.UP) * (0.046 - ring * 0.006)
+				var m := o0 + d * (0.095 - ring * 0.022) + Vector3(0, 0.035 + ring * 0.028, 0)
+				var t := o0 + d * (0.175 - ring * 0.050) + Vector3(0, 0.075 + ring * 0.050, 0)
+				var ins := o0 + Vector3(0, -1, 0)
+				k.tri(o0 + d * 0.012, m + o, m - o, Color("#ffe4ee").lerp(Color("#ffc2d8"), ring * 0.3), ins)
+				k.tri(m + o, t, m - o, Color("#ff86b2") if ring < 2 else Color("#ffa9c8"), ins)
+		k.lathe(o0, [[0.0, 0.0, Color("#d9c24a")], [0.022, 0.02, Color("#d9c24a")], [0.034, 0.06, Color("#e8d45c")], [0.0, 0.064, Color("#9fbf4a")]], 9)

@@ -23,11 +23,25 @@ void vertex() {
 	}
 }
 void fragment() {
+	// cull_disabled khiến Godot tự lật pháp tuyến ở mặt sau; mô hình ở đây đã ghi sẵn pháp tuyến đúng
+	// nhưng thứ tự đỉnh thì tuỳ chỗ, nên lật trả lại, nếu không nhiều mặt hướng lên trời lại bị tối.
+	if (!FRONT_FACING) NORMAL = -NORMAL;
 	vec3 c = pow(COLOR.rgb, vec3(2.2)) * tint.rgb;   // màu đỉnh lưu dạng sRGB
 	c *= 0.93 + 0.14 * noise(opos * 9.0);
+	c = max(mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.06), vec3(0.0));   // màu tươi hơn một chút
 	ALBEDO = mix(c, vec3(1.0), flash);
 	// COLOR.a < 1 đánh dấu phần tự phát sáng (đèn, cửa sổ, chữ khắc)
 	EMISSION = c * (1.0 - COLOR.a) * 2.6 + c * glow + vec3(flash * 0.5);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION += c * rim * 0.22;
+	// Ánh kim (UV.x do mesh_kit.gd đánh dấu): phản chiếu bầu trời giả thành một dải sáng và một đốm chói
+	if (UV.x > 0.01) {
+		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+		float sky = smoothstep(-0.15, 0.55, r.y);
+		float glint = smoothstep(0.86, 0.97, dot(r, normalize(vec3(-0.45, 0.78, 0.43))));
+		float sat = 1.0 - min(c.r, min(c.g, c.b)) / max(max(c.r, max(c.g, c.b)), 0.001);
+		vec3 warm = c * mix(vec3(1.0), vec3(1.04, 0.84, 0.80), sat);   // vàng ngả đồng, thép giữ nguyên
+		ALBEDO = mix(ALBEDO, warm * (0.68 + 0.27 * sky), UV.x * (1.0 - flash));
+		EMISSION += (warm * 0.22 * sky + mix(warm, vec3(1.0, 0.95, 0.85), 0.5) * glint * 0.55) * UV.x;
+	}
 }

@@ -8,6 +8,7 @@ uniform float water_r[8];
 uniform int water_n = 0;
 uniform vec2 slots[20];
 uniform int slot_n = 0;
+uniform float road_extra = 0.0;  // đường rộng thêm mỗi bên (so với nửa bề ngang gốc 25)
 uniform int theme = 0;           // 0 ruộng bậc thang, 1 rừng tre, 2 núi tuyết
 
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -30,7 +31,7 @@ float seg_dist(vec2 p, vec2 a, vec2 b) {
 float road_center(vec2 p) {
 	float d = 1e5;
 	for (int i = 0; i < seg_n; i++) d = smin(d, seg_dist(p, seg[i].xy, seg[i].zw), 16.0);
-	return max(d, 0.0);
+	return max(d - road_extra, 0.0);
 }
 float edge_noise(vec2 p) { return (fbm(p * 0.05) - 0.5) * 12.0 + (noise(p * 0.3) - 0.5) * 3.0; }
 float water_dist(vec2 p) {

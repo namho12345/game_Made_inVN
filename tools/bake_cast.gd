@@ -114,10 +114,11 @@ var C: PackedColorArray
 var B: PackedInt32Array
 var W: PackedFloat32Array
 var I: PackedInt32Array
+var U: PackedVector2Array   # độ ánh kim, xem mesh_kit.gd
 
 
 func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin) -> void:
-	V = []; N = []; C = []; B = []; W = []; I = []
+	V = []; N = []; C = []; B = []; W = []; I = []; U = []
 	var src = load("res://models/kaykit/%s.glb" % spec.base).instantiate()
 	for m in src.find_children("*", "MeshInstance3D", true, false):
 		var nm := String(m.name)
@@ -136,13 +137,14 @@ func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin) -> void:
 		var to: Transform3D = skel.get_bone_global_rest(bone)
 		var base := V.size()
 		for i in k.v.size():
-			_vert(to * k.v[i], (to.basis * k.n[i]).normalized(), k.c[i], [bone, 0, 0, 0], [1.0, 0.0, 0.0, 0.0])
+			_vert(to * k.v[i], (to.basis * k.n[i]).normalized(), k.c[i], [bone, 0, 0, 0], [1.0, 0.0, 0.0, 0.0], k.sheen[i])
 			I.append(base + i)
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = V
 	arr[Mesh.ARRAY_NORMAL] = N
 	arr[Mesh.ARRAY_COLOR] = C
+	arr[Mesh.ARRAY_TEX_UV] = U
 	arr[Mesh.ARRAY_BONES] = B
 	arr[Mesh.ARRAY_WEIGHTS] = W
 	arr[Mesh.ARRAY_INDEX] = I
@@ -153,7 +155,8 @@ func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin) -> void:
 	print("%s verts=%d tris=%d lods=%d save=%d" % [key, V.size(), I.size() / 3, im.get_surface_lod_count(0), ResourceSaver.save(mesh, DIR + key + ".res", ResourceSaver.FLAG_COMPRESS)])
 
 
-func _vert(p: Vector3, n: Vector3, c: Color, b: Array, w: Array) -> void:
+func _vert(p: Vector3, n: Vector3, c: Color, b: Array, w: Array, shine := Vector2.ZERO) -> void:
+	U.append(shine)
 	V.append(p)
 	N.append(n)
 	C.append(c)

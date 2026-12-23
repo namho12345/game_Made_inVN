@@ -8,7 +8,7 @@ const Kit = preload("res://scripts/view/mesh_kit.gd")
 const GOLD := Color("#f0c04a")
 const STEEL := Color("#c3ccd6")
 const WOOD := Color("#7d5230")
-const STRAW := Color("#e8c060")
+const STRAW := Color("#f3cf74")
 const RED := Color("#c5362a")
 
 ## Luật đổi màu: [mảnh ("" = mọi mảnh), sắc độ từ, đến (hoặc -1,-1 = vùng xám), màu mới]
@@ -70,6 +70,12 @@ static func gear(k: Kit, name: String) -> String:
 				var y := 0.0 + i * 0.19
 				var r := lerpf(0.82, 0.22, float(i) / 3.4)
 				k.lathe(Vector3(0, 0.60 + y, -0.02), [[r + 0.014, 0.0, (GOLD if name == "hat_gold" else STRAW.darkened(0.32))], [r - 0.03, 0.04, (GOLD if name == "hat_gold" else STRAW.darkened(0.32))]], 20)
+			# nan nón chạy từ chóp xuống vành
+			for i in 16:
+				var a := TAU * i / 16.0
+				var d := Vector3(cos(a), 0, sin(a))
+				var rib := GOLD.darkened(0.25) if name == "hat_gold" else STRAW.darkened(0.20)
+				k.tube([d * 0.12 + Vector3(0, 1.365, -0.02), d * 0.345 + Vector3(0, 1.145, -0.02), d * 0.585 + Vector3(0, 0.875, -0.02), d * 0.815 + Vector3(0, 0.60, -0.02)], 0.011, 0.015, rib, 4)
 			if name == "hat_gold":
 				k.rod(Vector3(0, 1.44, -0.02), Vector3(0, 1.66, -0.06), 0.03, 0.02, GOLD, 6)
 				k.ball(Vector3(0, 1.62, -0.10), Vector3(0.10, 0.13, 0.12), RED, 8)
