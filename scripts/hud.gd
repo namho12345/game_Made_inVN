@@ -79,6 +79,24 @@ func _draw() -> void:
 
 # ---------------------------------------------------------------- bám theo cảnh 3D
 
+## Tướng nằm ngất: vòng đếm giờ tỉnh lại và mấy ngôi sao quay quanh đầu.
+func _faint(P, h) -> void:
+	var c: Vector2 = game.scr(h.position, 0.8)
+	var k: float = game.px_at(h.position)
+	var head: Vector3 = game.stage.hero_head
+	var hc: Vector2 = game.view.cam.unproject_position(head + Vector3(0, 0.28, 0)) if head.is_finite() else game.scr(h.position, 0.42)
+	for i in 3:
+		var a: float = game.t * 3.2 + i * TAU / 3.0
+		var q: Vector2 = hc + Vector2(cos(a) * 17.0, sin(a) * 5.5) * k
+		var pts := PackedVector2Array()
+		for j in 10:
+			pts.append(q + Vector2.from_angle(-PI / 2 + j * PI / 5.0) * (4.6 if j % 2 == 0 else 2.0) * k)
+		P.poly(pts, Color("#ffe066"))
+	P.circle(c, 12.0, Color(0.08, 0.05, 0.03, 0.78))
+	P.ring(c, 12.0, Color("#ffd24a"), 2.6, -PI / 2, -PI / 2 + TAU * clampf(1.0 - h.respawn / h.HERO_DOWN, 0.01, 1.0))
+	P.text(game.font, str(ceili(h.respawn)), c, 13, Color.WHITE, "center")
+
+
 func _bars(P) -> void:
 	var g = game
 	for e in g.enemies:
@@ -86,13 +104,15 @@ func _bars(P) -> void:
 			continue
 		var k: float = g.px_at(e.position)
 		var big: bool = e.def.get("big", false)
-		var c: Vector2 = g.scr(e.position, e.up() * 1.9 + (0.25 if not e.flying else -0.75))
+		var c: Vector2 = g.scr(e.position, e.up() * 1.9 + (0.25 if not e.flying else -0.6))
 		P.hp_bar(c, (46.0 if big else 24.0) * k, e.hp / e.max_hp, GREEN)
+	if g.hero.dead and g.hero.respawn < 1000.0:
+		_faint(P, g.hero)
 	for u in g.units:
 		if u.dead or u.hp >= u.max_hp:
 			continue
 		var hero: bool = u.kind == "hero"
-		var c: Vector2 = g.scr(u.position, 1.62 if hero else 1.22)
+		var c: Vector2 = g.scr(u.position, 1.2 if hero else 0.92)
 		P.hp_bar(c, (30.0 if hero else 18.0) * g.px_at(u.position), u.hp / u.max_hp, Color("#ffd24a") if hero else Color("#6fb8ff"))
 	# số cấp dưới chân tháp
 	for tw in g.towers:
@@ -191,7 +211,7 @@ func _abilities(P, f: Font) -> void:
 		var label := ""
 		if id == "hero":
 			if g.hero.dead:
-				frac = g.hero.respawn / 15.0
+				frac = g.hero.respawn / g.hero.HERO_DOWN
 				label = "%ds" % ceili(g.hero.respawn)
 		elif g.cd[id] > 0.0:
 			frac = g.cd[id] / Data.ABIL[id].cd
@@ -208,7 +228,7 @@ func _abilities(P, f: Font) -> void:
 			P.circle(c + Vector2(20, -19), 9.0, Color("#123247"))
 			P.text(f, str(g.hero.level), c + Vector2(20, -19), 12, Color("#bfe8ff"), "center")
 		if g.mouse.distance_to(c) < 27.0:
-			var tip: String = {"hero": "Tướng %s – chọn rồi bấm chỗ cần tới (phím 1)" % Data.HERO_NAME,
+			var tip: String = {"hero": ("Tướng %s đang ngất – chờ hết giờ sẽ tỉnh lại" if g.hero.dead else "Tướng %s – chọn rồi bấm chỗ cần tới (phím 1)") % Data.HERO_NAME,
 				"meteor": "Mưa thiên thạch – nổ cả một vùng (phím 2)", "reinf": "Dân quân – 2 người chặn đường 15 giây (phím 3)"}[id]
 			_tip(P, f, Vector2(14, c.y - 66), tip)
 

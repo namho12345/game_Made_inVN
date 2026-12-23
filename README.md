@@ -14,6 +14,7 @@ Tiến trình lưu ở `%APPDATA%/Godot/app_userdata/Thành Lũy Cuối Cùng/sa
 | Bấm nút đầu lâu | Gọi đợt quái (rê chuột vào để xem trước); gọi sớm được thưởng vàng |
 | Lăn chuột / kéo chuột | Phóng to / dời bản đồ |
 | Phím 1, 2, 3 | Tướng Vân Phong, mưa thiên thạch, dân quân |
+| Tướng hết máu | Ngất tại chỗ, 20 giây sau tỉnh lại; quái xúm vào vây được tối đa 3 con một lúc |
 | F · Space · Esc · M | Tốc độ x2 · tạm dừng · huỷ chọn · tắt/bật nhạc |
 
 ## Mở để sửa
@@ -54,4 +55,4 @@ godot --headless --path . --export-release "Windows" build/ThanhLuyCuoiCung.exe
 
 ## Nguồn mô hình
 Thân và động tác nhân vật: KayKit Adventurers và KayKit Skeletons của Kay Lousberg, giấy phép CC0 (dùng tự do, kể cả thương mại).
-Giấy phép kèm trong `models/kaykit/`. Nón lá, giáp, vũ khí, tháp, địa hình, sói, dơi, âm thanh tạo bằng code trong dự án này.
+Giấy phép kèm trong `models/kaykit/`. Nón lá, giáp, vũ khí, tháp, địa hình, sói, dơi tạo bằng code trong dự án này. Nguồn âm thanh: xem `audio/NGUON.md`.

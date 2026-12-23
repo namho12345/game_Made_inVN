@@ -1,5 +1,6 @@
 extends SceneTree
-## Kiểm tra âm thanh: chờ thread tổng hợp xong, đối chiếu tên âm được gọi trong code.
+## Kiểm tra âm thanh: đối chiếu tên âm được gọi trong code với file có thật, câu thoại nào cũng phải có
+## file giọng, nhạc nền phải phát được.
 ##   godot --headless --path . --script res://tests/audio_check.gd
 
 const USED := ["arrow", "hit_flesh", "hit_armor", "mage_cast", "crystal_hit", "catapult", "boom",
@@ -22,15 +23,26 @@ func _initialize() -> void:
 
 func _process(_delta: float) -> bool:
 	var s = game.sfx
-	if s.music_player.stream != null:
+	if s != null and game.menus != null and not game.loading and s._track != "":
 		var missing := USED.filter(func(n): return not s.sounds.has(n))
-		print("AUDIO_READY ms=%d sounds=%d music_sec=%.1f missing=%s" % [
-			Time.get_ticks_msec() - start, s.sounds.size(), s.music_player.stream.get_length(), missing])
+		for key in s.voices:
+			for i in s.voices[key].size():
+				if s.voices[key][i] == null:
+					missing.append("voice/%s_%d" % [key, i])
+		var files := 0
+		for n in s.sounds:
+			files += s.sounds[n].size()
+		var music_ok: bool = s.music_players.menu.playing
+		s.play_music("battle")
+		music_ok = music_ok and s.music_players.battle.playing
+		print("AUDIO_READY ms=%d sounds=%d files=%d music=%s missing=%s" % [
+			Time.get_ticks_msec() - start, s.sounds.size(), files, music_ok, missing])
 		for n in USED:
-			if s.sounds.has(n):
-				s.play(n, 0.0)
+			s.play(n, 0.0)
+		quit(0 if missing.is_empty() and music_ok else 1)
 		return true
 	if Time.get_ticks_msec() - start > 60000:
 		print("AUDIO_TIMEOUT")
+		quit(1)
 		return true
 	return false

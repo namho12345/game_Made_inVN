@@ -29,9 +29,9 @@ static func build(kind: String, look: int) -> Node3D:
 		"archer":
 			parts["deck"] = DECK[look]
 			if look >= 2:
-				parts["flag"] = _flag(root, Vector3(-0.42, DECK[look], -0.42), 0.95, [Color("#c5362a"), Color("#d99a22"), Color("#2c6f91")][look - 2])
+				parts["flag"] = _flag(root, Vector3(-0.42, DECK[look] + (0.2 if look == 3 else 0.0), -0.42), 0.95, [Color("#c5362a"), Color("#d99a22"), Color("#2c6f91")][look - 2])
 		"barracks":
-			var y: float = [1.5, 1.6, 2.12, 2.2, 2.2][look]
+			var y: float = [1.25, 1.35, 1.87, 1.87, 1.87][look]   # đúng nóc mái, cờ phải cắm vào bờ nóc
 			parts["flag"] = _flag(root, Vector3(0, y, 0), 0.62, [Color("#d99a22"), Color("#d99a22"), Color("#c5362a"), Color("#2c6f91"), Color("#7a2230")][look])
 		"mage":
 			var cr := _mesh(root, "tw_crystal_%d" % look, func(k): _crystal(k, look), 0.35)
@@ -107,7 +107,7 @@ static func _flag(root: Node3D, at: Vector3, h: float, col: Color) -> MeshInstan
 
 
 static func _tone(look: int) -> Color:
-	return [Color("#4fc8ff"), Color("#4fc8ff"), Color("#58d6ff"), Color("#a5ecff"), Color("#c69bff")][look]
+	return [Color("#4fc8ff"), Color("#4fc8ff"), Color("#4fd0ff"), Color("#6fd4ff"), Color("#9a55ff")][look]
 
 
 static func _pad_h(look: int) -> float:
@@ -124,6 +124,7 @@ static func _static(k: Kit, kind: String, look: int) -> void:
 			_mage(k, look)
 		_:
 			_artillery(k, look)
+	k.shade_ground(0.30, 0.32)
 
 
 # ------------------------------------------------------------ Chòi Nỏ
@@ -192,6 +193,12 @@ static func _archer(k: Kit, look: int) -> void:
 			k.box(Vector3(-0.3 + i * 0.3, y + 0.1, -0.34), Vector3(0.2, 0.2, 0.2), WOOD, 0.02)
 			for z in 5:
 				k.rod(Vector3(-0.3 + i * 0.3 + k.rnd(-0.06, 0.06), y + 0.15, -0.34 + k.rnd(-0.06, 0.06)), Vector3(-0.3 + i * 0.3 + k.rnd(-0.08, 0.08), y + 0.48, -0.34 + k.rnd(-0.08, 0.08)), 0.01, 0.01, Color("#e9e1c8"), 4)
+	if look < 2:
+		_archer_camp(k, y)
+	elif look == 3:
+		_archer_volley(k, y, col)
+	elif look == 4:
+		_archer_divine(k, y)
 	# khiên treo
 	if look >= 1:
 		for s in [-1.0, 1.0]:
@@ -201,6 +208,66 @@ static func _archer(k: Kit, look: int) -> void:
 			k.lathe(Vector3.ZERO, [[0.12, -0.02, Color("#b5833f")], [0.12, 0.015, Color("#b5833f")], [0.06, 0.035, Color("#d3a35a")], [0.03, 0.05, GOLD], [0.0, 0.055, GOLD]], 12)
 			k.pop()
 			k.pop()
+
+
+## Cấp đầu: thang tre, dây buộc ở mối nối, giỏ tên và bó rơm dưới chân.
+static func _archer_camp(k: Kit, y: float) -> void:
+	var rope := Color("#7a3b22")
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			for h in [0.62, y - 0.14]:
+				var r := lerpf(0.42, 0.33, (h - 0.18) / (y - 0.18))
+				k.rod(Vector3(sx * r, h - 0.035, sz * r), Vector3(sx * r, h + 0.035, sz * r), 0.082, 0.082, k.jit(rope, 0.1), 8)
+	for z in [-0.11, 0.11]:
+		_bamboo(k, Vector3(0.70, 0.16, z), Vector3(0.50, y + 0.16, z), 0.026)
+	for i in 6:
+		var p := Vector3(0.70, 0.16, 0).lerp(Vector3(0.50, y + 0.16, 0), (i + 0.7) / 6.6)
+		k.rod(p - Vector3(0, 0, 0.13), p + Vector3(0, 0, 0.13), 0.018, 0.018, BAMBOO.darkened(0.12), 6)
+	k.lathe(Vector3(-0.08, 0.19, 0.44), [[0.0, 0.0, WOOD_D], [0.075, 0.0, WOOD_D], [0.10, 0.10, WOOD], [0.11, 0.20, WOOD], [0.085, 0.19, WOOD_D], [0.0, 0.15, WOOD_D]], 10)
+	for i in 7:
+		var d := Vector3(k.rnd(-0.06, 0.06), 0, k.rnd(-0.06, 0.06))
+		k.rod(Vector3(-0.08, 0.30, 0.44) + d * 0.6, Vector3(-0.08, 0.52, 0.44) + d * 1.5, 0.008, 0.008, WOOD, 4)
+		k.rod(Vector3(-0.08, 0.49, 0.44) + d * 1.4, Vector3(-0.08, 0.55, 0.44) + d * 1.6, 0.020, 0.006, RED.lightened(0.15) if i % 2 else Color("#f3ead2"), 4)
+
+
+## Nỏ Liên Châu: mái che phía sau, giá tên đầy, hai nỏ nhỏ gác trên lan can.
+static func _archer_volley(k: Kit, y: float, col: Color) -> void:
+	for x in [-0.48, 0.48]:
+		k.rod(Vector3(x, y + 0.3, -0.48), Vector3(x, y + 0.60, -0.48), 0.036, 0.036, LAC, 7)
+		k.rod(Vector3(x, y, -0.20), Vector3(x, y + 0.60, -0.20), 0.036, 0.036, LAC, 7)
+	k.push(Vector3(0, 0, -0.36))
+	k.tile_roof(y + 0.56, y + 0.78, Vector2(0.68, 0.32), Vector2(0.44, 0.03), col, 0.10)
+	k.rod(Vector3(-0.46, y + 0.81, 0), Vector3(0.46, y + 0.81, 0), 0.036, 0.036, GOLD, 7)
+	k.pop()
+	for s in [-1.0, 1.0]:
+		k.push(Vector3(s * 0.52, y + 0.30, 0.10), Vector3(0, s * PI / 2.0, 0))
+		k.box(Vector3(0, 0, 0.04), Vector3(0.05, 0.05, 0.34), WOOD_D, 0.01)
+		k.tube([Vector3(0, 0.01, 0.20), Vector3(0.13, 0.01, 0.16), Vector3(0.21, 0.01, 0.07)], 0.022, 0.012, GOLD, 6)
+		k.tube([Vector3(0, 0.01, 0.20), Vector3(-0.13, 0.01, 0.16), Vector3(-0.21, 0.01, 0.07)], 0.022, 0.012, GOLD, 6)
+		k.rod(Vector3(-0.21, 0.01, 0.07), Vector3(0.21, 0.01, 0.07), 0.005, 0.005, Color("#f3ead2"), 4)
+		k.pop()
+
+
+## Nỏ Thần: cánh nỏ vàng khổng lồ sau lưng xạ thủ, rùa vàng Kim Quy trấn trước cửa.
+static func _archer_divine(k: Kit, y: float) -> void:
+	var z := -0.54
+	for s in [-1.0, 1.0]:
+		k.tube([Vector3(0, y + 0.52, z), Vector3(s * 0.24, y + 0.66, z), Vector3(s * 0.50, y + 0.66, z), Vector3(s * 0.72, y + 0.50, z), Vector3(s * 0.84, y + 0.30, z), Vector3(s * 0.94, y + 0.34, z)], 0.068, 0.022, GOLD, 8)
+		k.rod(Vector3(s * 0.84, y + 0.30, z), Vector3(0, y + 0.16, z), 0.008, 0.008, Color("#dff6ff"), 4)
+		k.lathe(Vector3(s * 0.50, y + 0.66, z), [[0.0, -0.05, BLUE], [0.085, -0.04, BLUE], [0.085, 0.04, BLUE], [0.0, 0.05, BLUE]], 9)
+	k.rod(Vector3(0, y + 0.02, z), Vector3(0, y + 0.86, z), 0.030, 0.026, LAC, 7)
+	k.rod(Vector3(0, y + 0.84, z), Vector3(0, y + 1.06, z), 0.085, 0.0, Color("#dfe5ec"), 6)
+	k.ball(Vector3(0, y + 0.55, z + 0.06), Vector3(0.09, 0.09, 0.05), Color(0.45, 0.85, 1.0, 0.45), 9)
+	# rùa vàng
+	k.push(Vector3(0, 0.23, 0.55))
+	k.ball(Vector3(0, 0.05, 0), Vector3(0.145, 0.095, 0.165), GOLD, 11)
+	k.lathe(Vector3(0, 0.02, 0), [[0.13, 0.0, GOLD.darkened(0.3)], [0.17, 0.01, GOLD.darkened(0.15)], [0.145, 0.045, GOLD.darkened(0.15)]], 12)
+	k.rod(Vector3(0, 0.05, 0.13), Vector3(0, 0.11, 0.22), 0.040, 0.034, GOLD, 7)
+	k.ball(Vector3(0, 0.125, 0.235), Vector3(0.045, 0.038, 0.055), GOLD, 8)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			k.ball(Vector3(sx * 0.13, 0.0, sz * 0.10), Vector3(0.05, 0.03, 0.04), GOLD, 7)
+	k.pop()
 
 
 # ------------------------------------------------------------ Trại Lính
@@ -240,6 +307,10 @@ static func _barracks(k: Kit, look: int) -> void:
 			k.rod(Vector3(x, y + 0.95, 0.2), Vector3(x, y + 1.22, 0.2), 0.03, 0.03, LAC, 6)
 		k.tile_roof(y + 1.17, y + 1.52, Vector2(0.60, 0.44), Vector2(0.28, 0.05), roof, 0.13)
 		k.rod(Vector3(-0.32, y + 1.55, 0), Vector3(0.32, y + 1.55, 0), 0.042, 0.042, GOLD, 7)
+	if look == 3:
+		_barracks_guard(k, y)
+	elif look == 4:
+		_barracks_storm(k, y)
 	# giá giáo, khiên, bao cát
 	for i in 4:
 		k.rod(Vector3(0.66 + i * 0.045, 0.14, 0.2 - i * 0.1), Vector3(0.58 + i * 0.045, 0.95, 0.1 - i * 0.1), 0.014, 0.014, WOOD, 5)
@@ -250,6 +321,57 @@ static func _barracks(k: Kit, look: int) -> void:
 		k.pop()
 	for q in [[-0.46, 0.62], [-0.32, 0.66], [0.42, 0.64]]:
 		k.ball(Vector3(q[0], 0.19, q[1]), Vector3(0.1, 0.06, 0.07), Color("#b39a68"), 8, 0.05, Color("#d8c08c"))
+
+
+## Cấm Vệ Quân: khiên vàng lớn trên nóc, hai trụ đá có rồng lửa canh cửa, phướn xanh.
+static func _barracks_guard(k: Kit, y: float) -> void:
+	k.push(Vector3(0, y + 1.74, 0.07), Vector3(PI / 2.0, 0, 0))
+	k.lathe(Vector3.ZERO, [[0.0, -0.05, GOLD], [0.24, -0.04, GOLD], [0.25, 0.0, GOLD], [0.20, 0.035, BLUE], [0.12, 0.055, BLUE.lightened(0.15)], [0.11, 0.075, GOLD], [0.0, 0.105, GOLD]], 18)
+	k.pop()
+	for s in [-1.0, 1.0]:
+		var p := Vector3(s * 0.60, 0.14, 0.52)
+		k.box(p + Vector3(0, 0.05, 0), Vector3(0.24, 0.10, 0.24), STONE.darkened(0.05), 0.02)
+		k.box(p + Vector3(0, 0.27, 0), Vector3(0.16, 0.36, 0.16), STONE.lightened(0.08), 0.02)
+		k.box(p + Vector3(0, 0.47, 0), Vector3(0.22, 0.06, 0.22), GOLD, 0.012)
+		k.ball(p + Vector3(0, 0.57, 0), Vector3.ONE * 0.075, Color(0.45, 0.82, 1.0, 0.35), 9)
+		k.box(p + Vector3(0, 0.27, 0.088), Vector3(0.10, 0.30, 0.012), BLUE.lightened(0.08), 0.0)
+		k.box(p + Vector3(0, 0.29, 0.096), Vector3(0.05, 0.05, 0.012), GOLD, 0.0)
+
+
+## Đội Cảm Tử: song đao bắt chéo trên nóc, cọc nhọn rào quanh, hai đuốc cháy.
+static func _barracks_storm(k: Kit, y: float) -> void:
+	for s in [-1.0, 1.0]:
+		k.push(Vector3(s * 0.05, y + 1.66, 0.08 + s * 0.02), Vector3(0, 0, -s * 0.72), Vector3(s, 1, 1))
+		k.rod(Vector3(0, -0.16, 0), Vector3(0, 0.02, 0), 0.026, 0.026, Color("#3a1a14"), 7)
+		k.box(Vector3(0, 0.03, 0), Vector3(0.16, 0.035, 0.07), GOLD, 0.008)
+		var edge := [[-0.035, 0.05, 0.045], [-0.045, 0.24, 0.065], [-0.01, 0.44, 0.095], [0.13, 0.62, 0.135]]
+		for i in 3:
+			var a: Array = edge[i]
+			var b: Array = edge[i + 1]
+			for f in [-1.0, 1.0]:
+				k.quad(Vector3(a[0], a[1], f * 0.016), Vector3(a[2], a[1], 0), Vector3(b[2], b[1], 0), Vector3(b[0], b[1], f * 0.016), Color("#dfe5ec"), Vector3(0.02, 0.3, -f))
+		k.pop()
+	for i in 13:
+		var a := PI * 0.86 + (PI * 1.28) * i / 12.0
+		var o := Vector3(cos(a) * 0.80, 0.10, sin(a) * 0.80)
+		var h := k.rnd(0.36, 0.48)
+		var tip := o + Vector3(cos(a) * 0.07, h, sin(a) * 0.07)
+		k.rod(o, tip, 0.048, 0.044, k.jit(WOOD, 0.14), 6)
+		k.rod(tip, tip + Vector3(cos(a) * 0.02, 0.12, sin(a) * 0.02), 0.044, 0.0, Color("#d9b27c"), 6)
+	for s in [-1.0, 1.0]:
+		var p := Vector3(s * 0.60, 0.12, 0.56)
+		k.rod(p, p + Vector3(0, 0.46, 0), 0.030, 0.024, WOOD_D, 7)
+		_brazier(k, p + Vector3(0, 0.42, 0), 0.085)
+
+
+## Chậu lửa: chén sắt với ngọn lửa nhiều lớp.
+static func _brazier(k: Kit, at: Vector3, r: float) -> void:
+	k.lathe(at, [[0.0, 0.0, IRON], [r * 0.6, 0.0, IRON], [r * 1.15, r * 0.8, IRON], [r * 1.0, r * 0.85, IRON], [0.0, r * 0.6, Color(0.9, 0.25, 0.05, 0.4)]], 10)
+	for i in 6:
+		var a := TAU * i / 6.0
+		var d := Vector3(cos(a), 0, sin(a)) * r * 0.5
+		k.rod(at + d + Vector3(0, r * 0.6, 0), at + d * 0.5 + Vector3(0, r * k.rnd(2.0, 2.7), 0), r * 0.42, 0.0, Color(1.0, 0.36, 0.06, 0.45), 5)
+	k.rod(at + Vector3(0, r * 0.6, 0), at + Vector3(0, r * 3.1, 0), r * 0.55, 0.0, Color(1.0, 0.72, 0.18, 0.35), 6)
 
 
 # ------------------------------------------------------------ Tháp Pha Lê
@@ -314,11 +436,98 @@ static func _mage(k: Kit, look: int) -> void:
 			k.tri(mid + o, tip, mid - o, c.lightened(0.12), ins)
 			var up := Vector3(0, 0.02, 0)
 			k.quad(base - o * 0.5 + up, base + o * 0.5 + up, mid + o + up, mid - o + up, c.darkened(0.2), ins - d)
+	match look:
+		1:
+			_mage_band(k, top, 0.55)
+		2:
+			_mage_band(k, top, 0.12)
+			_mage_dragon(k, top)
+		3:
+			_mage_ice(k, top)
+		4:
+			_mage_storm(k, top)
 	for i in [3, 4, 5, 6, 6][look]:
 		var a: float = TAU * i / float([3, 4, 5, 6, 6][look]) + 0.6
 		k.push(Vector3(cos(a) * 0.60, 0.16, sin(a) * 0.60), Vector3(sin(a) * 0.35, 0, -cos(a) * 0.35))
 		_shard(k, 0.17 + 0.02 * mini(look, 3) + k.rnd(0, 0.06), _tone(look))
 		k.pop()
+
+
+## Bán kính ngoài của thân tháp ở độ cao y.
+static func _mage_r(y: float, top: float) -> float:
+	return lerpf(0.345, 0.245, clampf((y - 0.31) / (top - 0.3), 0.0, 1.0))
+
+
+static func _mage_band(k: Kit, top: float, t: float) -> void:
+	var y := lerpf(0.31, top, t)
+	var r := _mage_r(y, top)
+	k.lathe(Vector3(0, y, 0), [[r, -0.045, GOLD], [r + 0.035, -0.02, GOLD], [r + 0.035, 0.02, GOLD], [r, 0.045, GOLD]], 16)
+
+
+## Rồng vàng uốn quanh thân tháp, đầu ngẩng dưới đài sen.
+static func _mage_dragon(k: Kit, top: float) -> void:
+	var n := 34
+	var pt := func(i: int) -> Vector3:
+		var t := float(i) / n
+		var y := lerpf(0.40, top - 0.10, t)
+		var a := -1.9 + t * TAU * 1.55
+		var r := _mage_r(y, top) + 0.045 + 0.018 * sin(t * 40.0)
+		return Vector3(cos(a) * r, y, sin(a) * r)
+	for i in n:
+		var t := float(i) / n
+		var a: Vector3 = pt.call(i)
+		var b: Vector3 = pt.call(i + 1)
+		k.rod(a, b, lerpf(0.016, 0.050, minf(1.0, t * 2.2)), lerpf(0.016, 0.050, minf(1.0, (t + 1.0 / n) * 2.2)), GOLD, 7)
+		if i % 2 and i > 3:
+			var o := Vector3(a.x, 0, a.z).normalized()
+			k.rod(a + Vector3(0, 0.03, 0) + o * 0.02, a + Vector3(0, 0.095, 0) + o * 0.045, 0.020, 0.0, RED.lightened(0.12), 4)
+	var h: Vector3 = pt.call(n)
+	var out := Vector3(h.x, 0, h.z).normalized()
+	var fwd: Vector3 = (h - pt.call(n - 1)).normalized()
+	var head := h + out * 0.05 + fwd * 0.04
+	k.ball(head, Vector3.ONE * 0.068, GOLD, 8)
+	k.rod(head, head + (out + fwd * 0.5).normalized() * 0.15, 0.050, 0.030, GOLD, 7)
+	for s in [-1.0, 1.0]:
+		var side: Vector3 = fwd.cross(out).normalized() * s
+		k.tube([head + side * 0.03, head + side * 0.07 - fwd * 0.07 + Vector3(0, 0.05, 0), head + side * 0.06 - fwd * 0.13 + Vector3(0, 0.11, 0)], 0.018, 0.004, Color("#f3ead2"), 5)
+		k.ball(head + side * 0.045 + out * 0.045 + Vector3(0, 0.02, 0), Vector3.ONE * 0.016, Color(1.0, 0.3, 0.15, 0.2), 6)
+
+
+## Tháp Băng: măng băng mọc quanh chân, nhũ băng rủ dưới đài sen.
+static func _mage_ice(k: Kit, top: float) -> void:
+	var ice := Color("#9fe0ff")
+	for i in 11:
+		var a := TAU * i / 11.0 + k.rnd(-0.12, 0.12)
+		var d := Vector3(cos(a), 0, sin(a))
+		var h := k.rnd(0.22, 0.52)
+		var r := k.rnd(0.40, 0.50)
+		var c := k.jit(ice, 0.12)
+		c.a = 0.88
+		k.rod(d * r + Vector3(0, 0.26, 0), d * (r + 0.05 + h * 0.12) + Vector3(0, 0.30 + h, 0), 0.066, 0.0, c, 5, Color(0.96, 1.0, 1.0, 0.9))
+	for i in 14:
+		var a := TAU * i / 14.0
+		var d := Vector3(cos(a), 0, sin(a))
+		k.rod(d * 0.285 + Vector3(0, top - 0.02, 0), d * 0.295 + Vector3(0, top - k.rnd(0.14, 0.32), 0), 0.036, 0.0, Color(0.90, 0.98, 1.0, 0.9), 5)
+	k.lathe(Vector3(0, 0.17, 0), [[0.70, -0.02, Color("#eef8ff")], [0.66, 0.035, Color("#f7fcff")], [0.50, 0.03, Color("#f7fcff")]], 13)
+
+
+## Tháp Sấm: ba vuốt sắt cong ôm lấy pha lê, quả cầu điện ở đầu, vòng khắc chữ phát sáng.
+static func _mage_storm(k: Kit, top: float) -> void:
+	for i in 3:
+		var a := TAU * i / 3.0 + 0.5
+		var d := Vector3(cos(a), 0, sin(a))
+		k.tube([d * 0.25 + Vector3(0, top - 0.24, 0), d * 0.46 + Vector3(0, top - 0.10, 0), d * 0.64 + Vector3(0, top + 0.18, 0), d * 0.66 + Vector3(0, top + 0.48, 0), d * 0.54 + Vector3(0, top + 0.74, 0)], 0.055, 0.022, IRON, 7)
+		k.lathe(d * 0.66 + Vector3(0, top + 0.44, 0), [[0.0, -0.03, GOLD], [0.056, -0.03, GOLD], [0.056, 0.03, GOLD], [0.0, 0.03, GOLD]], 8)
+		k.ball(d * 0.53 + Vector3(0, top + 0.77, 0), Vector3.ONE * 0.060, Color(0.80, 0.55, 1.0, 0.25), 9)
+	for t in [0.22, 0.62]:
+		var y := lerpf(0.31, top, t)
+		var r := _mage_r(y, top)
+		k.lathe(Vector3(0, y, 0), [[r, -0.03, IRON], [r + 0.028, -0.03, IRON], [r + 0.028, 0.03, IRON], [r, 0.03, IRON]], 16)
+		for i in 10:
+			var a := TAU * i / 10.0
+			k.push(Vector3(cos(a) * (r + 0.03), y, sin(a) * (r + 0.03)), Vector3(0, -a, 0))
+			k.box(Vector3.ZERO, Vector3(0.012, 0.034, 0.05), Color(0.72, 0.42, 1.0, 0.3), 0.0)
+			k.pop()
 
 
 # ------------------------------------------------------------ Máy Bắn Đá
@@ -332,17 +541,39 @@ static func _artillery(k: Kit, look: int) -> void:
 	for q in [[0.52, 0.42, 0.10], [0.62, 0.26, 0.09], [0.42, 0.55, 0.09], [0.54, 0.38, 0.09]]:
 		k.ball(Vector3(q[0], h + 0.09 + (0.13 if q[1] == 0.38 else 0.0), q[1]), Vector3.ONE * q[2], Color("#77736b") if look < 3 else Color("#3a3438"), 8, 0.07, Color("#a9a398") if look < 3 else Color("#6b6068"), true)
 	if look == 3:
-		k.lathe(Vector3(-0.5, h, 0.42), [[0.08, 0.0, IRON], [0.05, 0.12, IRON], [0.16, 0.24, IRON], [0.17, 0.30, IRON], [0.0, 0.27, Color(1.0, 0.5, 0.15, 0.1)]], 10)
+		# bốn chậu lửa quanh bệ, viền đỏ
+		for i in 4:
+			var a := PI / 4.0 + PI / 2.0 * i
+			_brazier(k, Vector3(cos(a) * 0.70, h, sin(a) * 0.70), 0.095)
+		k.lathe(Vector3.ZERO, [[0.80, h * 0.46, LAC], [0.83, h * 0.5, LAC.lightened(0.1)], [0.80, h * 0.56, LAC]], 20)
+	elif look == 4:
+		# thùng thuốc súng và bao cát
+		for q in [[-0.52, 0.40], [-0.36, 0.54]]:
+			k.lathe(Vector3(q[0], h, q[1]), [[0.0, 0.0, WOOD_D], [0.085, 0.0, WOOD_D], [0.088, 0.04, IRON], [0.088, 0.065, IRON], [0.10, 0.12, LAC], [0.088, 0.175, IRON], [0.088, 0.20, IRON], [0.082, 0.24, WOOD], [0.0, 0.235, WOOD]], 11)
 		for i in 5:
-			k.ball(Vector3(-0.5 + k.rnd(-0.07, 0.07), h + 0.32, 0.42 + k.rnd(-0.07, 0.07)), Vector3(0.05, 0.10, 0.05), Color(1.0, 0.62, 0.2, 0.05), 6)
+			var a := -2.45 + i * 0.36
+			k.push(Vector3(cos(a) * 0.68, h + 0.05, sin(a) * 0.68), Vector3(0, -a + PI / 2.0, 0))
+			k.ball(Vector3.ZERO, Vector3(0.13, 0.062, 0.08), k.jit(Color("#b39a68"), 0.08), 9, 0.04, Color("#dcc894"))
+			k.pop()
+			if i < 4:
+				k.push(Vector3(cos(a + 0.18) * 0.68, h + 0.145, sin(a + 0.18) * 0.68), Vector3(0, -a - 0.18 + PI / 2.0, 0))
+				k.ball(Vector3.ZERO, Vector3(0.12, 0.058, 0.075), k.jit(Color("#b39a68"), 0.08), 9, 0.04, Color("#dcc894"))
+				k.pop()
+	elif look < 2:
+		# cuộn thừng và thùng gỗ
+		k.box(Vector3(-0.50, h + 0.10, 0.38), Vector3(0.19, 0.18, 0.19), WOOD, 0.02)
+		k.box(Vector3(-0.50, h + 0.10, 0.38), Vector3(0.20, 0.04, 0.20), WOOD_D, 0.005)
+		for i in 3:
+			k.lathe(Vector3(-0.30, h + 0.03 + i * 0.035, 0.54), [[0.05, 0.0, Color("#c9a868")], [0.10, 0.0, Color("#c9a868")], [0.10, 0.03, Color("#dcc08a")], [0.05, 0.03, Color("#dcc08a")]], 11)
 
 
 static func _frame(k: Kit, look: int) -> void:
 	var top := 0.78 + mini(look, 2) * 0.05
+	var beam := LAC.lightened(0.06) if look == 3 else WOOD
 	for z in [-0.24, 0.24]:
-		k.box(Vector3(0, 0.05, z), Vector3(0.95, 0.09, 0.09), WOOD, 0.015)
-		k.rod(Vector3(-0.32, 0.08, z), Vector3(0.0, top, z), 0.042, 0.036, WOOD, 7)
-		k.rod(Vector3(0.32, 0.08, z), Vector3(0.0, top, z), 0.042, 0.036, WOOD, 7)
+		k.box(Vector3(0, 0.05, z), Vector3(0.95, 0.09, 0.09), beam, 0.015)
+		k.rod(Vector3(-0.32, 0.08, z), Vector3(0.0, top, z), 0.042, 0.036, beam, 7)
+		k.rod(Vector3(0.32, 0.08, z), Vector3(0.0, top, z), 0.042, 0.036, beam, 7)
 		k.rod(Vector3(-0.18, 0.4, z), Vector3(0.18, 0.4, z), 0.028, 0.028, WOOD_D, 6)
 		k.push(Vector3(0, top, z), Vector3(PI / 2.0, 0, 0))
 		k.lathe(Vector3.ZERO, [[0.0, -0.04, IRON], [0.07, -0.04, IRON], [0.07, 0.04, IRON], [0.0, 0.04, GOLD]], 10)
@@ -358,7 +589,11 @@ static func _frame(k: Kit, look: int) -> void:
 
 ## Cần bắn: gốc xoay ở tâm, đầu gầu hướng -X, đối trọng +X.
 static func _arm(k: Kit, look: int) -> void:
-	k.rod(Vector3(-0.84, 0, 0), Vector3(0.36, 0, 0), 0.036, 0.055, WOOD, 8)
+	k.rod(Vector3(-0.84, 0, 0), Vector3(0.36, 0, 0), 0.036, 0.055, LAC if look == 3 else WOOD, 8)
+	if look == 3:
+		# sừng rồng ôm lấy gầu lửa
+		for s in [-1.0, 1.0]:
+			k.tube([Vector3(-0.72, 0.02, s * 0.06), Vector3(-0.80, 0.08, s * 0.20), Vector3(-0.92, 0.20, s * 0.22), Vector3(-0.98, 0.34, s * 0.15)], 0.034, 0.006, GOLD, 6)
 	for i in 5:
 		k.rod(Vector3(-0.62 + i * 0.17, 0, 0), Vector3(-0.59 + i * 0.17, 0, 0), 0.058, 0.058, GOLD if look >= 2 else Color("#5b3a1c"), 8)
 	k.lathe(Vector3(-0.82, -0.03, 0), [[0.05, -0.03, IRON], [0.13, 0.02, IRON], [0.155, 0.10, IRON], [0.12, 0.09, WOOD_D], [0.0, 0.03, WOOD_D]], 11)
@@ -380,7 +615,7 @@ static func _carriage(k: Kit) -> void:
 
 ## Nòng thần công đúc đồng, miệng hình đầu rồng, hướng +X.
 static func _cannon(k: Kit) -> void:
-	var br := Color("#b07a35")
+	var br := Color("#c08a3c")
 	k.push(Vector3.ZERO, Vector3(0, 0, -PI / 2.0))
 	k.lathe(Vector3.ZERO, [[0.0, -0.46, GOLD], [0.06, -0.45, GOLD], [0.05, -0.38, br], [0.2, -0.34, br], [0.21, -0.2, br], [0.18, 0.0, br], [0.19, 0.02, GOLD], [0.19, 0.07, GOLD], [0.165, 0.09, br],
 		[0.14, 0.42, br], [0.17, 0.44, GOLD], [0.20, 0.52, GOLD], [0.20, 0.58, GOLD], [0.12, 0.6, GOLD], [0.1, 0.5, Color("#1a1210")], [0.0, 0.45, Color("#1a1210")]], 16)

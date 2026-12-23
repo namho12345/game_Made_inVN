@@ -26,6 +26,9 @@ const MOVES := {
 	"bowman": {"walk": "walk", "stride": 0.95, "idle": "aim", "swing": ["shoot", 0.0, 1.5], "death": "death_a"},
 }
 
+## Cỡ chung của mọi nhân vật ngoài trận.
+const SIZE := 0.72
+
 static var _rig: PackedScene
 
 var key := ""
@@ -36,6 +39,8 @@ var body: MeshInstance3D
 var anim: AnimationPlayer
 var mv: Dictionary
 var dying := -1.0
+## Đang nằm ngất (tướng): còn tỉnh lại nên không chìm xuống đất.
+var fainted := false
 var _busy := 0.0
 ## Khi quá đông, dáng người chỉ tính lại mỗi hai khung hình (vị trí vẫn mượt từng khung).
 static var thrift := false
@@ -56,7 +61,7 @@ func setup(k: String, at: Vector3, face: float) -> void:
 		add_child(beast)
 		beast.setup(k)
 		body = beast.body
-		scl = Beast.KINDS[k].scale
+		scl = Beast.KINDS[k].scale * SIZE
 	else:
 		if _rig == null:
 			_rig = load("res://models/cast/rig.scn")
@@ -67,7 +72,7 @@ func setup(k: String, at: Vector3, face: float) -> void:
 		body.material_override = V.toon()
 		anim = r.get_node("Anim")
 		mv = MOVES[k]
-		scl = Cast.CAST[k].scale
+		scl = Cast.CAST[k].scale * SIZE
 		anim.play(mv.idle)
 		anim.advance(randf() * 2.0)
 	body.custom_aabb = AABB(Vector3(-1.6, -0.4, -1.6), Vector3(3.2, 3.6, 3.2))
@@ -87,7 +92,7 @@ func change(k: String) -> void:
 		return
 	key = k
 	mv = MOVES[k]
-	scl = Cast.CAST[k].scale
+	scl = Cast.CAST[k].scale * SIZE
 	body.mesh = _mesh(k)
 
 
@@ -152,6 +157,32 @@ func die() -> void:
 		beast.die()
 	else:
 		anim.play(mv.death, 0.1, 1.35 if scl < 0.8 else 1.0)
+
+
+## Tướng ngất: ngã xuống rồi nằm yên tại chỗ.
+func tick_fainted(dt: float) -> void:
+	if not fainted:
+		fainted = true
+		_flash = 0.0
+		body.set_instance_shader_parameter("flash", 0.0)
+		body.set_instance_shader_parameter("tint", Color(0.72, 0.72, 0.78))
+		anim.play(mv.death, 0.1, 1.2)
+	anim.advance(dt)
+
+
+## Vị trí đầu ngoài cảnh (để vẽ sao quay lúc ngất).
+func head_at() -> Vector3:
+	var sk: Skeleton3D = body.get_parent()
+	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin
+
+
+## Tỉnh lại: chiếu ngược động tác ngã để chống tay đứng lên.
+func wake() -> void:
+	fainted = false
+	_walk = 0.0
+	body.set_instance_shader_parameter("tint", Color.WHITE)
+	anim.play(mv.death, 0.0, -1.5, true)
+	_busy = anim.get_animation(mv.death).length / 1.5
 
 
 ## Trả về true khi đã diễn xong cảnh gục.

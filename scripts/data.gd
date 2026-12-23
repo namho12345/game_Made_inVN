@@ -8,7 +8,7 @@ const HERO_NAME := "Vân Phong"
 const START_LIVES := 20
 const WAVE_GAP := 22.0
 const RALLY_RANGE := 170.0
-const SOLDIER_OFF := [Vector2(0, -12), Vector2(-13, 9), Vector2(13, 9)]
+const SOLDIER_OFF := [Vector2(0, -17), Vector2(-15, 11), Vector2(15, 11)]
 const SELL_RATE := 0.6
 
 ## Ba cấp đầu là mảng 3 phần tử; "branch" là hai hướng nâng cấp cuối (chọn một).
@@ -68,8 +68,9 @@ const ENEMIES := {
 }
 
 ## Ngôn ngữ câu hô: "en" hoặc "vi". File giọng: res://audio/voice/<ngôn ngữ>/<khoá>_<số thứ tự>.wav|ogg|mp3
-## Tạo lại file giọng bằng tools/make_voices.ps1 (danh sách câu trong đó phải khớp với ở đây).
-const VOICE_LANG := "en"
+## Bong bóng thoại lấy đúng câu ở đây, nên sửa câu nào thì phải tạo lại file giọng của câu đó:
+## tiếng Việt bằng tools/make_voices_vi.py, tiếng Anh bằng tools/make_voices.ps1.
+const VOICE_LANG := "vi"
 
 static func voice_lines() -> Dictionary:
 	return VOICE_LINES_EN if VOICE_LANG == "en" else VOICE_LINES_VI
@@ -109,7 +110,7 @@ const VOICE_LINES_VI := {
 	"artillery_select": ["Đá tảng sẵn sàng!", "Chỉ chỗ cho ta nện!", "Căng dây chờ lệnh!"],
 	"artillery_upgrade": ["Đá to hơn, nện mạnh hơn!"],
 	"hero_select": ["Vân Phong nghe lệnh!", "Đao đã tuốt khỏi vỏ!", "Tướng quân có mặt!"],
-	"hero_move": ["Tiến lên!", "Theo ta!", "Rõ!"],
+	"hero_move": ["Tiến lên!", "Theo ta!", "Ta đi ngay!"],
 	"hero_respawn": ["Ta đã trở lại!"],
 	"hero_levelup": ["Sức mạnh dâng trào!"],
 	"reinf": ["Dân quân tới đây!"],

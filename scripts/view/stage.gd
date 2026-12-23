@@ -17,6 +17,8 @@ var _shots := {}      # đạn → nút 3D
 var _headless := DisplayServer.get_name() == "headless"
 var _t := 0.0
 var _flag: Node3D
+## Chỗ đầu tướng khi nằm ngất (INF = chưa có).
+var hero_head := Vector3.INF
 
 
 func clear() -> void:
@@ -107,12 +109,20 @@ func _sync_actors(dt: float) -> void:
 			tint = Color(1.45, 0.75, 0.75)
 		r.a.body.set_instance_shader_parameter("tint", tint)
 	for u in game.units:
-		if u.dead:
-			continue
 		var id: int = u.get_instance_id()
+		var r = _actors.get(id)
+		if u.dead:
+			if u.kind == "hero" and r != null:
+				seen[id] = true
+				if dt > 0.0:
+					r.a.tick_fainted(dt)
+				hero_head = r.a.head_at()
+			continue
 		seen[id] = true
 		var key := _unit_key(u)
-		var r = _actors.get(id)
+		if r != null and r.a.fainted:
+			r.hit = u.hit_n
+			r.a.wake()
 		if r == null:
 			r = _spawn(id, key, u.position, 0.35, 1.0)
 			r.atk = u.atk_n
@@ -209,8 +219,7 @@ func _make_tower(tw) -> Dictionary:
 			n.add_child(a)
 			a.setup("bowman", Vector3(s.x, r.parts.deck + 0.04, s.y), 0.0)
 			a._born = 1.0
-			if L == 4:
-				a.scl *= 1.35
+			a.scl *= 1.6 if L == 4 else 1.2   # người gác chòi giữ dáng to hơn lính dưới đất một chút cho dễ nhìn
 			r.crew.append(a)
 	return r
 

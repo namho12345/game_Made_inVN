@@ -104,6 +104,7 @@ func _ready() -> void:
 	HUD.register(ui)
 	ui.run()
 	await icons.build()
+	sfx.play_music("menu")
 	menus.show_screen("menu")
 
 
@@ -137,11 +138,13 @@ func start_level(idx: int) -> void:
 	save.store()
 	screen = "play"
 	await load_level(idx)
+	sfx.play_music("battle")
 	menus.show_screen("play")
 
 
 func go_screen(name: String) -> void:
 	screen = name
+	sfx.play_music("battle" if name == "play" else "menu")
 	if name != "play":
 		new_game()
 	menus.show_screen(name)
@@ -229,8 +232,8 @@ func say(key: String, who) -> void:
 	_last_say = key
 	_last_say_ms = now
 	var idx := randi() % lines.size()
-	speech = [{"text": lines[idx], "who": who, "up": 1.5 if who == hero else 2.3, "life": 2.2}]
-	sfx.speak(key, idx)
+	var life := maxf(1.8, sfx.speak(key, idx) + 0.3)
+	speech = [{"text": lines[idx], "who": who, "up": 1.15 if who == hero else 2.3, "life": life}]
 
 
 func add_unit(u) -> void:
@@ -254,9 +257,9 @@ func start_wave() -> void:
 		gold += bonus
 		fx.text(at, "+%d vàng" % bonus, Color("#ffd84a"), 1.2)
 	for g in Waves.WAVES[level][wave]:
+		var lanes := Waves.lanes(g, paths.size())
 		for k in g.n:
-			var pi: int = g.get("p", 0)
-			spawn_queue.append({"t": t + g.d + k * g.i, "type": g.t, "wave": wave, "path": pi if pi >= 0 else k % paths.size()})
+			spawn_queue.append({"t": t + g.d + k * g.i, "type": g.t, "wave": wave, "path": lanes[k % lanes.size()]})
 	spawn_queue.sort_custom(func(a, b): return a.t < b.t)
 	wave += 1
 	countdown = -2.0
@@ -802,7 +805,10 @@ func _press_ability(id: String) -> void:
 	menu = {}
 	rally_tower = null
 	if id == "hero":
-		hero_sel = not hero_sel and not hero.dead
+		if hero.dead:
+			sfx.play("denied", 0.15, 0.0)
+			return
+		hero_sel = not hero_sel
 		ability = ""
 		sfx.play("select")
 		if hero_sel:
@@ -870,7 +876,7 @@ func click(s: Vector2) -> void:
 			try_rally(rally_tower, p)
 		rally_tower = null
 		return
-	if not hero.dead and s.distance_to(scr(hero.position, 0.6)) < 26.0 * px_at(hero.position):
+	if not hero.dead and s.distance_to(scr(hero.position, 0.45)) < 26.0 * px_at(hero.position):
 		hero_sel = not hero_sel
 		menu = {}
 		sfx.play("select")

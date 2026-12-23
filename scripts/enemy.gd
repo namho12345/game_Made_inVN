@@ -67,7 +67,7 @@ func setup(g, k: String, hp_mul: float, path_idx := 0) -> void:
 	atk = def.atk
 	col = Color(def.col)
 	d = -randf_range(0.0, 15.0)
-	off = 0.0 if boss else randf_range(-11.0, 11.0)
+	off = 0.0 if boss else randf_range(-21.0, 21.0)
 	_place()
 
 
@@ -78,7 +78,7 @@ func left() -> float:
 
 ## Độ cao điểm bị ngắm (mét).
 func up() -> float:
-	return 1.25 if flying else float(def.get("up", 0.45))
+	return 1.1 if flying else float(def.get("up", 0.45)) * 0.75
 
 
 func is_stopped() -> bool:
@@ -134,7 +134,7 @@ func update(dt: float) -> void:
 		hurt(burn_dps * dt, "burn")
 		if dead:
 			return
-	if blocker != null and (not is_instance_valid(blocker) or blocker.dead or blocker.target != self):
+	if blocker != null and (not is_instance_valid(blocker) or blocker.dead or not blocker.holds(self)):
 		blocker = null
 	stopped = blocker != null and not flying and position.distance_to(blocker.position) < r + blocker.r + 8.0
 	if stopped and stun_t <= 0.0:
@@ -217,4 +217,5 @@ func _skill() -> void:
 
 func _place() -> void:
 	var dir: Vector2 = path.dir_at(d)
-	position = path.pos_at(d) + Vector2(-dir.y, dir.x) * off
+	# dàn hàng ngang trên đường, tới gần cổng thì dồn lại cho lọt cửa
+	position = path.pos_at(d) + Vector2(-dir.y, dir.x) * off * clampf((left() - 90.0) / 90.0, 0.45, 1.0)
