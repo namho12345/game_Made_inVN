@@ -25,6 +25,7 @@ func _initialize() -> void:
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 	DisplayServer.window_set_size(Vector2i(480, 320))   # không ai nhìn, vẽ nhỏ cho nhanh
 	load("res://scripts/save.gd").enabled = false
+	load("res://scripts/lang.gd").machine = "vi"
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0: lv = int(a[0])
 	if a.size() > 1: soak = float(a[1])

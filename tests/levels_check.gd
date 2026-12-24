@@ -18,6 +18,7 @@ var errors := preload("res://tests/error_count.gd").new()
 func _initialize() -> void:
 	OS.add_logger(errors)
 	Save.enabled = false
+	load("res://scripts/lang.gd").machine = "vi"
 	_saves()
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
@@ -83,7 +84,7 @@ func _level() -> void:
 			_check(Rect2(30, 60, 900, 480).has_point(c), who + "nút gọi đợt lọt ra ngoài")
 	g.wave = 0
 	var note: Rect2 = g.toast.place(Vector2(330, 30))
-	_check(g.toast.overlap(note) == 0.0 and Rect2(0, 0, 960, 640).encloses(note), who + "thông báo thành tựu che ô xây hoặc nút (%s)" % note)
+	_check(g.toast.overlap(note) == 0.0 and g.edge.encloses(note), who + "thông báo thành tựu che ô xây hoặc nút (%s)" % note)
 	for i in g.slots.size():
 		var p: Vector2 = g.slots[i].p
 		_check(g.near_path(p).dist > 58.0, who + "ô %d nằm sát đường" % i)
@@ -93,7 +94,7 @@ func _level() -> void:
 		for b in g.menu_buttons():
 			_check(Rect2(24, 24, Data.W - 48, Data.H - 48).has_point(b.p), who + "nút ô %d lọt ra ngoài màn hình" % i)
 			for q in [Data.BTN_SOUND, Data.BTN_SPEED, Data.BTN_PAUSE]:
-				_check(b.p.distance_to(q) > 44.0, who + "nút ô %d đè nút góc phải" % i)
+				_check(b.p.distance_to(g.spot(q)) > 44.0, who + "nút ô %d đè nút góc phải" % i)
 	g.menu = {}
 	g.gold = 99999
 	for k in Data.TOWERS:

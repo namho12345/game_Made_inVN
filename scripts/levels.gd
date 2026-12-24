@@ -2,6 +2,7 @@ extends RefCounted
 ## Danh sách màn chơi. Phần lớn do tools/make_levels.py sinh sẵn vào data/levels.json;
 ## năm màn trùm vẽ tay nằm trong MAPS ở dưới (đợt quái của chúng ở waves.gd). Toạ độ theo mặt phẳng logic 960×640.
 
+const Lang = preload("res://scripts/lang.gd")
 const Data = preload("res://scripts/data.gd")
 const Waves = preload("res://scripts/waves.gd")
 const Heroes = preload("res://scripts/heroes.gd")
@@ -41,20 +42,20 @@ static func index_of(id: String) -> int:
 static func rules(m: Dictionary) -> Array:
 	var out := []
 	if m.night:
-		out.append("Ban đêm")
+		out.append(Lang.t("Ban đêm"))
 	if m.has("flood"):
-		out.append("Nước ngập %s" % m.flood.name)
+		out.append(Lang.t("Nước ngập %s") % Lang.t(m.flood.name))
 	if m.has("erupt"):
-		out.append("Núi lửa phun")
+		out.append(Lang.t("Núi lửa phun"))
 	if m.gap < Data.WAVE_GAP:
-		out.append("Nghỉ %d giây giữa các đợt" % int(m.gap))
+		out.append(Lang.t("Nghỉ %d giây giữa các đợt") % int(m.gap))
 	if m.lives < Data.START_LIVES:
-		out.append("%d mạng" % m.lives)
+		out.append(Lang.t("%d mạng") % m.lives)
 	if m.poor:
-		out.append("Ít vàng")
+		out.append(Lang.t("Ít vàng"))
 	var off := banned(m)
 	if not off.is_empty():
-		out.append("Khóa " + ", ".join(off.map(func(k): return Data.TOWERS[k].name)))
+		out.append(Lang.t("Khóa %s") % ", ".join(off.map(func(k): return Lang.t(Data.TOWERS[k].name))))
 	return out
 
 

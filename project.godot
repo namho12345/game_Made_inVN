@@ -11,9 +11,13 @@ config_version=5
 [application]
 
 config/name="Thành Lũy Cuối Cùng"
+config/name_localized={
+"en": "The Last Citadel"
+}
 config/description="Game thủ thành 3D – bản Godot"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
+config/quit_on_go_back=false
 config/icon="res://icon.png"
 
 [display]
@@ -23,12 +27,15 @@ window/size/viewport_height=640
 window/size/window_width_override=1440
 window/size/window_height_override=960
 window/stretch/mode="canvas_items"
-window/stretch/aspect="keep"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+window/frame_pacing/android/enable_frame_pacing=false
 
 [rendering]
 
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_2d=0
 anti_aliasing/quality/msaa_3d=1
 mesh_lod/lod_change/threshold_pixels=2.0

@@ -2,6 +2,7 @@ extends RefCounted
 ## Hướng dẫn từng bước cho người mới, chỉ có ở màn 1. Không chặn thao tác nào: nhìn trạng thái ván chơi để biết bước nào đã làm.
 ## hud.gd vẽ khung chữ và vòng sáng chỉ chỗ cần bấm.
 
+const Lang = preload("res://scripts/lang.gd")
 const Data = preload("res://scripts/data.gd")
 
 const TOWER := 0
@@ -48,8 +49,14 @@ func step() -> int:
 	return done.find(false)
 
 
+## Khung chữ nằm sát góc phải dưới màn hình.
+func box() -> Rect2:
+	return Rect2(BOX.position + game.edge.end - Vector2(Data.W, Data.H), BOX.size)
+
+
 func skip_rect() -> Rect2:
-	return Rect2(BOX.end.x - 92, BOX.position.y + 8, 82, 26)
+	var r := box()
+	return Rect2(r.end.x - 92, r.position.y + 8, 82, 26)
 
 
 func finish() -> void:
@@ -85,7 +92,7 @@ func update() -> void:
 			done[i] = true
 	if step() < 0:
 		finish()
-		g.notice = {"text": "Hoàn thành hướng dẫn", "life": 4.0}
+		g.notice = {"text": Lang.t("Hoàn thành hướng dẫn"), "life": 4.0}
 
 
 func _button(icon: String) -> Vector2:

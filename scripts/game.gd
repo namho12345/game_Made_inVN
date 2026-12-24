@@ -3,6 +3,7 @@ extends Node2D
 ## Luật chơi chạy trên mặt phẳng logic 960×640 qua step(dt); phần nhìn 3D (view/) chỉ đọc trạng thái.
 ## Nhờ vậy tốc độ x2, tạm dừng và test tự động rất đơn giản.
 
+const Lang = preload("res://scripts/lang.gd")
 const Data = preload("res://scripts/data.gd")
 const Waves = preload("res://scripts/waves.gd")
 const Levels = preload("res://scripts/levels.gd")
@@ -14,6 +15,7 @@ const Unit = preload("res://scripts/unit.gd")
 const View3D = preload("res://scripts/view/view3d.gd")
 const Stage = preload("res://scripts/view/stage.gd")
 const FX = preload("res://scripts/view/fx.gd")
+const Ink = preload("res://scripts/ink.gd")
 const HUD = preload("res://scripts/hud.gd")
 const Menus = preload("res://scripts/menus.gd")
 const Icons = preload("res://scripts/view/icons.gd")
@@ -111,11 +113,30 @@ var _hover_key = null
 var _press := Vector2.INF
 var _dragging := false
 var _end_t := 0.0
+## Chạy trên điện thoại, tablet. touch: đang chơi bằng ngón tay (PC có màn cảm ứng cũng tính), khi đó không có chuyện rê chuột.
+var phone := OS.has_feature("mobile")
+var touch := phone
+## Màn hình không đúng tỉ lệ 3:2 thì thừa ra mỗi bên từng này; khung 960×640 luôn nằm giữa, cảnh 3D và nền giấy tràn ra hết.
+var pad := Vector2.ZERO
+## Phần nhìn thấy và bấm được, đã trừ tai thỏ: các nút trong trận bám theo mép này.
+var edge := Rect2(0, 0, Data.W, Data.H)
+var _glass: ColorRect
+## Số dòng khung 3D trên điện thoại. Máy yếu bị giật thì tự hạ dần (xem _ease).
+var _lines := 720.0
+var _lag := 0.0
+var _layer: CanvasLayer
+var _fingers := {}
+## Nút vừa chạm lần đầu để xem thông tin, chạm lần nữa mới làm. _calm: vừa làm xong, coi như không còn trỏ vào đâu.
+var _armed := Vector2.INF
+var _calm := false
 
 
 func _ready() -> void:
 	randomize()
+	if phone:
+		Engine.max_fps = 60   # màn 90, 120 Hz mà vẽ hết cỡ thì nóng máy, tốn pin
 	save = Save.new()
+	Lang.use(save.lang)
 	Feats.catch_up(save)
 	sfx = Audio.new()
 	add_child(sfx)
@@ -132,11 +153,11 @@ func _ready() -> void:
 	lens.layer = -1
 	add_child(lens)
 	var glass := ColorRect.new()
-	glass.size = Vector2(960, 640)
 	glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	glass.material = ShaderMaterial.new()
 	glass.material.shader = load("res://shaders/sharpen.gdshader")
 	lens.add_child(glass)
+	_glass = glass
 	set_sharp(save.sharp)
 	if save.full:
 		set_full(true)
@@ -151,6 +172,7 @@ func _ready() -> void:
 	add_child(icons)
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	_layer = layer
 	hud = HUD.new()
 	hud.game = self
 	layer.add_child(hud)
@@ -160,6 +182,8 @@ func _ready() -> void:
 	toast = Toast.new()
 	toast.game = self
 	layer.add_child(toast)
+	fit()
+	get_viewport().size_changed.connect(fit)
 	await load_level(clampi(save.last_level, 0, Levels.count() - 1))
 	var ui := Sprites.new()
 	add_child(ui)
@@ -175,8 +199,63 @@ func _ready() -> void:
 
 func set_sharp(on: bool) -> void:
 	var vp := get_viewport()
-	vp.scaling_3d_scale = 1.5 if on else 1.0
+	if phone:   # màn điện thoại rất nét mà chip yếu: vẽ cảnh 3D chừng này dòng rồi phóng ra
+		vp.scaling_3d_scale = clampf((1080.0 if on else _lines) / minf(get_window().size.x, get_window().size.y), 0.4, 1.0)
+	else:
+		vp.scaling_3d_scale = 1.5 if on else 1.0
 	vp.msaa_3d = Viewport.MSAA_4X if on else Viewport.MSAA_2X
+
+
+## Điện thoại đang đánh mà dưới 40 hình/giây suốt 4 giây thì vẽ cảnh 3D thưa bớt. Ai tự bật chất lượng cao thì để yên.
+func _ease(delta: float) -> void:
+	if not phone or save.sharp or screen != "play" or paused:
+		_lag = 0.0
+		return
+	_lag = _lag + delta if Engine.get_frames_per_second() < 40.0 else 0.0
+	if _lag > 4.0 and _lines > 480.0:
+		_lag = 0.0
+		_lines -= 120.0
+		set_sharp(false)
+
+
+## Bày lại theo cỡ màn hình: khung 960×640 vào giữa, phần thừa chia đều hai bên.
+func fit() -> void:
+	var view_size := get_viewport().get_visible_rect().size
+	var was := Rect2(-pad, Vector2(Data.W, Data.H) + pad * 2.0)
+	pad = ((view_size - Vector2(Data.W, Data.H)) / 2.0).max(Vector2.ZERO)
+	var room := Rect2(-pad, Vector2(Data.W, Data.H) + pad * 2.0)
+	edge = room
+	if phone:
+		var safe := Rect2(DisplayServer.get_display_safe_area())
+		if safe.has_area():
+			edge = room.intersection(get_viewport().get_final_transform().affine_inverse() * safe * Transform2D(0.0, pad))
+	get_viewport().canvas_transform = Transform2D(0.0, pad)
+	_layer.offset = pad
+	_glass.size = view_size
+	View3D.pad = pad
+	Ink.room = room
+	if phone:
+		set_sharp(save.sharp)
+	if room != was:
+		menus.refit()
+
+
+## Đổi ngôn ngữ, cả chữ lẫn giọng hô.
+func set_lang(want: String) -> void:
+	save.lang = want
+	save.store()
+	Lang.use(want)
+	sfx.load_voices()
+	speech = []
+
+
+## Chỗ thật của ba nút góc phải trên, và độ dời của hàng nút góc trái dưới.
+func spot(b: Vector2) -> Vector2:
+	return b + Vector2(edge.end.x - Data.W, edge.position.y)
+
+
+func low() -> Vector2:
+	return Vector2(edge.position.x, edge.end.y - Data.H)
 
 
 ## Toàn màn hình hoặc cửa sổ. Test tự động thì không đụng tới màn hình thật.
@@ -191,8 +270,27 @@ func _notification(what: int) -> void:
 		return
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		lost_focus()
+	elif what == NOTIFICATION_APPLICATION_PAUSED:   # điện thoại chuyển app: có thể bị tắt luôn nên lưu ngay
+		lost_focus()
+		save.store()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		go_back()
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save.store()
+
+
+## Nút Back của Android: lùi một bước, trong trận thì bỏ chọn rồi tạm dừng, ở trang chính thì thoát.
+func go_back() -> void:
+	if loading or menus.back():
+		return
+	if screen == "play":
+		if menu.is_empty() and ability == "" and hero_sel == null and rally_tower == null:
+			toggle_pause()
+		else:
+			cancel_modes()
+	elif screen == "menu" and Save.enabled:
+		save.store()
+		get_tree().quit()
 
 
 ## Người chơi chuyển sang cửa sổ khác: đang đánh thì tự tạm dừng.
@@ -387,7 +485,7 @@ func start_wave() -> void:
 	var bonus: int = early + (Waves.BONUS[0] + Waves.BONUS[1] * wave if wave > 0 else 0)
 	if bonus > 0:
 		gold += bonus
-		fx.text(at, "+%d vàng" % bonus, Color("#ffd84a"), 1.2)
+		fx.text(at, Lang.t("+%d vàng") % bonus, Color("#ffd84a"), 1.2)
 	_set_tide()
 	var turn := detour(wave)
 	for g in map.waves[wave]:
@@ -419,7 +517,7 @@ func _set_tide() -> void:
 	if up == view.flood:
 		return
 	view.flood = up
-	notice = {"text": "Nước ngập %s, quái đi %s" % [map.flood.name, map.flood.alt] if up else "Nước rút, quái đi lại %s" % map.flood.name, "life": 4.0}
+	notice = {"text": Lang.t("Nước ngập %s, quái đi %s") % [Lang.t(map.flood.name), Lang.t(map.flood.alt)] if up else Lang.t("Nước rút, quái đi lại %s") % Lang.t(map.flood.name), "life": 4.0}
 	sfx.play("summon", 0.0, 0.0)
 
 
@@ -442,7 +540,7 @@ func _volcano(dt: float) -> void:
 		var at: Vector2 = pt.pos_at(randf_range(130.0, pt.total - 150.0)) + Vector2(randf_range(-14, 14), randf_range(-14, 14))
 		at = at.clamp(Vector2(60, 70), Vector2(900, 590))
 		projectiles.append({"k": "lava", "to": at, "t": -q.warn - i * 0.3, "T": 0.8, "dmg": q.dmg[0] + wave * q.dmg[1], "R": q.r, "dtype": "true"})
-	notice = {"text": "Núi lửa phun, tránh vòng đỏ", "life": 3.5}
+	notice = {"text": Lang.t("Núi lửa phun, tránh vòng đỏ"), "life": 3.5}
 	shake = maxf(shake, 8.0)
 	sfx.play("meteor_boom", 0.0, 0.05, -2.0)
 	fx.crater(View3D.PEAK, 4.6 * View3D.PEAK_S - 0.5)
@@ -494,7 +592,7 @@ func split(e) -> void:
 ## Trùm vào sân: hiện tên, tù và, rung nhẹ. Vô tận gặp trùm nhiều lần nên chỉ hiện tên gọn.
 func _boss_enters(e) -> void:
 	var big := mode != "endless"
-	banner = {"text": e.def.name, "life": 2.0 if big else 1.2, "T": 2.0 if big else 1.2, "big": big}
+	banner = {"text": Lang.t(e.def.name), "life": 2.0 if big else 1.2, "T": 2.0 if big else 1.2, "big": big}
 	if big:
 		sfx.play("horn", 0.5, 0.0)
 		shake = maxf(shake, 10.0)
@@ -529,7 +627,7 @@ func on_enemy_killed(e) -> void:
 func on_enemy_escaped(e) -> void:
 	lives = maxi(0, lives - e.life)
 	shake = 4.0
-	fx.text(e.path.pos_at(e.path.total - 90.0), "-%d mạng" % e.life, Color("#ff7a6a"), 1.4)
+	fx.text(e.path.pos_at(e.path.total - 90.0), Lang.t("-%d mạng") % e.life, Color("#ff7a6a"), 1.4)
 	sfx.play("bell", 0.4, 0.02)
 	if lives <= 0 and not over:
 		over = true
@@ -617,7 +715,7 @@ func sell(tw) -> void:
 func try_rally(tw, p: Vector2) -> bool:
 	var n := near_path(p)
 	if n.dist > 40.0 or n.pos.distance_to(tw.position) > Data.RALLY_RANGE:
-		fx.text(p, "Ngoài tầm", Color("#ff9a8a"), 0.4)
+		fx.text(p, Lang.t("Ngoài tầm"), Color("#ff9a8a"), 0.4)
 		sfx.play("denied", 0.1, 0.0)
 		return false
 	tw.rally = n.pos
@@ -815,9 +913,13 @@ func cast_ability(id: String, p: Vector2) -> void:
 func _process(delta: float) -> void:
 	if loading or view == null or not view.is_ready:
 		return
-	mouse = get_global_mouse_position()
-	mouse_ground = view.to_logic(mouse)
+	if touch and _calm:
+		mouse = Vector2(-9999, -9999)
+	else:
+		mouse = get_global_mouse_position()
+		mouse_ground = view.to_logic(mouse)
 	sfx.play_music(music())
+	_ease(delta)
 	if not notice.is_empty() and not paused:
 		notice.life -= delta
 		if notice.life <= 0.0:
@@ -1064,6 +1166,10 @@ func meteor_at(p: Dictionary) -> Vector3:
 # ---------------------------------------------------------------- điều khiển
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		touch = true
+	elif event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION:
+		touch = false
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11 and not loading:
 		set_full(not save.full)
 		save.store()
@@ -1076,6 +1182,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not loading and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and menus.back():
 		return
 	if screen != "play" or loading or over or win:
+		return
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		_pinch(event)
 		return
 	if event is InputEventMouseButton:
 		var at: Vector2 = get_global_mouse_position()
@@ -1090,8 +1199,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					menu = {}
 			MOUSE_BUTTON_LEFT:
 				if event.pressed:
-					_press = at
+					_press = at if _fingers.size() < 2 else Vector2.INF
 					_dragging = false
+					_calm = false
 				else:
 					if not _dragging and _press != Vector2.INF:
 						click(at)
@@ -1123,6 +1233,29 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ENTER:
 				if can_call_wave():
 					start_wave()
+
+
+## Hai ngón chụm hoặc xoè thì thu phóng quanh chỗ đang chạm, cùng kéo thì dời bản đồ.
+func _pinch(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if event.index == 0:
+				_fingers.clear()
+			_fingers[event.index] = event.position
+		else:
+			_fingers.erase(event.index)
+		if _fingers.size() == 2:
+			_press = Vector2.INF
+			_dragging = false
+			_calm = true
+			menu = {}
+	elif _fingers.size() == 2 and _fingers.has(event.index):
+		var old: Array = _fingers.values()
+		_fingers[event.index] = event.position
+		var new: Array = _fingers.values()
+		var wide := maxf(20.0, old[0].distance_to(old[1]))
+		view.pinch(new[0].distance_to(new[1]) / wide, view.to_logic((new[0] + new[1]) / 2.0 - pad))
+		view.drag(event.relative / 2.0)
 
 
 func toggle_pause() -> void:
@@ -1164,7 +1297,7 @@ func menu_buttons() -> Array:
 			var cost := price(k, d.cost[0])
 			var allowed: bool = map.towers.has(k)
 			B.append({"p": c + offs[i], "icon": k, "look": 0, "cost": cost, "ok": gold >= cost and allowed, "banned": not allowed,
-				"title": d.name, "info": d.desc, "lock": "" if allowed else lock_text(k), "act": build.bind(slot, k)})
+				"title": Lang.t(d.name), "info": Lang.t(d.desc), "lock": "" if allowed else lock_text(k), "act": build.bind(slot, k)})
 	else:
 		var tw = menu.tw
 		if tw.branch >= 0:
@@ -1172,42 +1305,42 @@ func menu_buttons() -> Array:
 		elif tw.level < 2:
 			var cost := price(tw.kind, tw.def.cost[tw.level + 1])
 			B.append({"p": c + Vector2(0, -66), "icon": "up", "cost": cost, "ok": gold >= cost,
-				"title": "Nâng cấp %d" % (tw.level + 2), "info": _gain_text(tw), "act": upgrade.bind(tw)})
+				"title": Lang.t("Nâng cấp %d") % (tw.level + 2), "info": _gain_text(tw), "act": upgrade.bind(tw)})
 		else:
 			for i in 2:
 				var b: Dictionary = tw.def.branch[i]
 				var cost := price(tw.kind, b.cost)
 				B.append({"p": c + Vector2(-46 if i == 0 else 46, -56), "icon": tw.kind, "look": 3 + i, "cost": cost, "ok": gold >= cost,
-					"title": b.name, "info": b.desc, "act": upgrade.bind(tw, i)})
+					"title": Lang.t(b.name), "info": Lang.t(b.desc), "act": upgrade.bind(tw, i)})
 		var v := sell_value(tw)
 		B.append({"p": c + Vector2(0, 62), "icon": "sell", "cost": v, "ok": true,
-			"title": "Bán", "info": "+%d vàng" % v, "act": sell.bind(tw)})
+			"title": Lang.t("Bán"), "info": Lang.t("+%d vàng") % v, "act": sell.bind(tw)})
 		if tw.kind == "barracks":
 			B.append({"p": c + Vector2(-66, 14), "icon": "rally", "cost": -1, "ok": true,
-				"title": "Dời lính", "info": "Chọn chỗ đứng mới", "act": _begin_rally.bind(tw)})
+				"title": Lang.t("Dời lính"), "info": Lang.t("Chọn chỗ đứng mới"), "act": _begin_rally.bind(tw)})
 		elif tw.kind != "drum":
 			B.append({"p": c + Vector2(-66, 14), "icon": "aim", "aim": Tower.AIMS[tw.aim][0], "cost": -1, "ok": true, "keep": true,
-				"title": "Ưu tiên %s" % Tower.AIMS[tw.aim][1], "info": "Đổi sang %s" % Tower.AIMS[tw.next_aim()][1], "act": _turn_aim.bind(tw)})
+				"title": Lang.t("Ưu tiên %s") % Lang.t(Tower.AIMS[tw.aim][1]), "info": Lang.t("Đổi sang %s") % Lang.t(Tower.AIMS[tw.next_aim()][1]), "act": _turn_aim.bind(tw)})
 	return B
 
 
 ## Vì sao tháp này đang khoá: chưa chơi tới màn mở nó, hay riêng màn này không cho dùng.
 func lock_text(kind: String) -> String:
-	return "Bị khóa ở màn này" if save.tower_open(kind) else "Chưa mở khóa"
+	return Lang.t("Bị khóa ở màn này") if save.tower_open(kind) else Lang.t("Chưa mở khóa")
 
 
 func _gain_text(tw) -> String:
 	var L: int = tw.level
 	var d: Dictionary = tw.def
 	if tw.kind == "drum":
-		return "Tốc độ bắn +%d%% → +%d%%" % [roundi(d.haste[L] * tw.boost * 100), roundi(d.haste[L + 1] * tw.boost * 100)]
+		return Lang.t("Tốc độ bắn +%d%% → +%d%%") % [roundi(d.haste[L] * tw.boost * 100), roundi(d.haste[L + 1] * tw.boost * 100)]
 	if tw.kind == "poison":
-		return "Độc %d → %d mỗi giây" % [roundi(d.dps[L] * tw.boost), roundi(d.dps[L + 1] * tw.boost)]
+		return Lang.t("Độc %d → %d mỗi giây") % [roundi(d.dps[L] * tw.boost), roundi(d.dps[L + 1] * tw.boost)]
 	var dm: Array = (d.dmg[L] + d.dmg[L + 1]).map(func(x): return roundi(x * tw.boost))
 	if tw.kind == "barracks":
 		var more: float = 1.0 + save.perk("barracks", "hp")
-		return "Máu %d → %d, sát thương %d-%d → %d-%d" % ([roundi(d.hp[L] * more), roundi(d.hp[L + 1] * more)] + dm)
-	return "Sát thương %d-%d → %d-%d" % dm
+		return Lang.t("Máu %d → %d, sát thương %d-%d → %d-%d") % ([roundi(d.hp[L] * more), roundi(d.hp[L + 1] * more)] + dm)
+	return Lang.t("Sát thương %d-%d → %d-%d") % dm
 
 
 ## Đổi kiểu ưu tiên bắn của tháp.
@@ -1222,10 +1355,19 @@ func _begin_rally(tw) -> void:
 
 
 func hovered_button(p: Vector2):
-	for b in menu_buttons():
-		if p.distance_to(b.p) <= 24.0:
-			return b
-	return null
+	var best = null
+	for b in menu_buttons():   # ngón tay to hơn con trỏ: chạm gần là được, lấy nút gần nhất
+		if p.distance_to(b.p) <= (33.0 if touch else 24.0) and (best == null or p.distance_to(b.p) < p.distance_to(best.p)):
+			best = b
+	return best
+
+
+## Chạm ngón tay thì không rê trước để xem được, nên chạm lần đầu chỉ hiện thông tin. Trả về true nếu mới là lần đầu.
+func _first_tap(at: Vector2, was: Vector2) -> bool:
+	if touch and at.distance_to(was) > 12.0:
+		_armed = at
+		return true
+	return false
 
 
 ## Nút gọi đợt: mỗi cửa vào có quái một nút, nằm ngay đầu đường.
@@ -1245,13 +1387,14 @@ func wave_buttons() -> Array:
 ## Hàng nút góc trái dưới, trái sang phải trùng với phím 1–6: mỗi tướng một nút chân dung và một nút chiêu, rồi hai phép chung.
 func action_buttons() -> Array:
 	var out := []
-	var x := 40.0
+	var x := 40.0 + low().x
+	var y := 594.0 + low().y
 	for h in heroes:
-		out.append({"id": "hero", "h": h, "p": Vector2(x, 594)})
-		out.append({"id": "skill", "h": h, "p": Vector2(x + 58, 594)})
+		out.append({"id": "hero", "h": h, "p": Vector2(x, y)})
+		out.append({"id": "skill", "h": h, "p": Vector2(x + 58, y)})
 		x += 126.0
 	for id in ["meteor", "reinf"]:
-		out.append({"id": id, "h": null, "p": Vector2(x, 594)})
+		out.append({"id": id, "h": null, "p": Vector2(x, y)})
 		x += 58.0
 	return out
 
@@ -1312,14 +1455,17 @@ func toggle_sound() -> void:
 func click(s: Vector2) -> void:
 	if loading or over or win:
 		return
-	if s.distance_to(Data.BTN_SOUND) <= 22.0:
+	var was := _armed
+	_armed = Vector2.INF
+	var near := 24.0 if touch else 22.0
+	if s.distance_to(spot(Data.BTN_SOUND)) <= near:
 		toggle_sound()
 		return
-	if s.distance_to(Data.BTN_SPEED) <= 22.0:
+	if s.distance_to(spot(Data.BTN_SPEED)) <= near:
 		speed = 2 if speed == 1 else 1
 		sfx.play("select")
 		return
-	if s.distance_to(Data.BTN_PAUSE) <= 22.0:
+	if s.distance_to(spot(Data.BTN_PAUSE)) <= near:
 		toggle_pause()
 		return
 	if paused:
@@ -1331,7 +1477,10 @@ func click(s: Vector2) -> void:
 	if not menu.is_empty():
 		var b = hovered_button(s)
 		if b != null:
+			if not b.get("keep", false) and b.icon != "rally" and _first_tap(b.p, was):
+				return
 			if b.ok:
+				_calm = not b.get("keep", false)
 				if not b.get("keep", false):
 					menu = {}
 				b.act.call()
@@ -1339,11 +1488,14 @@ func click(s: Vector2) -> void:
 				sfx.play("denied", 0.15, 0.0)
 			return
 	for b in action_buttons():
-		if s.distance_to(b.p) <= 27.0:
+		if s.distance_to(b.p) <= (29.0 if touch else 27.0):
 			press_action(b)
 			return
 	for w in wave_buttons():
-		if s.distance_to(w) <= 26.0:
+		if s.distance_to(w) <= (36.0 if touch else 26.0):
+			if _first_tap(w, was):
+				return
+			_calm = true
 			start_wave()
 			return
 	var p: Vector2 = view.to_logic(s)

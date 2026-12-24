@@ -4,6 +4,8 @@ extends RefCounted
 ## Trong trận tướng vẫn lên cấp nhưng chỉ tăng máu, giáp, sát thương.
 ## Luật của từng chiêu nằm ở unit.gd, ở đây chỉ có con số và lời mô tả.
 
+const Lang = preload("res://scripts/lang.gd")
+
 const PICK := 2
 const MAX_LEVEL := 7
 const SKILL_MAX := 5
@@ -86,8 +88,8 @@ static func info(s: Dictionary, r: int) -> String:
 	var out := []
 	for key in s.get("show", ["val"]):
 		var x = s[key][i]
-		out.append(str(x).replace(".", ",") if x is float and x != floorf(x) else str(int(x)))
-	return s.info.replace("%d", "%s") % out
+		out.append(Lang.num(x) if x is float else str(x))
+	return Lang.t(s.info).replace("%d", "%s") % out
 
 
 ## Giá trị của chiêu `skill` theo bậc đã nâng, 0 nếu chưa học hoặc tướng không có.

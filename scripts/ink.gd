@@ -7,6 +7,10 @@ const Woodcut = preload("res://scripts/woodcut.gd")
 const INK := Woodcut.INK
 
 
+## Cả màn hình tính theo khung giao diện: rộng hơn 960×640 khi màn hình không đúng tỉ lệ 3:2 (game.gd đặt). Nền các trang phải vẽ kín chừng này.
+static var room := Rect2(0, 0, 960, 640)
+
+
 static func paper(ci: CanvasItem, r: Rect2, col: Color) -> void:
 	ci.draw_texture_rect_region(Woodcut.Paper, r, Rect2(Vector2.ZERO, r.size * 1.5), col)
 
@@ -62,17 +66,18 @@ static func sun(ci: CanvasItem, c: Vector2, r: float, col: Color, ray: Color, sp
 
 
 ## Dãy đồi: mép lượn sóng, tô phẳng, viền mực, vài nét sườn.
-static func hills(ci: CanvasItem, y: float, h: float, col: Color, k: float, bottom := 640.0) -> void:
+static func hills(ci: CanvasItem, y: float, h: float, col: Color, k: float) -> void:
 	var pts := PackedVector2Array()
-	for i in 61:
-		var x := -10.0 + i * 16.4
+	var bottom := room.end.y
+	for i in range(floori((room.position.x - 10.0) / 16.4), ceili((room.end.x + 10.0) / 16.4) + 1):
+		var x := i * 16.4
 		pts.append(Vector2(x, y - h * (0.5 + 0.32 * sin(x * 0.0113 + k) + 0.24 * sin(x * 0.0237 + k * 2.3))))
 	var body := pts.duplicate()
-	body.append(Vector2(980, bottom))
-	body.append(Vector2(-10, bottom))
+	body.append(Vector2(pts[-1].x, bottom))
+	body.append(Vector2(pts[0].x, bottom))
 	ci.draw_colored_polygon(body, col)
 	ci.draw_polyline(pts, INK, 2.2, true)
-	for i in range(3, 58, 5):
+	for i in range(3, pts.size() - 3, 5):
 		var p := pts[i]
 		var l := 16.0 + 14.0 * absf(sin(i * 1.7 + k))
 		brush(ci, PackedVector2Array([p + Vector2(4, 9), p + Vector2(10, 9 + l * 0.4), p + Vector2(13, 9 + l * 0.75), p + Vector2(14, 9 + l)]), 1.8, Color(INK, 0.6))

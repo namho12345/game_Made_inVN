@@ -91,9 +91,10 @@ func _open(what: String, area: Vector2, px: float) -> bool:
 	return true
 
 
-func _camera(at: Vector3, to: Vector3, fov: float) -> void:
+## tall: khung cao gấp mấy lần khung chuẩn (tablet 4:3); mở góc nhìn theo thì hình không bị phóng to.
+func _camera(at: Vector3, to: Vector3, fov: float, tall := 1.0) -> void:
 	_cam.projection = Camera3D.PROJECTION_PERSPECTIVE
-	_cam.fov = fov
+	_cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(fov / 2.0)) * tall))
 	_cam.near = 0.5
 	_cam.far = 80.0
 	_cam.look_at_from_position(at, to)
@@ -120,9 +121,9 @@ func _thing(key: String, fn: Callable, at: Vector3, yaw := 0.0, scl := 1.0, wind
 
 ## Trang chính: cổng làng, hai tướng đang chọn đứng to phía trước.
 func home(looks: Array, area: Vector2, px: float) -> void:
-	if not _open("home" + ",".join(looks), area, px):
+	if not _open("home%s%s" % [",".join(looks), area], area, px):
 		return
-	_camera(Vector3(0, 2.0, 13.6), Vector3(0, 1.70, 0), 27.0)
+	_camera(Vector3(0, 2.0, 13.6), Vector3(0, 1.70, 0), 27.0, area.y / 640.0)
 	_thing("menu_hill", func(k):
 		k.ball(Vector3(1.6, -1.52, -0.6), Vector3(7.6, 1.6, 5.4), Color("#8b9a4e"), 40)
 		k.ball(Vector3(1.5, -1.49, 0.9), Vector3(1.35, 1.6, 6.2), Color("#d9b577"), 30), Vector3.ZERO)

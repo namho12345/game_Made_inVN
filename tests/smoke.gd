@@ -18,6 +18,7 @@ var errors := preload("res://tests/error_count.gd").new()
 func _initialize() -> void:
 	OS.add_logger(errors)
 	load("res://scripts/save.gd").enabled = false
+	load("res://scripts/lang.gd").machine = "vi"
 	var a := OS.get_cmdline_user_args()
 	lv = int(a[0]) if a.size() > 0 else 0
 	game = load("res://scenes/main.tscn").instantiate()
@@ -78,9 +79,9 @@ func _process(_delta: float) -> bool:
 			_intros()
 		16:
 			var vols := [game.save.sfx_vol, game.save.music_vol]
-			game.click(Data.BTN_SOUND)
+			game.click(game.spot(Data.BTN_SOUND))
 			_check(game.save.mute and AudioServer.is_bus_mute(0), "nút loa phải tắt hết âm thanh")
-			game.click(Data.BTN_SOUND)
+			game.click(game.spot(Data.BTN_SOUND))
 			_check(not game.save.mute and not AudioServer.is_bus_mute(0) and vols == [game.save.sfx_vol, game.save.music_vol], "bấm lại thì có tiếng, âm lượng giữ nguyên")
 			game.toggle_pause()
 			_check(game.paused, "tạm dừng")
@@ -177,7 +178,7 @@ func _menus_fit() -> void:
 		for b in g.menu_buttons():
 			_check(Rect2(24, 24, Data.W - 48, Data.H - 48).has_point(b.p), "nút ô %d lọt ra ngoài màn hình %s" % [i, b.p])
 			for q in [Data.BTN_SOUND, Data.BTN_SPEED, Data.BTN_PAUSE]:
-				_check(b.p.distance_to(q) > 44.0, "nút ô %d đè nút góc phải" % i)
+				_check(b.p.distance_to(g.spot(q)) > 44.0, "nút ô %d đè nút góc phải" % i)
 	g.menu = {}
 
 

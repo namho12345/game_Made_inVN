@@ -3,6 +3,7 @@ extends Node2D
 ## Chỉ số và chiêu của từng tướng ở heroes.gd.
 ## kind: "soldier" | "hero" | "reinf"
 
+const Lang = preload("res://scripts/lang.gd")
 const Data = preload("res://scripts/data.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const Moves = preload("res://scripts/view/moves.gd")
@@ -162,7 +163,7 @@ func gain_xp(amount: float) -> void:
 		var old := max_hp
 		_apply_hero_stats()
 		hp += max_hp - old   # chỉ thêm phần máu mới, không đầy lại cả bình
-		game.fx.text(position, "LÊN CẤP %d!" % level, Color("#ffe07a"), 1.9)
+		game.fx.text(position, Lang.t("LÊN CẤP %d!") % level, Color("#ffe07a"), 1.9)
 		game.fx.burst(position, Color("#ffe07a"), 20, 120.0, 0.6)
 		game.fx.ring(position, 46.0, Color("#ffe07a"), 0.6)
 		game.sfx.play("levelup", 0.2, 0.0)
@@ -208,7 +209,7 @@ func _roll(at: Vector2) -> float:
 	var x: float = randi_range(dmg[0], dmg[1]) * boost * (1.0 + game.might_at(position))
 	if crit > 0.0 and randf() < crit:
 		x *= crit_x
-		game.fx.text(at, "Chí mạng!", Color("#ffb35a"), 1.3)
+		game.fx.text(at, Lang.t("Chí mạng!"), Color("#ffb35a"), 1.3)
 	return x
 
 
@@ -264,7 +265,7 @@ func cast(p: Vector2) -> bool:
 		"dash":
 			var list := _around(position, s.r)
 			if list.is_empty():
-				fx.text(position, "Không có quái ở gần", Color("#ff9a8a"), 1.4)
+				fx.text(position, Lang.t("Không có quái ở gần"), Color("#ff9a8a"), 1.4)
 				game.sfx.play("denied", 0.15, 0.0)
 				return false
 			list.sort_custom(func(a, b): return a.position.distance_to(position) < b.position.distance_to(position))
@@ -400,7 +401,7 @@ func hurt(amount: float, by = null, how := {}) -> void:
 	if dead or not _dash.is_empty():
 		return
 	if dodge > 0.0 and by != null and randf() < dodge:
-		game.fx.text(position, "Né!", Color("#cfd2ff"), 1.3)
+		game.fx.text(position, Lang.t("Né!"), Color("#cfd2ff"), 1.3)
 		return
 	if by != null and kind == "hero" and rank("thorns") > 0:
 		strike(by, val("thorns"), "true", 0.0, {"cause": "blade", "from": position, "lag": how.get("lag", 0.0)})
@@ -420,7 +421,7 @@ func hurt(amount: float, by = null, how := {}) -> void:
 			g.fx.burst(at, Color("#cfd6e0"), 8, 90.0, 0.4)
 			g.sfx.play(cry, 0.5 if cry == "hero_die" else 0.15, 0.0 if cry == "hero_die" else 0.1, 0.0 if cry == "hero_die" else -2.0)
 			if cry == "hero_die":
-				g.fx.text(at, "Ngất!", Color("#ffb0a0"), 1.5))
+				g.fx.text(at, Lang.t("Ngất!"), Color("#ffb0a0"), 1.5))
 		if kind == "hero":
 			game.stats.faints += 1
 			_dash.clear()

@@ -6,6 +6,10 @@ Game thủ thành 3D góc nhìn nghiêng: 40 màn chơi trên 5 vùng đất, 5 
 **[Tải game cho Windows](https://github.com/namho12345/game_Made_inVN/releases/latest/download/ThanhLuyCuoiCung-windows.zip)**, giải nén rồi bấm đúp `ThanhLuyCuoiCung.exe`. Cần Windows 64-bit, không cần cài Godot.
 Nếu Windows hiện cảnh báo SmartScreen (do file chưa có chữ ký số), bấm **More info** → **Run anyway**.
 
+**Điện thoại, tablet Android** (Android 7 trở lên, máy có Vulkan): chép `ThanhLuyCuoiCung.apk` vào máy rồi bấm để cài, cho phép cài ứng dụng không rõ nguồn khi được hỏi. Cách đóng gói ở mục Xuất bản Android.
+
+**Ngôn ngữ:** tiếng Việt và tiếng Anh, cả chữ lẫn giọng hô. Mặc định theo ngôn ngữ của máy, đổi trong **Cài đặt**.
+
 Muốn xem thử mọi màn và tướng mà không phải mở khoá: chạy `ThanhLuyCuoiCung.exe -- --mo-het` (không ghi đè tiến trình). Thêm `--nhieu-vang` để có sẵn 9999 vàng, `--man=10` để vào thẳng màn 10.
 
 Tiến trình lưu ở `%APPDATA%/Godot/app_userdata/Thành Lũy Cuối Cùng/save.cfg`.
@@ -21,6 +25,8 @@ Tiến trình lưu ở `%APPDATA%/Godot/app_userdata/Thành Lũy Cuối Cùng/sa
 | F · Space · Esc · M | Tốc độ x2 · tạm dừng · huỷ chọn · tắt/bật âm thanh (cũng là nút loa góc phải trên) |
 | F11 | Toàn màn hình (cũng có trong Cài đặt) |
 | Nút tâm ngắm quanh tháp | Đổi con được ưu tiên bắn: quái gần thành, máu cao, máu thấp, quái bay |
+
+Trên màn cảm ứng: chạm một lần vào nút trụ, nút nâng cấp hoặc đầu lâu để xem thông tin, chạm lần nữa để chọn. Chụm hai ngón để phóng to, kéo để dời bản đồ. Nút Back lùi một bước, trong trận thì tạm dừng.
 
 Lần đầu vào màn 1 có hướng dẫn từng bước; muốn xem lại thì bật trong Cài đặt rồi chơi ván mới. Chuyển sang cửa sổ khác thì ván tự tạm dừng.
 
@@ -111,6 +117,7 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/trail_map.gd` | Bản đồ hành trình của từng vùng: đường mòn, tranh nền, nút màn |
 | `scripts/stats.gd` | Thống kê một ván: số quái, sát thương theo nguồn |
 | `scripts/feats.gd`, `toast.gd` | Danh sách thành tựu, tiến độ, điểm thưởng / thông báo khi đạt |
+| `scripts/lang.gd`, `lang/en.po` | Chọn ngôn ngữ / bản dịch tiếng Anh |
 | `scripts/save.gd` | Lưu sao, kỷ lục, thành tựu, tướng đã chọn và cài đặt; tính điểm nâng cấp |
 | `scripts/guide.gd` | Hướng dẫn từng bước ở màn 1 |
 | `scripts/view/view3d.gd` | Địa hình, cây cối, máy quay, đổi toạ độ |
@@ -131,6 +138,12 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/view/fx.gd` | Khói, lửa, sét, vệt chém |
 
 **Thêm trụ, chiêu hay phép mới:** chỗ nào gọi `enemy.hurt()` phải kèm khóa `by` trong tham số `how` (trụ, tướng, lính, hoặc tên phép) để bảng thống kê biết ai gây sát thương; đạn do `tower.update()` bắn ra thì đã tự ghi nguồn ở khóa `src`. Quên thì `smoke.gd` báo hỏng.
+
+**Thêm hay sửa chữ:** viết thẳng câu tiếng Việt trong code, bọc `Lang.t("...")`, rồi thêm câu đó và bản dịch vào `lang/en.po` (giữ đúng số lượng và thứ tự `%d`, `%s`). Thiếu câu nào thì `lang_check.gd` báo.
+
+**Câu hô:** sửa `VOICE_LINES_VI`, `VOICE_LINES_EN` trong `data.gd` rồi tạo lại giọng bằng `tools/make_voices.py`.
+
+**Cỡ màn hình:** khung 960×640 luôn nằm giữa, màn dài hoặc cao hơn thì cảnh vẽ tràn ra. Nút trong trận bám theo mép `game.edge` (đã trừ tai thỏ), bảng và menu nằm trong khung.
 
 **Thêm vùng:** thêm đường mòn vào `TRAILS`, màu vào `TINT` trong `trail_map.gd`, và lời mở đầu vào `STORY` trong `menus.gd`. Số nút tự lấy theo số màn của vùng.
 
@@ -161,12 +174,14 @@ godot --headless --path . --script res://tests/levels_check.gd                  
 ```
 
 ## Test tự động
-Đẩy code lên GitHub thì `.github/workflows/kiem-tra.yml` tự chạy ba bài test không cần hình, đủ cả 40 màn. Bài nào gặp lỗi script cũng tính là hỏng.
+Đẩy code lên GitHub thì `.github/workflows/kiem-tra.yml` tự chạy năm bài test không cần hình, đủ cả 40 màn. Bài nào gặp lỗi script cũng tính là hỏng.
 Máy mới lấy code về thì phải nạp tài nguyên một lần trước khi chạy test: `godot --headless --path . --import`.
 ```
 godot --headless --path . --script res://tests/smoke.gd -- 9      (số thứ tự màn, 0 đến 39)
 godot --headless --path . --script res://tests/levels_check.gd
 godot --headless --path . --script res://tests/audio_check.gd
+godot --headless --path . --script res://tests/lang_check.gd       (bản dịch, đổi ngôn ngữ)
+godot --headless --path . --script res://tests/touch_check.gd      (chạm tay, các cỡ màn hình điện thoại và tablet)
 godot --path . --fixed-fps 60 --script res://tests/view_check.gd -- 0      (phần hình, mở cửa sổ khoảng nửa phút)
 godot --path . --script res://tests/screenshot.gd -- anh.png 9
 ```
@@ -176,6 +191,14 @@ Code vào tới `main` và test đạt thì GitHub tự đóng gói rồi thay b
 ```
 godot --headless --path . --export-release "Windows" build/ThanhLuyCuoiCung.exe
 ```
+
+## Xuất bản Android
+Cần bộ xuất bản (export templates) đúng phiên bản Godot, JDK 17 và Android SDK, khai đường dẫn trong **Editor Settings → Export → Android**. Khóa ký đưa qua biến môi trường, không ghi vào repo:
+```
+GODOT_ANDROID_KEYSTORE_RELEASE_PATH=... GODOT_ANDROID_KEYSTORE_RELEASE_USER=... GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=... \
+godot --headless --path . --export-release "Android" build/ThanhLuyCuoiCung.apk
+```
+Bản mới phải ký cùng một khóa với bản cũ thì mới cài đè được, và mỗi lần phát hành nhớ tăng `version/code` trong `export_presets.cfg`. Bộ điều nhịp khung hình của Godot (Swappy) đang tắt vì bật lên thì máy ảo Android đen màn hình.
 
 ## Phông chữ
 Tên và tiêu đề: Protest Riot. Chữ thường: Alegreya Sans Bold. Cả hai theo giấy phép SIL Open Font License 1.1, bản đầy đủ trong `fonts/`.

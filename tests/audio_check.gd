@@ -18,6 +18,7 @@ var errors := preload("res://tests/error_count.gd").new()
 func _initialize() -> void:
 	OS.add_logger(errors)
 	load("res://scripts/save.gd").enabled = false
+	load("res://scripts/lang.gd").machine = "vi"
 	start = Time.get_ticks_msec()
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)

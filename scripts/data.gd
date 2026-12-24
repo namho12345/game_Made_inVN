@@ -1,6 +1,8 @@
 extends RefCounted
 ## Dữ liệu cân bằng game và bố cục giao diện. Muốn cân bằng lại thì chỉnh số ở đây.
 
+const Lang = preload("res://scripts/lang.gd")
+
 const W := 960.0
 const H := 640.0
 
@@ -132,13 +134,10 @@ const ENEMIES := {
 	"yetling": {"name": "Quỷ Một Đầu", "desc": "Tách ra từ Quỷ Hai Đầu", "hp": 75.0, "spd": 56.0, "armor": 0.0, "mres": 0.0, "gold": 3, "life": 1, "r": 10.0, "col": "#8a6cd0", "atk": [4, 8], "snd": "goblin"},
 }
 
-## Ngôn ngữ câu hô: "en" hoặc "vi". File giọng: res://audio/voice/<ngôn ngữ>/<khoá>_<số thứ tự>.wav|ogg|mp3
-## Bong bóng thoại lấy đúng câu ở đây, nên sửa câu nào thì phải tạo lại file giọng của câu đó:
-## tiếng Việt bằng tools/make_voices_vi.py, tiếng Anh bằng tools/make_voices.ps1.
-const VOICE_LANG := "vi"
-
+## Câu hô theo ngôn ngữ đang dùng (lang.gd). File giọng: res://audio/voice/<ngôn ngữ>/<khoá>_<số thứ tự>.wav|ogg|mp3
+## Bong bóng thoại lấy đúng câu ở đây, nên sửa câu nào thì phải tạo lại file giọng của câu đó bằng tools/make_voices.py.
 static func voice_lines() -> Dictionary:
-	return VOICE_LINES_EN if VOICE_LANG == "en" else VOICE_LINES_VI
+	return VOICE_LINES_EN if Lang.now == "en" else VOICE_LINES_VI
 
 const VOICE_LINES_EN := {
 	"archer_build": ["Crossbows strung!", "Bamboo post manned!"],
@@ -153,7 +152,7 @@ const VOICE_LINES_EN := {
 	"artillery_build": ["Load the stone! Pull the rope!", "Catapult in position!"],
 	"artillery_select": ["Boulders ready!", "Show me where to strike!", "Ropes taut, awaiting orders!"],
 	"artillery_upgrade": ["Bigger stones, harder hits!"],
-	"hero_select": ["Vân Phong, at your command!", "My blade is drawn!", "The general is here!"],
+	"hero_select": ["Van Phong, at your command!", "My blade is drawn!", "The general is here!"],
 	"hero_move": ["Onward!", "Follow me!", "Understood!"],
 	"hero_respawn": ["I have returned!"],
 	"hero_levelup": ["I grow stronger!"],
@@ -173,7 +172,7 @@ const VOICE_LINES_EN := {
 	"van_respawn": ["Clouds scatter, then gather."],
 	"van_levelup": ["My magic grows."],
 	"van_skill": ["Freeze them all!"],
-	"hac_select": ["Hắc Phong here!", "Name the enemy!", "The shadows await!"],
+	"hac_select": ["Hac Phong here!", "Name the enemy!", "The shadows await!"],
 	"hac_move": ["Swift as wind!", "Going now!"],
 	"hac_respawn": ["Not finished yet!"],
 	"hac_levelup": ["My blades are sharper!"],

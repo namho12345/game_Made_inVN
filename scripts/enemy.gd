@@ -1,6 +1,7 @@
 extends Node2D
 ## Quái (luật chơi): đi dọc đường, bị lính chặn thì đứng lại đánh. Hình 3D do view/stage.gd dựng.
 
+const Lang = preload("res://scripts/lang.gd")
 const Data = preload("res://scripts/data.gd")
 const Moves = preload("res://scripts/view/moves.gd")
 const Rage = preload("res://scripts/rage.gd")
@@ -149,7 +150,7 @@ func hurt(amount: float, dtype: String, pierce := 0.0, how := {}) -> void:
 	if dtype == "phys":
 		if randf() < def.get("dodge", 0.0):
 			skill_n += 1
-			game.fx.text(position, "Né!", Color("#cfd2ff"), up() + 0.5)
+			game.fx.text(position, Lang.t("Né!"), Color("#cfd2ff"), up() + 0.5)
 			return
 		m = 1.0 - armor * (1.0 - pierce)
 	elif dtype == "magic":

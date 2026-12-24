@@ -21,6 +21,7 @@ var cam_at := Vector2.ZERO
 
 func _initialize() -> void:
 	load("res://scripts/save.gd").enabled = false
+	load("res://scripts/lang.gd").machine = "vi"
 	a = OS.get_cmdline_user_args()
 	if a.size() > 3: n = int(a[3])
 	if a.size() > 4: gap = int(a[4])

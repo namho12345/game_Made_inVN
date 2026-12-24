@@ -20,6 +20,8 @@ const PITCH := 50.0
 const FOV := 26.0
 ## Đường rộng thêm mỗi bên từng này đơn vị (nửa bề ngang gốc là 25).
 const ROAD_EXTRA := 11.0
+## Màn hình điện thoại dài hơn khung 3:2 nên thấy cả chỗ quái vào: vẽ đường kéo dài thêm chừng này, quái cũng hiện từ ngoài đó đi vào.
+const RUN := 330.0
 const DIST := 36.5
 const WATER := -7.0
 const WATER_LOW := -10.5
@@ -51,11 +53,16 @@ static var _meshes := {}
 static var _shades := {}      # mô hình có lá → lưới nhẹ chỉ để đổ bóng
 static var _windy: Array[ShaderMaterial] = []   # vật liệu biết đung đưa (cây, cỏ, lúa)
 
+## Phần màn hình thừa ra mỗi bên khung 960×640 (game.gd đặt).
+static var pad := Vector2.ZERO
+
 var level := 0
 var map: Dictionary
 var cam: Camera3D
 var hmap: Image
 var paths: Array = []
+## Đoạn đường nối thêm từ chỗ quái vào ra khỏi mép màn hình dài nhất: [điểm vào, điểm ngoài xa].
+var _runs: Array = []
 var is_ready := false
 var zoom := 1.0
 var pan := Vector2.ZERO
@@ -134,9 +141,10 @@ func setup(idx: int, path_list: Array) -> void:
 	level = idx
 	map = Levels.get_level(idx)
 	paths = path_list
+	for q in map.paths:
+		_runs.append([q[0], q[0] + (q[0] - q[1]).normalized() * RUN])
 	_headless = DisplayServer.get_name() == "headless"
 	cam = Camera3D.new()
-	cam.fov = FOV
 	cam.near = 2.0
 	cam.far = 90.0
 	add_child(cam)
@@ -180,13 +188,18 @@ func at(p: Vector2, up := 0.0) -> Vector3:
 
 ## Toạ độ logic → điểm trên khung giao diện 960×640. up tính bằng mét.
 func to_screen(p: Vector2, up := 0.0) -> Vector2:
-	return cam.unproject_position(at(p, up))
+	return on_screen(at(p, up))
+
+
+## Điểm 3D → điểm trên khung giao diện.
+func on_screen(v: Vector3) -> Vector2:
+	return cam.unproject_position(v) - pad
 
 
 ## Điểm trên màn hình → toạ độ logic trên mặt đất.
 func to_logic(s: Vector2) -> Vector2:
-	var o := cam.project_ray_origin(s)
-	var d := cam.project_ray_normal(s)
+	var o := cam.project_ray_origin(s + pad)
+	var d := cam.project_ray_normal(s + pad)
 	var y := 0.0
 	var p := Vector2.ZERO
 	for i in 5:
@@ -207,6 +220,8 @@ func _place_camera(k: float) -> void:
 	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * 0.012
 	cam.position = look + Vector3(0, sin(a) * dist, cos(a) * dist) + jolt
 	cam.rotation = Vector3(-a, 0, 0)
+	# màn hình cao hơn 3:2 (tablet) thì mở góc nhìn dọc, để khung 960×640 ở giữa vẫn y nguyên
+	cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(FOV / 2.0)) * (640.0 + pad.y * 2.0) / 640.0))
 
 
 ## Đưa máy quay tới đích ngay, bỏ đoạn lướt.
@@ -220,6 +235,14 @@ func set_zoom(z: float, focus := Vector2.INF) -> void:
 	zoom = clampf(z, 1.0, 2.2)
 	if focus != Vector2.INF and zoom > 1.0:
 		pan = pan.lerp(focus - CENTER, 0.25)
+	clamp_pan()
+
+
+## Chụm hai ngón: phóng to k lần, điểm `focus` trên bản đồ nằm yên dưới tay.
+func pinch(k: float, focus: Vector2) -> void:
+	var old := zoom
+	zoom = clampf(zoom * k, 1.0, 2.2)
+	pan = focus - CENTER - (focus - CENTER - pan) * old / zoom
 	clamp_pan()
 
 
@@ -329,7 +352,8 @@ func _params(m: ShaderMaterial) -> void:
 	var segs := PackedVector4Array()
 	for path in map.paths:
 		for i in path.size() - 1:
-			var s := Vector4(path[i].x, path[i].y, path[i + 1].x, path[i + 1].y)
+			var from: Vector2 = path[i] if i > 0 else path[0] + (path[0] - path[1]).normalized() * RUN
+			var s := Vector4(from.x, from.y, path[i + 1].x, path[i + 1].y)
 			if not segs.has(s):
 				segs.append(s)
 	m.set_shader_parameter("seg_n", segs.size())
@@ -442,6 +466,14 @@ func _terrain() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.layers = 2   # đèn nhỏ không chiếu mặt đất, nếu không cả màn hình phải tính lại cho từng đèn
 	add_child(mi)
+	var far := MeshInstance3D.new()
+	far.mesh = _rim()
+	far.material_override = mat
+	far.position = mi.position - Vector3(0, 0.03, 0)
+	far.custom_aabb = AABB(Vector3(-50, -2, -48), Vector3(100, 24, 96))
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	far.layers = 2
+	add_child(far)
 	var wm := PlaneMesh.new()
 	wm.size = REGION.size * PX
 	var wmat := ShaderMaterial.new()
@@ -468,6 +500,36 @@ func _terrain() -> void:
 	_water = wi
 	wi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(wi)
+
+
+## Đất nối thêm ở sau và hai bên, lật gương mặt đất ra: màn hình dài thấy tới đó.
+static func _rim() -> ArrayMesh:
+	const N := 72
+	const M := 20
+	const OUT := 0.3
+	var xs := []
+	for i in M:
+		xs.append(-OUT + OUT * i / M)
+	for i in N:
+		xs.append(float(i) / N)
+	for i in M + 1:
+		xs.append(1.0 + OUT * i / M)
+	var ys := xs.slice(0, M + N + 1)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for y in ys:
+		for x in xs:
+			st.set_uv(Vector2(1.0 - absf(1.0 - absf(x)), absf(y)))
+			st.add_vertex(Vector3((x - 0.5) * REGION.size.x * PX, 0, (y - 0.5) * REGION.size.y * PX))
+	var w := xs.size()
+	for j in ys.size() - 1:
+		for i in w - 1:
+			if j > M and i > M and i < M + N - 1:   # chỗ của mặt đất chính, chừa một ô gối lên nhau để không hở khe
+				continue
+			var a := j * w + i
+			for k in [a, a + 1, a + w + 1, a, a + w + 1, a + w]:
+				st.add_index(k)
+	return st.commit()
 
 
 func place(m: Mesh, p: Vector2, yaw := 0.0, scl := 1.0, up := 0.0) -> MeshInstance3D:
@@ -513,6 +575,8 @@ func path_near(p: Vector2) -> float:
 	var d := INF
 	for q in paths:
 		d = minf(d, q.nearest(p).dist)
+	for q in _runs:
+		d = minf(d, Geometry2D.get_closest_point_to_segment(p, q[0], q[1]).distance_to(p))
 	return d
 
 
@@ -551,8 +615,12 @@ func _slot_near(p: Vector2) -> float:
 
 ## Có lọt vào khung hình rộng nhất không (cây ngoài khung thì khỏi dựng).
 func _in_frame(at: Vector3) -> bool:
-	var s := cam.unproject_position(at)
-	return s.x > -55.0 and s.x < 1015.0 and s.y > -25.0 and s.y < 740.0
+	var s := on_screen(at)
+	# tính theo màn hình chứ không theo cửa sổ: phóng ra toàn màn hình thì hai bên vẫn có cây
+	var full := Vector2(DisplayServer.screen_get_size())
+	var side := maxf(pad.x, clampf((640.0 * full.x / maxf(1.0, full.y) - 960.0) / 2.0, 0.0, 260.0))
+	var tall := maxf(pad.y, clampf((960.0 * full.y / maxf(1.0, full.x) - 640.0) / 2.0, 0.0, 100.0))
+	return s.x > -55.0 - side and s.x < 1015.0 + side and s.y > -25.0 - tall and s.y < 740.0 + tall
 
 
 func _many(m: Mesh, xs: Array, shadow := true) -> void:

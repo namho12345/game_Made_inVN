@@ -4,6 +4,7 @@ extends Node
 ## - Muốn đổi tiếng nào chỉ cần thay file cùng tên. Nguồn và giấy phép ghi ở audio/NGUON.md.
 
 const Data = preload("res://scripts/data.gd")
+const Lang = preload("res://scripts/lang.gd")
 
 const SFX_DIR := "res://audio/sfx/"
 ## r1..r4: nhạc riêng của vùng (số thứ tự từ 0). Vùng đầu dùng "battle".
@@ -48,7 +49,7 @@ func _ready() -> void:
 	voice_player.volume_db = 2.0
 	add_child(voice_player)
 	_load_sfx()
-	_load_voices()
+	load_voices()
 
 
 func _load_sfx() -> void:
@@ -132,14 +133,16 @@ func speak(key: String, idx: int) -> float:
 	return arr[idx].get_length()
 
 
-func _load_voices() -> void:
+## Nạp giọng của ngôn ngữ đang dùng; gọi lại khi đổi ngôn ngữ.
+func load_voices() -> void:
+	voices = {}
 	var lines := Data.voice_lines()
 	for key in lines:
 		var arr := []
 		for i in lines[key].size():
 			var st: AudioStream = null
 			for ext in ["wav", "ogg", "mp3"]:
-				var path := "res://audio/voice/%s/%s_%d.%s" % [Data.VOICE_LANG, key, i, ext]
+				var path := "res://audio/voice/%s/%s_%d.%s" % [Lang.now, key, i, ext]
 				if ResourceLoader.exists(path):
 					st = load(path)
 					break

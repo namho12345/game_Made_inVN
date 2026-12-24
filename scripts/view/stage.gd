@@ -190,8 +190,10 @@ func _spawn_enemy(id: int, e) -> Rec:
 func _sync_actors(dt: float) -> void:
 	_frame += 1
 	var live := 0
+	# quái chờ tới lượt đứng nối đuôi ngoài màn hình; màn hình dài thì hiện ra từ xa hơn
+	var gate := -14.0 - minf(game.view.RUN - 30.0, maxf(game.pad.x, game.pad.y) * 1.3)
 	for e in game.enemies:
-		if e.dead or e.d < -14.0:
+		if e.dead or e.d < gate:
 			continue
 		live += 1
 		var id: int = e.get_instance_id()

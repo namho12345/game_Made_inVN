@@ -1,6 +1,7 @@
 extends Control
 ## Thông báo nhỏ khi đạt thành tựu. Trong trận thì tự tìm chỗ không che ô xây trụ; không nhận chuột.
 
+const Lang = preload("res://scripts/lang.gd")
 const Data = preload("res://scripts/data.gd")
 const Painter = preload("res://scripts/painter.gd")
 const Woodcut = preload("res://scripts/woodcut.gd")
@@ -35,8 +36,8 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	elif not _queue.is_empty() and not game.loading:
 		var q: Array = _queue.pop_front()
-		_text = "Thành tựu: %s" % q[1]
-		_more = "+%d điểm nâng cấp" % q[3] if q[3] > 0 else ""
+		_text = Lang.t("Thành tựu: %s") % Lang.t(q[1])
+		_more = Lang.t("+%d điểm nâng cấp") % q[3] if q[3] > 0 else ""
 		_life = SECS
 		_at = place(Vector2(_wide(_text) + (_wide(_more) + 12.0 if _more != "" else 0.0) + 46.0, H))
 		game.sfx.play("levelup", 0.2, 0.0, -6.0)
@@ -51,12 +52,13 @@ func _wide(s: String) -> float:
 func place(want: Vector2) -> Rect2:
 	var mid := (Data.W - want.x) / 2.0
 	if game.screen != "play":
-		return Rect2(Vector2(Data.W - want.x - 8, Data.H - want.y - 8), want)
+		return Rect2(game.edge.end - want - Vector2(8, 8), want)
 	if game.over or game.win:
 		return Rect2(Vector2(mid, 8), want)
+	var e: Rect2 = game.edge
 	var best := Rect2()
 	var least := INF
-	for p in [Vector2(320, 8), Vector2(Data.W - want.x - 8, 56), Vector2(10, 56), Vector2(mid, 56), Vector2(Data.W - want.x - 8, 556), Vector2(mid, 556), Vector2(10, 530)]:
+	for p in [Vector2(maxf(320, e.position.x + 320), e.position.y + 8), Vector2(e.end.x - want.x - 8, e.position.y + 56), Vector2(e.position.x + 10, e.position.y + 56), Vector2(mid, e.position.y + 56), Vector2(e.end.x - want.x - 8, e.end.y - 84), Vector2(mid, e.end.y - 84), Vector2(e.position.x + 10, e.end.y - 110)]:
 		var r := Rect2(p, want)
 		var hit := overlap(r)
 		if hit < least:
@@ -81,13 +83,13 @@ func overlap(r: Rect2) -> float:
 	for b in g.menu_buttons():
 		spots.append(Rect2(b.p - Vector2(26, 26), Vector2(52, 58)))
 	for c in [Data.BTN_SOUND, Data.BTN_SPEED, Data.BTN_PAUSE]:
-		spots.append(Rect2(c - Vector2(22, 22), Vector2(44, 44)))
+		spots.append(Rect2(g.spot(c) - Vector2(22, 22), Vector2(44, 44)))
 	if g.mode != "":
-		spots.append(Rect2(10, 55, 180, 24))
+		spots.append(Rect2(g.edge.position + Vector2(10, 55), Vector2(180, 24)))
 	if g.enemies.any(func(e): return e.boss):
-		spots.append(Rect2(345, 6, 330, 50))
+		spots.append(Rect2(345, g.edge.position.y + 6, 330, 50))
 	if g.guide.active():
-		spots.append(g.guide.BOX)
+		spots.append(g.guide.box())
 	return spots.reduce(func(a, s): return a + r.intersection(s).get_area(), 0.0)
 
 

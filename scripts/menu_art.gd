@@ -1,6 +1,7 @@
 extends RefCounted
 ## Các mảnh trang trí của những trang ngoài trận: nền, logo, cột chỉ đường, khung tranh, sổ, tranh cuộn, triện. Nét vẽ lấy ở ink.gd.
 
+const Lang = preload("res://scripts/lang.gd")
 const Woodcut = preload("res://scripts/woodcut.gd")
 const Ink = preload("res://scripts/ink.gd")
 const Data = preload("res://scripts/data.gd")
@@ -17,7 +18,7 @@ class Home extends Control:
 			add_child(Cloud.make(Vector2(q[0], q[1]), q[2], q[3]))
 
 	func _draw() -> void:
-		Ink.paper(self, Rect2(Vector2.ZERO, size), Color("#f3dca6"))
+		Ink.paper(self, Ink.room, Color("#f3dca6"))
 		Ink.sun(self, Vector2(672, 206), 128.0, Color("#cf4a2c"), Color("#eab85a"))
 		Ink.hills(self, 452.0, 92.0, Color("#7e9a94"), 1.1)
 		Ink.hills(self, 500.0, 70.0, Color("#93a35a"), 4.0)
@@ -30,7 +31,7 @@ class Dawn extends Control:
 		mouse_filter = MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		Ink.paper(self, Rect2(Vector2.ZERO, size), Color("#f3dca6"))
+		Ink.paper(self, Ink.room, Color("#f3dca6"))
 		Ink.sun(self, Vector2(480, 288), 138.0, Color("#cf4a2c"), Color("#eab85a"))
 		for q in [[250.0, 190.0, 1.1, 1.0], [742.0, 236.0, 1.0, -1.0], [560.0, 340.0, 0.7, 1.0], [70.0, 330.0, 0.9, 1.0], [900.0, 120.0, 0.8, -1.0]]:
 			Ink.cloud(self, Vector2(q[0], q[1]), q[2], Color("#f8ecd0"), q[3])
@@ -79,7 +80,7 @@ class Leaf extends Control:
 		return c
 
 	func _draw() -> void:
-		Ink.paper(self, Rect2(Vector2.ZERO, size), col)
+		Ink.paper(self, Ink.room, col)
 		var ink := Color(col.darkened(0.55), 0.34)
 		var pale := col.lightened(0.10)
 		var spots: Array = [
@@ -105,8 +106,8 @@ class Logo extends Control:
 		return c
 
 	func _draw() -> void:
-		Ink.carve(self, big, "Thành Lũy", Vector2(4, 96), 86, Woodcut.RED, 3.0)
-		var w := Ink.carve(self, big, "Cuối Cùng", Vector2(36, 188), 86, Woodcut.RED, 5.1)
+		Ink.carve(self, big, Lang.t("Thành Lũy"), Vector2(4, 96), 86, Woodcut.RED, 3.0)
+		var w := Ink.carve(self, big, Lang.t("Cuối Cùng"), Vector2(36, 188), 86, Woodcut.RED, 5.1)
 		Ink.seal(self, Vector2(36 + w + 26, 170), 17.0)
 
 

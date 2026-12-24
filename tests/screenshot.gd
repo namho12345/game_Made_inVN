@@ -10,6 +10,7 @@ var lv := 0
 
 func _initialize() -> void:
 	load("res://scripts/save.gd").enabled = false
+	load("res://scripts/lang.gd").machine = "vi"
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		out_path = args[0]

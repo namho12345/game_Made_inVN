@@ -25,9 +25,11 @@ var music_vol := 0.6
 var perks := {}
 var mute := false
 ## Đồ hoạ chất lượng cao: vẽ cảnh 3D lớn gấp rưỡi rồi thu lại. Card đồ hoạ yếu thì tắt.
-var sharp := true
+var sharp := not OS.has_feature("mobile")
 var shake := true
 var full := false
+## "vi", "en", hoặc "" là theo ngôn ngữ máy.
+var lang := ""
 ## Đã xem xong hướng dẫn ở màn 1.
 var taught := false
 ## Mã màn -> đã thắng ở mức Khó. Mã màn -> đợt xa nhất ở chế độ Vô tận. Mã quái -> đã gặp (cho sổ tay quái).
@@ -111,6 +113,9 @@ func _init() -> void:
 	mute = bool(c.get_value("cai_dat", "tat_tieng", mute))
 	sharp = bool(c.get_value("cai_dat", "sieu_net", sharp))
 	shake = bool(c.get_value("cai_dat", "rung_man_hinh", shake))
+	lang = str(c.get_value("cai_dat", "ngon_ngu", lang))
+	if not lang in ["vi", "en"]:
+		lang = ""
 	full = bool(c.get_value("cai_dat", "toan_man_hinh", full))
 	# người đã chơi từ bản cũ thì khỏi dạy lại
 	taught = bool(c.get_value("tien_trinh", "da_huong_dan", total_stars() > 0))
@@ -158,6 +163,7 @@ func store() -> void:
 	c.set_value("cai_dat", "sieu_net", sharp)
 	c.set_value("cai_dat", "rung_man_hinh", shake)
 	c.set_value("cai_dat", "toan_man_hinh", full)
+	c.set_value("cai_dat", "ngon_ngu", lang)
 	c.set_value("tien_trinh", "da_huong_dan", taught)
 	c.set_value("tien_trinh", "muc_kho", hard)
 	c.set_value("tien_trinh", "vo_tan", best)

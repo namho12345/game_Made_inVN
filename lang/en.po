@@ -1,0 +1,1243 @@
+# Bản tiếng Anh. msgid là câu tiếng Việt viết trong code; %d, %s và {tên} phải giữ đúng số lượng, đúng thứ tự.
+# Thiếu câu nào thì tests/lang_check.gd báo.
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Chòi Nỏ Tre"
+msgstr "Crossbow Post"
+
+msgid "Bắn nhanh, bắn được quái bay"
+msgstr "Fast shots, hits flying foes"
+
+msgid "Nỏ Liên Châu"
+msgstr "Repeating Crossbow"
+
+msgid "Bắn 3 mục tiêu"
+msgstr "Hits 3 targets"
+
+msgid "Nỏ Thần"
+msgstr "Divine Crossbow"
+
+msgid "Tầm xa, xuyên giáp, xuyên mục tiêu"
+msgstr "Long range, pierces armor and targets"
+
+msgid "Trại Lính"
+msgstr "Barracks"
+
+msgid "3 lính chặn đường"
+msgstr "3 soldiers block the road"
+
+msgid "Cấm Vệ Quân"
+msgstr "Royal Guard"
+
+msgid "Nhiều máu, nhiều giáp"
+msgstr "High health and armor"
+
+msgid "Đội Cảm Tử"
+msgstr "Daredevils"
+
+msgid "Sát thương cao"
+msgstr "High damage"
+
+msgid "Tháp Pha Lê"
+msgstr "Crystal Tower"
+
+msgid "Sát thương phép, xuyên giáp"
+msgstr "Magic damage, ignores armor"
+
+msgid "Tháp Băng"
+msgstr "Ice Tower"
+
+msgid "Đánh lan, làm chậm"
+msgstr "Area damage, slows"
+
+msgid "Tháp Sấm"
+msgstr "Thunder Tower"
+
+msgid "Sét lan 4 mục tiêu"
+msgstr "Lightning hits 4 targets"
+
+msgid "Máy Bắn Đá"
+msgstr "Catapult"
+
+msgid "Đánh lan, không bắn được quái bay"
+msgstr "Area damage, can't hit flying foes"
+
+msgid "Hỏa Công"
+msgstr "Fire Catapult"
+
+msgid "Đánh lan, đốt 4 giây"
+msgstr "Area damage, burns for 4 s"
+
+msgid "Thần Công"
+msgstr "Great Cannon"
+
+msgid "Đánh lan rộng, làm choáng"
+msgstr "Wide area damage, stuns"
+
+msgid "Trống Trận"
+msgstr "Battle Drum"
+
+msgid "Trụ trong tầm bắn nhanh hơn"
+msgstr "Towers in range shoot faster"
+
+msgid "Trống Thúc Quân"
+msgstr "War Drum"
+
+msgid "Trụ và quân đánh mạnh hơn"
+msgstr "Towers and troops hit harder"
+
+msgid "Trống Đồng"
+msgstr "Bronze Drum"
+
+msgid "Làm choáng, làm chậm quái"
+msgstr "Stuns and slows foes"
+
+msgid "Lò Thuốc Độc"
+msgstr "Poison Cauldron"
+
+msgid "Độc xuyên giáp, chặn hồi máu"
+msgstr "Poison ignores armor, stops healing"
+
+msgid "Vạc Khói Độc"
+msgstr "Toxic Smoker"
+
+msgid "Khói độc đọng trên đường"
+msgstr "Toxic smoke lingers on the road"
+
+msgid "Cổ Độc"
+msgstr "Plague Brew"
+
+msgid "Độc mạnh, lây khi quái chết"
+msgstr "Strong poison, spreads on death"
+
+msgid "Sát thương"
+msgstr "Damage"
+
+msgid "+%d%% sát thương"
+msgstr "+%d%% damage"
+
+msgid "Máu lính"
+msgstr "Troop health"
+
+msgid "+%d%% máu lính"
+msgstr "+%d%% troop health"
+
+msgid "Tầm bắn"
+msgstr "Range"
+
+msgid "+%d%% tầm bắn"
+msgstr "+%d%% range"
+
+msgid "Giá"
+msgstr "Cost"
+
+msgid "-%d%% giá xây và nâng cấp"
+msgstr "-%d%% cost, upgrades too"
+
+msgid "Hiệu lực"
+msgstr "Power"
+
+msgid "+%d%% hiệu lực"
+msgstr "+%d%% power"
+
+msgid "Tầm trống"
+msgstr "Drum range"
+
+msgid "+%d%% tầm trống"
+msgstr "+%d%% drum range"
+
+msgid "Độc"
+msgstr "Poison"
+
+msgid "+%d%% sát thương độc"
+msgstr "+%d%% poison damage"
+
+msgid "Lính Xương"
+msgstr "Skeleton"
+
+msgid "Yếu, đi đông"
+msgstr "Weak, comes in crowds"
+
+msgid "Võ Sĩ Xương"
+msgstr "Skeleton Warrior"
+
+msgid "Có giáp, đi chậm"
+msgstr "Armored, slow"
+
+msgid "Sói Đêm"
+msgstr "Night Wolf"
+
+msgid "Chạy rất nhanh"
+msgstr "Runs very fast"
+
+msgid "Thầy Bùa"
+msgstr "Shaman"
+
+msgid "Hồi máu, kháng phép"
+msgstr "Heals, resists magic"
+
+msgid "Dơi Quỷ"
+msgstr "Demon Bat"
+
+msgid "Quái bay"
+msgstr "Flying"
+
+msgid "Thích Khách"
+msgstr "Assassin"
+
+msgid "Nhanh, né 40% vật lý"
+msgstr "Fast, dodges 40% of physical hits"
+
+msgid "Lính Khiên"
+msgstr "Shield Bearer"
+
+msgid "Giáp cao, yếu phép"
+msgstr "High armor, weak to magic"
+
+msgid "Thầy Gọi Hồn"
+msgstr "Necromancer"
+
+msgid "Gọi Lính Xương"
+msgstr "Summons Skeletons"
+
+msgid "Quỷ Núi"
+msgstr "Ogre"
+
+msgid "Nhiều máu, sát thương cao"
+msgstr "High health, high damage"
+
+msgid "Chúa Quỷ Núi"
+msgstr "Ogre Chief"
+
+msgid "Trùm, làm choáng"
+msgstr "Boss, stuns"
+
+msgid "Sói Tinh"
+msgstr "Wolf King"
+
+msgid "Trùm, gọi sói, tăng tốc cho quái"
+msgstr "Boss, calls wolves, speeds up foes"
+
+msgid "Vua Xương"
+msgstr "Skeleton King"
+
+msgid "Trùm, gọi Võ Sĩ Xương"
+msgstr "Boss, summons Skeleton Warriors"
+
+msgid "Thuỷ Quỷ"
+msgstr "Drowned"
+
+msgid "Tự hồi máu, không bị nước làm chậm"
+msgstr "Regenerates, water doesn't slow it"
+
+msgid "Quỷ Lửa"
+msgstr "Fire Imp"
+
+msgid "Miễn cháy, nổ khi chết"
+msgstr "Immune to fire, explodes on death"
+
+msgid "Thuồng Luồng"
+msgstr "Water Serpent"
+
+msgid "Trùm, làm choáng, gọi Thuỷ Quỷ"
+msgstr "Boss, stuns, summons Drowned"
+
+msgid "Hoả Thần"
+msgstr "Lava Golem"
+
+msgid "Trùm, làm choáng, gọi Quỷ Lửa"
+msgstr "Boss, stuns, summons Fire Imps"
+
+msgid "Tê Tê Tinh"
+msgstr "Pangolin"
+
+msgid "Chui đất qua hàng lính"
+msgstr "Burrows past soldiers"
+
+msgid "Ma Tuyết"
+msgstr "Snow Witch"
+
+msgid "Đóng băng trụ"
+msgstr "Freezes towers"
+
+msgid "Quỷ Khiên Băng"
+msgstr "Ice Warder"
+
+msgid "Đỡ đòn cho quái phía sau"
+msgstr "Shields the foes behind it"
+
+msgid "Quỷ Hai Đầu"
+msgstr "Two-Headed Ogre"
+
+msgid "Chết thì tách làm hai"
+msgstr "Splits in two on death"
+
+msgid "Quỷ Một Đầu"
+msgstr "One-Headed Ogre"
+
+msgid "Tách ra từ Quỷ Hai Đầu"
+msgstr "Splits from a Two-Headed Ogre"
+
+msgid "Vân Phong"
+msgstr "Van Phong"
+
+msgid "Đại đao"
+msgstr "Glaive"
+
+msgid "Cận chiến, đánh lan"
+msgstr "Melee, area damage"
+
+msgid "Xoay Đao"
+msgstr "Whirling Blade"
+
+msgid "%d sát thương xung quanh"
+msgstr "%d damage around the hero"
+
+msgid "Đao Phong"
+msgstr "Cleave"
+
+msgid "Đòn thứ 4 đánh lan %d%% sát thương"
+msgstr "Every 4th hit deals %d%% area damage"
+
+msgid "Giáp Rồng"
+msgstr "Dragon Armor"
+
+msgid "+%s máu, +%s%% giáp"
+msgstr "+%s health, +%s%% armor"
+
+msgid "Thu Nguyệt"
+msgstr "Thu Nguyet"
+
+msgid "Nỏ thủ"
+msgstr "Crossbow"
+
+msgid "Đánh xa, bắn được quái bay, ít máu"
+msgstr "Ranged, hits flying foes, low health"
+
+msgid "Mưa Tên"
+msgstr "Arrow Rain"
+
+msgid "20 mũi tên, mỗi mũi %d sát thương"
+msgstr "20 arrows, %d damage each"
+
+msgid "Tên Phá Giáp"
+msgstr "Piercing Bolts"
+
+msgid "Xuyên %d%% giáp"
+msgstr "Ignores %d%% of armor"
+
+msgid "Mắt Ưng"
+msgstr "Eagle Eye"
+
+msgid "%s%% chí mạng x2, +%s tầm bắn"
+msgstr "%s%% chance to crit x2, +%s range"
+
+msgid "Thạch Sơn"
+msgstr "Thach Son"
+
+msgid "Hộ vệ"
+msgstr "Guardian"
+
+msgid "Nhiều máu, chặn nhiều quái"
+msgstr "High health, blocks many foes"
+
+msgid "Nện Đất"
+msgstr "Ground Slam"
+
+msgid "%s sát thương xung quanh, choáng %s giây"
+msgstr "%s damage around the hero, %s s stun"
+
+msgid "Khiên Gai"
+msgstr "Spiked Shield"
+
+msgid "Phản %s sát thương, +%s%% giáp"
+msgstr "Reflects %s damage, +%s%% armor"
+
+msgid "Thành Đồng"
+msgstr "Bronze Wall"
+
+msgid "Chặn thêm %s quái, hồi %s máu mỗi giây"
+msgstr "Blocks +%s foes, heals %s per second"
+
+msgid "Bạch Vân"
+msgstr "Bach Van"
+
+msgid "Pháp sư"
+msgstr "Mage"
+
+msgid "Sát thương phép, hồi máu đồng đội"
+msgstr "Magic damage, heals allies"
+
+msgid "Băng Phong"
+msgstr "Deep Freeze"
+
+msgid "Đóng băng %s giây, %s sát thương, làm chậm"
+msgstr "Freezes for %s s, %s damage, slows"
+
+msgid "Suối Lành"
+msgstr "Healing Spring"
+
+msgid "Hồi %d máu mỗi 3 giây cho đồng đội ở gần"
+msgstr "Heals nearby allies for %d every 3 s"
+
+msgid "Tia Lan"
+msgstr "Chain Bolt"
+
+msgid "Nảy thêm %s mục tiêu, %s%% sát thương"
+msgstr "Extra targets: %s, for %s%% damage"
+
+msgid "Hắc Phong"
+msgstr "Hac Phong"
+
+msgid "Thích khách"
+msgstr "Assassin"
+
+msgid "Nhanh, chí mạng cao, ít máu"
+msgstr "Fast, high crit, low health"
+
+msgid "Lướt Bóng"
+msgstr "Shadow Dash"
+
+msgid "Chém %s mục tiêu, mỗi mục tiêu %s sát thương"
+msgstr "Slashes %s targets, %s damage each"
+
+msgid "Thân Pháp"
+msgstr "Evasion"
+
+msgid "Né %d%%"
+msgstr "Dodges %d%% of hits"
+
+msgid "Tử Huyệt"
+msgstr "Deadly Strike"
+
+msgid "%d%% chí mạng x2,5"
+msgstr "%d%% chance to crit x2.5"
+
+msgid "Mưa thiên thạch"
+msgstr "Meteor shower"
+
+msgid "Dân quân"
+msgstr "Militia"
+
+msgid "Đá núi lửa"
+msgstr "Volcano rocks"
+
+msgid "quái gần thành"
+msgstr "closest to the gate"
+
+msgid "quái máu cao"
+msgstr "highest health"
+
+msgid "quái máu thấp"
+msgstr "lowest health"
+
+msgid "quái bay"
+msgstr "flying foes"
+
+msgid "Thắng 5 màn"
+msgstr "Win 5 levels"
+
+msgid "Thắng 15 màn"
+msgstr "Win 15 levels"
+
+msgid "Thắng tất cả các màn"
+msgstr "Win every level"
+
+msgid "Đạt 3 sao ở 10 màn"
+msgstr "Earn 3 stars on 10 levels"
+
+msgid "Đạt 3 sao ở tất cả các màn"
+msgstr "Earn 3 stars on every level"
+
+msgid "Thắng 5 màn mức Khó"
+msgstr "Win 5 levels on Hard"
+
+msgid "Thắng 20 màn mức Khó"
+msgstr "Win 20 levels on Hard"
+
+msgid "Giết 100 quái"
+msgstr "Kill 100 foes"
+
+msgid "Giết 1000 quái"
+msgstr "Kill 1000 foes"
+
+msgid "Giết 5000 quái"
+msgstr "Kill 5000 foes"
+
+msgid "Giết đủ các loại trùm"
+msgstr "Kill every kind of boss"
+
+msgid "Giết 25 trùm"
+msgstr "Kill 25 bosses"
+
+msgid "Thắng 1 màn không mất mạng"
+msgstr "Win a level without losing a life"
+
+msgid "Thắng 10 màn không mất mạng"
+msgstr "Win 10 levels without losing a life"
+
+msgid "Tới đợt 20 ở Vô tận"
+msgstr "Reach wave 20 in Endless"
+
+msgid "Tới đợt 35 ở Vô tận"
+msgstr "Reach wave 35 in Endless"
+
+msgid "Thắng với cả 5 tướng"
+msgstr "Win with all 5 heroes"
+
+msgid "Thắng màn trùm, không tướng nào ngất"
+msgstr "Win a boss level with no hero knocked out"
+
+msgid "Xây đủ các nhánh cuối của trụ"
+msgstr "Build every final tower form"
+
+msgid "Thắng màn 10 trở lên, chỉ xây 1 loại trụ"
+msgstr "Win level 10 or later with one tower type"
+
+msgid "Thắng màn trùm, không dùng thiên thạch và dân quân"
+msgstr "Win a boss level without meteors or militia"
+
+msgid "Né!"
+msgstr "Dodge!"
+
+msgid "+%d vàng"
+msgstr "+%d gold"
+
+msgid "Nước ngập %s, quái đi %s"
+msgstr "Water covers %s, foes take %s"
+
+msgid "Nước rút, quái đi lại %s"
+msgstr "Water recedes, foes take %s again"
+
+msgid "Núi lửa phun, tránh vòng đỏ"
+msgstr "The volcano erupts, avoid the red circles"
+
+msgid "-%d mạng"
+msgstr "Lives -%d"
+
+msgid "Ngoài tầm"
+msgstr "Out of range"
+
+msgid "Nâng cấp %d"
+msgstr "Upgrade to level %d"
+
+msgid "Bán"
+msgstr "Sell"
+
+msgid "Dời lính"
+msgstr "Move soldiers"
+
+msgid "Chọn chỗ đứng mới"
+msgstr "Pick a new spot"
+
+msgid "Ưu tiên %s"
+msgstr "Targets: %s"
+
+msgid "Đổi sang %s"
+msgstr "Switch to: %s"
+
+msgid "Bị khóa ở màn này"
+msgstr "Locked on this level"
+
+msgid "Chưa mở khóa"
+msgstr "Locked"
+
+msgid "Tốc độ bắn +%d%% → +%d%%"
+msgstr "Fire rate +%d%% → +%d%%"
+
+msgid "Độc %d → %d mỗi giây"
+msgstr "Poison %d → %d per second"
+
+msgid "Máu %d → %d, sát thương %d-%d → %d-%d"
+msgstr "Health %d → %d, damage %d-%d → %d-%d"
+
+msgid "Sát thương %d-%d → %d-%d"
+msgstr "Damage %d-%d → %d-%d"
+
+msgid "Đợt %d ∞"
+msgstr "Wave %d ∞"
+
+msgid "Đợt %d/%d"
+msgstr "Wave %d/%d"
+
+msgid "Mức Khó"
+msgstr "Hard mode"
+
+msgid "Vô tận, kỷ lục đợt %d"
+msgstr "Endless, best wave %d"
+
+msgid "Gọi sớm +%d vàng"
+msgstr "Call early: +%d gold"
+
+msgid "Bấm lần nữa để gọi quái"
+msgstr "Tap again to call the wave"
+
+msgid "Bấm để gọi quái"
+msgstr "Click to call the wave"
+
+msgid "Đợt %d"
+msgstr "Wave %d"
+
+msgid "%s (đang ngất)"
+msgstr "%s (knocked out)"
+
+msgid "Gọi 2 dân quân trong 15 giây"
+msgstr "Calls 2 militia for 15 s"
+
+msgid "Chọn chỗ cho %s, chuột phải để hủy"
+msgstr "Pick a spot for %s, right-click to cancel"
+
+msgid "Chọn chỗ dùng %s, chuột phải để hủy"
+msgstr "Pick a target for %s, right-click to cancel"
+
+msgid "Chọn chỗ thả thiên thạch, chuột phải để hủy"
+msgstr "Pick where the meteors land, right-click to cancel"
+
+msgid "Chọn chỗ gọi dân quân, chuột phải để hủy"
+msgstr "Pick where to call the militia, right-click to cancel"
+
+msgid "Chọn chỗ trên đường gần trại lính"
+msgstr "Pick a spot on the road near the barracks"
+
+msgid "Bấm ô đá để xây trụ, bấm đầu lâu để gọi quái"
+msgstr "Pick a stone slot to build, press the skull to call foes"
+
+msgid ", chuột phải để hủy"
+msgstr ", right-click to cancel"
+
+msgid "Hướng dẫn %d/%d"
+msgstr "Tutorial %d/%d"
+
+msgid "Bỏ qua"
+msgstr "Skip"
+
+msgid "Thiếu %d vàng"
+msgstr "Need %d more gold"
+
+msgid "Bấm lần nữa để chọn"
+msgstr "Tap again to confirm"
+
+msgid " cấp %d"
+msgstr " level %d"
+
+msgid "Trụ bắn nhanh +%d%%"
+msgstr "Tower fire rate +%d%%"
+
+msgid ", sát thương +%d%%"
+msgstr ", damage +%d%%"
+
+msgid "Sát thương %d-%d, nhịp %s giây"
+msgstr "Damage %d-%d, beats every %s s"
+
+msgid "Độc %d mỗi giây, tốc độ %s giây"
+msgstr "Poison %d per second, fires every %s s"
+
+msgid "3 lính, máu %d, sát thương %d-%d"
+msgstr "3 soldiers, health %d, damage %d-%d"
+
+msgid "Sát thương %d-%d, tốc độ %s giây"
+msgstr "Damage %d-%d, fires every %s s"
+
+msgid "Đang tải..."
+msgstr "Loading..."
+
+msgid "Về"
+msgstr "Back"
+
+msgid "Điểm nâng cấp: %d"
+msgstr "Upgrade points: %d"
+
+msgid "Đặt lại"
+msgstr "Reset"
+
+msgid "Hoàn lại %d điểm của %s"
+msgstr "Refund %d points from %s"
+
+msgid "Trang chính"
+msgstr "Home"
+
+msgid "Chọn màn"
+msgstr "Levels"
+
+msgid "Tướng"
+msgstr "Heroes"
+
+msgid "Trụ"
+msgstr "Towers"
+
+msgid "Quái"
+msgstr "Foes"
+
+msgid "Thành tựu"
+msgstr "Feats"
+
+msgid "Cài đặt"
+msgstr "Settings"
+
+msgid "Chơi màn %d"
+msgstr "Play level %d"
+
+msgid "Thoát"
+msgstr "Quit"
+
+msgid "Thường"
+msgstr "Normal"
+
+msgid "Khó"
+msgstr "Hard"
+
+msgid "quái nhiều máu hơn, ít vàng hơn, thắng lần đầu được 1 điểm nâng cấp"
+msgstr "tougher foes, less gold, 1 upgrade point for the first win"
+
+msgid "Vô tận"
+msgstr "Endless"
+
+msgid "không giới hạn đợt"
+msgstr "waves never stop"
+
+msgid "Thắng mức Thường để mở"
+msgstr "Win on Normal to unlock"
+
+msgid "%d đợt, %d đường, %d ô xây"
+msgstr "Waves: %d, roads: %d, slots: %d"
+
+msgid "Có trùm"
+msgstr "Boss level"
+
+msgid "Đã thắng mức Khó"
+msgstr "Won on Hard"
+
+msgid "Thắng lần đầu: +%d điểm nâng cấp"
+msgstr "First win: +%d pt"
+
+msgid "Kỷ lục Vô tận: đợt %d"
+msgstr "Endless best: wave %d"
+
+msgid "Chưa gặp"
+msgstr "Not met yet"
+
+msgid "Đã gặp %d/%d"
+msgstr "Met %d/%d"
+
+msgid "Chưa gặp quái nào"
+msgstr "No foes met yet"
+
+msgid "rất nhanh"
+msgstr "very fast"
+
+msgid "nhanh"
+msgstr "fast"
+
+msgid "trung bình"
+msgstr "medium"
+
+msgid "chậm"
+msgstr "slow"
+
+msgid "Máu"
+msgstr "Health"
+
+msgid "Giáp"
+msgstr "Armor"
+
+msgid "Kháng phép"
+msgstr "Magic resist"
+
+msgid "Tốc độ"
+msgstr "Speed"
+
+msgid "Thưởng"
+msgstr "Reward"
+
+msgid "%d vàng"
+msgstr "%d gold"
+
+msgid "Lọt thành"
+msgstr "If it gets in"
+
+msgid "ném đá vào chỗ đông quân"
+msgstr "throws rocks at crowded troops"
+
+msgid "lao thẳng, không chặn được"
+msgstr "charges and can't be blocked"
+
+msgid "dựng dậy quái chết gần đó"
+msgstr "raises dead foes nearby"
+
+msgid "phun vũng độc"
+msgstr "spits poison pools"
+
+msgid "giảm giáp, làm bỏng quân đứng gần, nện đất khóa trụ"
+msgstr "loses armor, burns nearby troops, slams the ground to jam towers"
+
+msgid "Dưới đất thì không bắn trúng, không chặn được"
+msgstr "Can't be hit or blocked while underground"
+
+msgid "Đóng băng một trụ %s giây, mỗi %d giây một lần"
+msgstr "Freezes a tower for %s s, once every %d s"
+
+msgid "Khiên băng đỡ %d%% đòn bắn, không đỡ được đòn đánh gần"
+msgstr "Ice shield blocks %d%% of shots, but not melee hits"
+
+msgid "Đạn nổ phá khiên nhanh gấp đôi"
+msgstr "Explosions break the shield twice as fast"
+
+msgid "Tách thành %d %s"
+msgstr "Splits into %d x %s"
+
+msgid "Còn nửa máu: "
+msgstr "At half health: "
+
+msgid "Lính và Máy Bắn Đá không đánh được"
+msgstr "Soldiers and Catapults can't hit it"
+
+msgid "Nên dùng Tháp Pha Lê, Nỏ Thần"
+msgstr "Use the Crystal Tower or Divine Crossbow"
+
+msgid "Không nên dùng Tháp Pha Lê"
+msgstr "Avoid the Crystal Tower"
+
+msgid "Né %d%% sát thương vật lý"
+msgstr "Dodges %d%% of physical hits"
+
+msgid "Hồi máu cho quái xung quanh, trừ quái trúng độc"
+msgstr "Heals nearby foes, except poisoned ones"
+
+msgid "%d giây gọi %d %s"
+msgstr "Every %d s, summons %d x %s"
+
+msgid "Làm choáng lính và tướng xung quanh"
+msgstr "Stuns nearby soldiers and heroes"
+
+msgid "Hồi %d máu mỗi giây, trúng độc thì không hồi"
+msgstr "Regains %d health per second unless poisoned"
+
+msgid "Nổ khi chết"
+msgstr "Explodes on death"
+
+msgid "Miễn nhiễm cháy"
+msgstr "Immune to fire"
+
+msgid "Thắng màn"
+msgstr "Victory"
+
+msgid "Diệt quái"
+msgstr "Slaying"
+
+msgid "Giữ thành"
+msgstr "Defense"
+
+msgid "Bày trận"
+msgstr "Tactics"
+
+msgid "Đã đạt %d/%d"
+msgstr "Earned %d/%d"
+
+msgid "Ra trận"
+msgstr "In party"
+
+msgid "Bấm để chọn"
+msgstr "Pick"
+
+msgid "Cần %d sao"
+msgstr "At %d stars"
+
+msgid "Nâng (%d điểm)"
+msgstr "Upgrade (%d pt)"
+
+msgid "Tối đa"
+msgstr "Maxed"
+
+msgid "Cần %d điểm"
+msgstr "Needs %d pt"
+
+msgid "Tốc độ đánh"
+msgstr "Attack speed"
+
+msgid "Tầm đánh"
+msgstr "Range"
+
+msgid "Cấp %d"
+msgstr "Level %d"
+
+msgid "%s giây"
+msgstr "%s s"
+
+msgid "Cận chiến"
+msgstr "Melee"
+
+msgid "Hồi chiêu %d giây"
+msgstr "Cooldown %d s"
+
+msgid "Bị động"
+msgstr "Passive"
+
+msgid "Chưa học"
+msgstr "Not learned"
+
+msgid "Bậc %d: %s"
+msgstr "Rank %d: %s"
+
+msgid "Tốc độ bắn"
+msgstr "Fire rate"
+
+msgid "Đặc tính"
+msgstr "Trait"
+
+msgid "Trụ bắn nhanh"
+msgstr "Haste"
+
+msgid "Độc mỗi giây"
+msgstr "Poison per second"
+
+msgid "Thời gian độc"
+msgstr "Poison time"
+
+msgid "Nhịp trống"
+msgstr "Drum beat"
+
+msgid "Chưa nâng"
+msgstr "No upgrades"
+
+msgid "Quái từ trên núi kéo xuống, đã phá mấy làng phía bắc. Đường vào thành chạy qua vùng ruộng này. Phải chặn chúng ở đây."
+msgstr "Foes came down from the mountains and wrecked the northern villages. The road to the citadel runs through these fields. We have to stop them here."
+
+msgid "Thua ở ruộng, quái vòng qua rừng tre. Trong rừng có thêm {assassin}, chạy nhanh và hay né đòn. Cuối rừng là ổ của {wolfking}."
+msgstr "Beaten in the fields, they now go around through the bamboo. Watch for the {assassin}: fast and hard to hit. The {wolfking} has its den at the far end."
+
+msgid "{king} đóng quân trên đỉnh núi. Đường lên có nhiều {shield} và {necro}."
+msgstr "The {king} camps on the summit. Expect many foes of two kinds on the way up: {shield} and {necro}."
+
+msgid "{king} đã chết, nhưng dưới đầm còn {serpent}. Nước ở đây lên xuống theo đợt. Lúc ngập, quái sẽ đổi đường."
+msgstr "The {king} is dead, but the {serpent} still lives in the swamp. The water rises and falls with the waves. When it floods, foes change roads."
+
+msgid "{golem} ở trong núi lửa. Núi hay ném đá xuống đường, trúng cả quái lẫn lính. Đây là vùng cuối cùng."
+msgstr "The {golem} lives inside the volcano. Rocks rain on the road and hit foes and soldiers alike. This is the last region."
+
+msgid "Vào trận"
+msgstr "To battle"
+
+msgid "Chơi tiếp"
+msgstr "Resume"
+
+msgid "Chơi lại từ đầu"
+msgstr "Restart"
+
+msgid "Chơi lại từ đầu?"
+msgstr "Restart?"
+
+msgid "Chơi lại"
+msgstr "Play again"
+
+msgid "Về trang chính"
+msgstr "Main menu"
+
+msgid "Thoát màn này?"
+msgstr "Leave this level?"
+
+msgid "Chụm hai ngón tay: phóng to    Kéo: di chuyển"
+msgstr "Pinch: zoom    Drag: move"
+
+msgid "Lăn chuột: phóng to    Kéo chuột: di chuyển\n1-6: tướng và chiêu    F: tốc độ    F11: toàn màn hình"
+msgstr "Mouse wheel: zoom    Drag: move\n1-6: heroes and skills    F: speed    F11: fullscreen"
+
+msgid "Tạm dừng"
+msgstr "Paused"
+
+msgid "Hủy"
+msgstr "Cancel"
+
+msgid "Ván này (đợt %d) sẽ không được lưu"
+msgstr "This game (wave %d) won't be saved"
+
+msgid "Âm thanh"
+msgstr "Sound"
+
+msgid "Nhạc nền"
+msgstr "Music"
+
+msgid "Ngôn ngữ"
+msgstr "Language"
+
+msgid "Rung màn hình"
+msgstr "Screen shake"
+
+msgid "Đồ hoạ chất lượng cao"
+msgstr "High quality graphics"
+
+msgid "Toàn màn hình (F11)"
+msgstr "Fullscreen (F11)"
+
+msgid "Hướng dẫn ở màn 1"
+msgstr "Tutorial on level 1"
+
+msgid "Xong"
+msgstr "Done"
+
+msgid "Còn %d/%d mạng"
+msgstr "Lives left: %d/%d"
+
+msgid "\nCần %d mạng để được %d sao"
+msgstr "\n%d lives needed for %d stars"
+
+msgid "+%d điểm nâng cấp"
+msgstr "Upgrade points: +%d"
+
+msgid "Đã phá đảo"
+msgstr "You beat the game"
+
+msgid "Màn tiếp theo"
+msgstr "Next level"
+
+msgid "Kỷ lục mới"
+msgstr "New record"
+
+msgid "Kỷ lục: đợt %d"
+msgstr "Best: wave %d"
+
+msgid "Chiến thắng"
+msgstr "Victory"
+
+msgid "Thất bại"
+msgstr "Defeat"
+
+msgid "Đã giết %d quái    Thời gian %s"
+msgstr "Foes killed: %d    Time: %s"
+
+msgid "Đã đạt"
+msgstr "Earned"
+
+msgid "+%d điểm"
+msgstr "+%d pt"
+
+msgid "Bậc %d/%d"
+msgstr "Rank %d/%d"
+
+msgid "Thành Lũy"
+msgstr "The Last"
+
+msgid "Cuối Cùng"
+msgstr "Citadel"
+
+msgid "Ban đêm"
+msgstr "Night"
+
+msgid "Nước ngập %s"
+msgstr "Water covers %s"
+
+msgid "Núi lửa phun"
+msgstr "Volcano eruptions"
+
+msgid "Nghỉ %d giây giữa các đợt"
+msgstr "%d s between waves"
+
+msgid "%d mạng"
+msgstr "Only %d lives"
+
+msgid "Ít vàng"
+msgstr "Less gold"
+
+msgid "Khóa %s"
+msgstr "Locked: %s"
+
+msgid "Ruộng Bậc Thang"
+msgstr "Terraced Fields"
+
+msgid "Rừng Tre Sông Vắng"
+msgstr "Quiet River Bamboo"
+
+msgid "Đỉnh Sương Tuyết"
+msgstr "Frostmist Peak"
+
+msgid "Đầm Lầy U Minh"
+msgstr "U Minh Swamp"
+
+msgid "lối giữa"
+msgstr "the middle road"
+
+msgid "ngả phía bắc"
+msgstr "the north road"
+
+msgid "Hoả Diệm Sơn"
+msgstr "Mount Inferno"
+
+msgid "LÊN CẤP %d!"
+msgstr "LEVEL %d!"
+
+msgid "Chí mạng!"
+msgstr "Critical!"
+
+msgid "Không có quái ở gần"
+msgstr "No foes nearby"
+
+msgid "Ngất!"
+msgstr "Knocked out!"
+
+msgid "Thành tựu: %s"
+msgstr "Feat: %s"
+
+msgid "Bấm ô đá, chọn Chòi Nỏ Tre."
+msgstr "Pick a stone slot, then the Crossbow Post."
+
+msgid "Xây Trại Lính ở ô khác để chặn quái."
+msgstr "Build a Barracks on another slot to block foes."
+
+msgid "Bấm Trại Lính, bấm lá cờ, chọn chỗ mới trên đường."
+msgstr "Pick the Barracks, press the flag, pick a new spot on the road."
+
+msgid "Chọn tướng [1], bấm chỗ cần tới."
+msgstr "Pick a hero [1], then where to go."
+
+msgid "Bấm đầu lâu để gọi quái."
+msgstr "Press the skull to call the foes."
+
+msgid "Dùng chiêu của tướng [2] khi quái tới gần."
+msgstr "Use the hero's skill [2] when foes get close."
+
+msgid "Thả thiên thạch [5] vào quái, hoặc gọi dân quân [6]."
+msgstr "Drop meteors [5] on foes, or call the militia [6]."
+
+msgid "Bấm trụ, bấm mũi tên xanh để nâng cấp."
+msgstr "Pick a tower, press the green arrow to upgrade."
+
+msgid "Hoàn thành hướng dẫn"
+msgstr "Tutorial complete"
+
+msgid "Thành Lũy Cuối Cùng"
+msgstr "The Last Citadel"
+
+msgid "Rừng Tre"
+msgstr "Bamboo Forest"
+
+msgid "Núi Tuyết"
+msgstr "Snow Peaks"
+
+msgid "Đầm Lầy"
+msgstr "Swamp"
+
+msgid "Núi Lửa"
+msgstr "Volcano"
+
+msgid "Đầu Làng"
+msgstr "Village Gate"
+
+msgid "Bờ Ruộng"
+msgstr "Field Bank"
+
+msgid "Ngã Ba Đình"
+msgstr "Temple Fork"
+
+msgid "Ao Sen"
+msgstr "Lotus Pond"
+
+msgid "Đồi Rơm"
+msgstr "Haystack Hill"
+
+msgid "Dốc Bậc Thang"
+msgstr "Terrace Slope"
+
+msgid "Xóm Trên"
+msgstr "Upper Hamlet"
+
+msgid "Canh Đêm"
+msgstr "Night Watch"
+
+msgid "Đường Về Thành"
+msgstr "Road to the Citadel"
+
+msgid "Bìa Rừng"
+msgstr "Forest Edge"
+
+msgid "Suối Cạn"
+msgstr "Dry Creek"
+
+msgid "Cầu Tre"
+msgstr "Bamboo Bridge"
+
+msgid "Lối Mòn"
+msgstr "Old Trail"
+
+msgid "Ba Nhịp Cầu"
+msgstr "Three Bridges"
+
+msgid "Rừng Đêm"
+msgstr "Night Forest"
+
+msgid "Bến Vắng"
+msgstr "Empty Wharf"
+
+msgid "Khúc Quanh"
+msgstr "The Bend"
+
+msgid "Đường Thợ Săn"
+msgstr "Hunter's Path"
+
+msgid "Chân Núi"
+msgstr "Foothills"
+
+msgid "Rừng Thông"
+msgstr "Pine Forest"
+
+msgid "Hồ Băng"
+msgstr "Frozen Lake"
+
+msgid "Đèo Gió"
+msgstr "Windy Pass"
+
+msgid "Gọng Kìm Tuyết"
+msgstr "Snow Pincer"
+
+msgid "Đêm Trắng"
+msgstr "White Night"
+
+msgid "Sườn Dốc"
+msgstr "Steep Slope"
+
+msgid "Khe Lạnh"
+msgstr "Cold Ravine"
+
+msgid "Cửa Đèo"
+msgstr "Mouth of the Pass"
+
+msgid "Rừng Đước"
+msgstr "Mangrove"
+
+msgid "ngả phía nam"
+msgstr "the south road"
+
+msgid "Kênh Nước Đen"
+msgstr "Blackwater Canal"
+
+msgid "Bãi Sậy"
+msgstr "Reed Flats"
+
+msgid "Đêm Nước Nổi"
+msgstr "Flood Night"
+
+msgid "lối tắt"
+msgstr "the shortcut"
+
+msgid "đường vòng"
+msgstr "the long way"
+
+msgid "Đồng Tro"
+msgstr "Ash Field"
+
+msgid "Khe Đá"
+msgstr "Stone Gorge"
+
+msgid "Vách Đen"
+msgstr "Black Cliff"
+
+msgid "Sườn Lửa"
+msgstr "Burning Slope"
+
+msgid "%d/%d sao"
+msgstr "%d/%d stars"
+
+msgid "%d %s"
+msgstr "%d x %s"

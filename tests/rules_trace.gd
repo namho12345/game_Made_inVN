@@ -11,6 +11,7 @@ var frame := 0
 
 func _initialize() -> void:
 	load("res://scripts/save.gd").enabled = false
+	load("res://scripts/lang.gd").machine = "vi"
 	for a in OS.get_cmdline_user_args():
 		todo.append(int(a))
 	game = load("res://scenes/main.tscn").instantiate()
