@@ -41,7 +41,7 @@ var game
 var _box: Control
 var _shade: ColorRect
 var _show: Showcase
-## Đang ở màn hình nào: "menu", "levels", "heroes", "towers", "pause", "settings", "confirm", "foes", "feats", "intro", "end", "play", "loading".
+## Đang ở màn hình nào: "menu", "levels", "heroes", "towers", "pause", "settings", "confirm", "foes", "feats", "intro", "unfinished", "end", "play", "loading".
 var page := "loading"
 ## Con quái đang xem trong sổ tay.
 var _foe := ""
@@ -425,6 +425,8 @@ func back() -> bool:
 			_leave_settings()
 		"confirm":
 			show_screen("pause")
+		"unfinished":
+			show_screen("levels")
 		"levels", "heroes", "towers", "foes", "feats", "intro", "end":
 			game.go_screen("menu")
 		_:
@@ -480,10 +482,18 @@ func _main() -> void:
 	_village()
 	_put(Art.Logo.make(game.big), Vector2(36, 24))
 	_put(Art.Post.new(), Vector2(150, 330))
-	var play := _button(Lang.t("Chơi màn %d") % (_newest() + 1), func():
-		game.mode = ""
-		_play(_newest()), "red", 0.0, 30)
-	_put(play, Vector2(52, 254), Vector2(262, 66))
+	var play: Button
+	if game.save.battle.is_empty():
+		play = _button(Lang.t("Chơi màn %d") % (_newest() + 1), func():
+			game.mode = ""
+			_play(_newest()), "red", 0.0, 30)
+		_put(play, Vector2(52, 254), Vector2(262, 66))
+	else:
+		play = _button(Lang.t("Chơi tiếp màn %d") % (game.save.battle_level() + 1), _resume, "red", 0.0, 27)
+		for st in ["normal", "hover", "pressed"]:   # chữ dời lên, nhường chỗ cho dòng ghi đợt
+			play.get_theme_stylebox(st).content_margin_bottom = 24
+		_put(play, Vector2(52, 254), Vector2(262, 66))
+		_put(_label(_battle_line(), 16, CREAM), Vector2(0, 38), Vector2(262, 20), play)
 	for i in BOARDS.size():
 		var q: Array = TABS[i + 1]
 		var r: Rect2 = BOARDS[i][0]
@@ -636,6 +646,8 @@ func _describe(i: int) -> void:
 			rows.append([Lang.t("Đã thắng mức Khó"), 16, HARD])
 		elif game.mode == "hard" and mode_for(i) == "hard":
 			rows.append([Lang.t("Thắng lần đầu: +%d điểm nâng cấp") % game.save.HARD_POINT, 16, BLUE])
+		if game.save.battle_level() == i:
+			rows.append([Lang.t("Đang đánh dở: %s") % _battle_line(), 16, RED])
 		if game.save.best_of(i) > 0:
 			rows.append([Lang.t("Kỷ lục Vô tận: đợt %d") % game.save.best_of(i), 16, INK])
 	for q in rows:
@@ -838,6 +850,9 @@ func mode_for(i: int) -> String:
 
 ## Vào màn i với hai tướng đang chọn. Lần đầu tới một vùng thì hiện lời mở đầu trước.
 func _play(i: int) -> void:
+	if not game.save.battle.is_empty():
+		_unfinished(i)
+		return
 	game.mode = mode_for(i)
 	var r: int = Levels.get_level(i).region
 	if r < STORY.size() and not game.save.been_to(r):
@@ -1178,20 +1193,53 @@ func _intro(i: int) -> void:
 	_focus(go)
 
 
+## Ván đang dở tới đâu, ví dụ "Đợt 3/10, Khó".
+func _battle_line() -> String:
+	var q: Dictionary = game.save.battle
+	var all: int = Levels.get_level(game.save.battle_level()).waves.size()
+	match q.mode:
+		"endless":
+			return "%s, %s" % [Lang.t("Đợt %d") % q.game.wave, Lang.t("Vô tận")]
+		"hard":
+			return "%s, %s" % [Lang.t("Đợt %d/%d") % [q.game.wave, all], Lang.t("Khó")]
+	return Lang.t("Đợt %d/%d") % [q.game.wave, all]
+
+
+## Muốn vào màn i mà còn một ván đang dở: chỉ giữ được một ván nên phải chọn.
+func _unfinished(i: int) -> void:
+	page = "unfinished"
+	_clear(-1.0)
+	_put(Art.Leaf.make(TINT.intro, 0), Vector2.ZERO)
+	var at: int = game.save.battle_level()
+	var go := _button(Lang.t("Chơi tiếp màn %d") % (at + 1), _resume, "red", 300.0, 24)
+	_panel([_label(_battle_line(), 19), go, _button(Lang.t("Bỏ ván đó, chơi màn %d") % (i + 1), func():
+		game.save.drop_battle()
+		_play(i), "plank", 300.0), _button(Lang.t("Hủy"), back, "sheet", 300.0)], 400.0, 12, Lang.t("Màn %d đang đánh dở") % (at + 1))
+	_focus(go)
+
+
+func _resume() -> void:
+	_enter(game.save.battle_level(), game.resume_level)
+
+
 func _start(i: int) -> void:
+	_enter(i, game.start_level.bind(i))
+
+
+func _enter(i: int, act: Callable) -> void:
 	var m := Levels.get_level(i)
 	_region = m.region
 	_loading("%d. %s" % [m.num, Lang.t(m.name)], Lang.t("Đang tải...") + ("" if Levels.rules(m).is_empty() else "\n\n" + ". ".join(Levels.rules(m))))
 	await get_tree().process_frame
 	await get_tree().process_frame
-	game.start_level(i)
+	act.call()
 
 
 func _pause() -> void:
 	_clear(0.5)
 	var go := _button(Lang.t("Chơi tiếp"), game.toggle_pause, "red", 260.0, 24)
 	_panel([go, _button(Lang.t("Chơi lại từ đầu"), _ask.bind(Lang.t("Chơi lại từ đầu?"), Lang.t("Chơi lại"), _replay)), _button(Lang.t("Cài đặt"), _settings),
-		_button(Lang.t("Về trang chính"), _ask.bind(Lang.t("Thoát màn này?"), Lang.t("Thoát"), func(): game.go_screen("menu"))), Art.Rule.make(320),
+		_button(Lang.t("Lưu, về trang chính"), func(): game.go_screen("menu")), Art.Rule.make(320),
 		_label(Lang.t("Chụm hai ngón tay: phóng to    Kéo: di chuyển") if game.touch else Lang.t("Lăn chuột: phóng to    Kéo chuột: di chuyển\n1-6: tướng và chiêu    F: tốc độ    F11: toàn màn hình"), 15, SOFT)], 380.0, 12, Lang.t("Tạm dừng"))
 	_focus(go)
 
@@ -1217,6 +1265,7 @@ func _leave_settings() -> void:
 
 
 func _replay() -> void:
+	game.save.drop_battle()
 	game.new_game()
 	show_screen("play")
 
@@ -1273,9 +1322,10 @@ func _settings() -> void:
 			[Lang.t("Đồ hoạ chất lượng cao"), sv.sharp, func(on: bool):
 				sv.sharp = on
 				game.set_sharp(on)],
+			[Lang.t("60 hình/giây (máy nóng hơn)"), sv.smooth, func(on: bool): sv.smooth = on],
 			[Lang.t("Toàn màn hình (F11)"), sv.full, func(on: bool): game.set_full(on)],
 			[Lang.t("Hướng dẫn ở màn 1"), not sv.taught, func(on: bool): sv.taught = not on]]:
-		if game.phone and q[0] == Lang.t("Toàn màn hình (F11)"):   # điện thoại lúc nào cũng toàn màn hình
+		if q[0] == (Lang.t("Toàn màn hình (F11)") if game.phone else Lang.t("60 hình/giây (máy nóng hơn)")):   # điện thoại lúc nào cũng toàn màn hình, máy bàn thì chạy theo màn hình
 			continue
 		var c := CheckButton.new()
 		c.text = q[0]

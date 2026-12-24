@@ -56,6 +56,13 @@ static var _windy: Array[ShaderMaterial] = []   # vật liệu biết đung đư
 ## Phần màn hình thừa ra mỗi bên khung 960×640 (game.gd đặt).
 static var pad := Vector2.ZERO
 
+## Điện thoại: dựng mô hình và mặt đất bản nhẹ (xem mesh_kit.gd). fine: đang dựng hình to cho các trang ngoài trận, vẫn lấy bản đủ.
+static var lite := false
+static var fine := false
+## Hào quang quanh chỗ sáng: phải vẽ lại cả khung hình nhiều lượt, điện thoại chỉ bật khi chọn đồ hoạ cao.
+static var glow := true
+var _env: Environment
+
 var level := 0
 var map: Dictionary
 var cam: Camera3D
@@ -124,9 +131,14 @@ static func living() -> ShaderMaterial:
 
 ## Dựng mô hình một lần rồi dùng lại. fn(kit) thêm hình vào kit.
 static func model(key: String, fn: Callable, wind := 0.0, seed_value := 1) -> ArrayMesh:
+	var thin := lite and not fine
+	if thin:
+		key += "/nhe"
 	if not _meshes.has(key):
 		var k := Kit.new(seed_value)
+		Kit.lite = thin
 		fn.call(k)
+		Kit.lite = false
 		_meshes[key] = k.mesh(toon(wind), false, leafy(wind) if not k.leaf_v.is_empty() else null)
 		if k.leaf_v.size() > 200:
 			_shades[_meshes[key]] = k.shade_mesh(toon(wind), leafy(wind))
@@ -336,7 +348,8 @@ func _lights() -> void:
 	env.fog_depth_begin = 39.0
 	env.fog_depth_end = 60.0
 	env.fog_density = 0.85
-	env.glow_enabled = true
+	env.glow_enabled = glow
+	_env = env
 	env.glow_intensity = 0.55
 	env.glow_bloom = 0.02
 	env.glow_hdr_threshold = 1.15
@@ -346,6 +359,12 @@ func _lights() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+
+
+func set_glow(on: bool) -> void:
+	glow = on
+	if _env != null:
+		_env.glow_enabled = on
 
 
 func _params(m: ShaderMaterial) -> void:
@@ -401,7 +420,7 @@ func _bake_view(size: Vector2i, shader_path: String) -> SubViewport:
 func _bake() -> void:
 	if not _bakes.has(level):
 		var a := _bake_view(HRES, "res://shaders/terrain_height.gdshader")
-		var b := _bake_view(Vector2i(2960, 2720), "res://shaders/terrain_color.gdshader")
+		var b := _bake_view(Vector2i(2960, 2720) if not lite else Vector2i(2220, 2040), "res://shaders/terrain_color.gdshader")
 		for i in 3:
 			await RenderingServer.frame_post_draw
 		var raw := a.get_texture().get_image()
@@ -447,8 +466,8 @@ func _bake() -> void:
 func _terrain() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = REGION.size * PX
-	pm.subdivide_width = 270
-	pm.subdivide_depth = 250
+	pm.subdivide_width = 270 if not lite else 120
+	pm.subdivide_depth = 250 if not lite else 110
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/terrain.gdshader")
 	mat.set_shader_parameter("height_map", _bakes[level].ht)

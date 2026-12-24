@@ -119,6 +119,8 @@ func _process(_delta: float) -> bool:
 				game.go_screen(name[0])
 				_check(game.menus.page == name[0] and game.screen == name[0], "tab %s phải mở được" % name[1])
 			_check(game.menus.back() and game.screen == "menu", "Esc ở tab cài đặt phải về trang chính")
+			_check(game.save.battle_level() == lv, "rời trận đang đánh thì ván phải được giữ")
+			game.save.drop_battle()   # thắng thật thì ván đã được bỏ rồi, ở đây chỉ hiện bảng thắng
 			game.menus.show_end(true, 3)
 			var next: Array = game.menus._box.find_children("*", "Button", true, false).filter(func(b): return not _dying(b))
 			_check(next.size() == 1, "thắng thì chỉ có một nút, đang có %s" % [next.map(func(b): return b.text)])
@@ -184,6 +186,7 @@ func _menus_fit() -> void:
 
 func _full_run() -> void:
 	var g = game
+	seed(1)   # ván nào cũng như nhau, kẻo lâu lâu xui một lần lại báo hỏng oan
 	g.gold = 99999
 	var kinds: Array = g.map.towers
 	var nk := kinds.size()
@@ -346,6 +349,7 @@ func _saved_ranks(sv) -> void:
 	_check(again.ranks.is_empty() and again.perks.is_empty() and again.points() == 1, "tệp ghi quá số điểm thì trả lại hết điểm")
 	sv.stars = most
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.path + ".truoc"))
 	Save.path = old
 	Save.enabled = false
 
@@ -996,6 +1000,7 @@ func _old_saves() -> void:
 	_check(FileAccess.file_exists(Save.path + ".hong"), "tệp hỏng phải được giữ lại một bản")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.path + ".hong"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.path + ".truoc"))
 	Save.path = old
 	Save.enabled = false
 	print("SAVES ok")

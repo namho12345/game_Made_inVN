@@ -1,6 +1,6 @@
 extends SceneTree
 ## Kiểm tra bản điện thoại, tablet: màn hình đủ tỉ lệ thì nút vẫn nằm trong tầm nhìn và bấm trúng, chạm lần đầu xem lần hai làm,
-## hai ngón thu phóng, nút Back.
+## hai ngón thu phóng, nút Back, giới hạn số hình mỗi giây cho đỡ nóng máy.
 ##   godot --headless --path . --script res://tests/touch_check.gd
 
 const Data = preload("res://scripts/data.gd")
@@ -52,11 +52,29 @@ func _process(_d: float) -> bool:
 		_taps()
 		_fingers()
 		_back()
+		_pace()
 		fails += errors.n
 		print("TOUCH_DONE fails=%d" % fails)
 		quit(1 if fails > 0 else 0)
 		return true
 	return false
+
+
+## Máy bàn chạy theo màn hình; điện thoại 30, bật cho mượt thì 60, đang tạm dừng thì vẽ thưa hẳn.
+func _pace() -> void:
+	var g = game
+	var was := Engine.max_fps
+	g.start_level(0)
+	g._process(0.0)
+	_check(Engine.max_fps == was, "máy bàn thì không được giới hạn số hình")
+	g.phone = true
+	for q in [[false, false, 30], [true, false, 60], [true, true, 20], [false, true, 20], [false, false, 30]]:
+		g.save.smooth = q[0]
+		g.paused = q[1]
+		g._process(0.0)
+		_check(Engine.max_fps == q[2], "điện thoại, mượt %s, tạm dừng %s: phải là %d hình/giây, đang là %d" % [q[0], q[1], q[2], Engine.max_fps])
+	g.phone = false
+	Engine.max_fps = was
 
 
 func _screen(size: Vector2i, who: String) -> void:

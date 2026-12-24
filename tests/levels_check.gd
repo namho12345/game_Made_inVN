@@ -170,5 +170,6 @@ func _saves() -> void:
 	_check(again.stars_of(4) == 2 and again.stars_of(9) == 3 and again.last_level == 4 and again.heroes == ["nguyet", "phong"], "lưu rồi đọc lại phải y nguyên")
 	_check(again.hard_won(9) and not again.hard_won(4) and again.best_of(9) == 14 and again.seen.has("orc") and again.full, "mức Khó, kỷ lục, sổ tay phải được lưu")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_FILE))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_FILE + ".truoc"))
 	Save.enabled = false
 	_check(Save.new().open_count() == 1 and not Save.new().taught, "người chơi mới chỉ mở màn 1 và được dạy")

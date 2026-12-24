@@ -6,13 +6,13 @@ Game thủ thành 3D góc nhìn nghiêng: 40 màn chơi trên 5 vùng đất, 5 
 **[Tải game cho Windows](https://github.com/namho12345/game_Made_inVN/releases/latest/download/ThanhLuyCuoiCung-windows.zip)**, giải nén rồi bấm đúp `ThanhLuyCuoiCung.exe`. Cần Windows 64-bit, không cần cài Godot.
 Nếu Windows hiện cảnh báo SmartScreen (do file chưa có chữ ký số), bấm **More info** → **Run anyway**.
 
-**Điện thoại, tablet Android** (Android 7 trở lên, máy có Vulkan): chép `ThanhLuyCuoiCung.apk` vào máy rồi bấm để cài, cho phép cài ứng dụng không rõ nguồn khi được hỏi. Cách đóng gói ở mục Xuất bản Android.
+**Điện thoại, tablet Android** (Android 7 trở lên, máy có Vulkan): chép `ThanhLuyCuoiCung.apk` vào máy rồi bấm để cài, cho phép cài ứng dụng không rõ nguồn khi được hỏi. Cách đóng gói ở mục Xuất bản Android. Trên điện thoại, game vẽ 30 hình/giây cho máy mát và đỡ tốn pin; muốn mượt hơn thì vào Cài đặt bật **60 hình/giây**.
 
 **Ngôn ngữ:** tiếng Việt và tiếng Anh, cả chữ lẫn giọng hô. Mặc định theo ngôn ngữ của máy, đổi trong **Cài đặt**.
 
 Muốn xem thử mọi màn và tướng mà không phải mở khoá: chạy `ThanhLuyCuoiCung.exe -- --mo-het` (không ghi đè tiến trình). Thêm `--nhieu-vang` để có sẵn 9999 vàng, `--man=10` để vào thẳng màn 10.
 
-Tiến trình lưu ở `%APPDATA%/Godot/app_userdata/Thành Lũy Cuối Cùng/save.cfg`.
+Tiến trình lưu ở `%APPDATA%/Godot/app_userdata/Thành Lũy Cuối Cùng/save.cfg`. Đang đánh dở mà thoát, tắt game hay chuyển app thì ván đó được giữ nguyên trong `save_van.dat`, trang chính có nút **Chơi tiếp**; mỗi lúc giữ một ván. Tệp tiến trình hỏng thì game tự lấy lại bản của lần mở trước (`save.cfg.truoc`).
 
 | Thao tác | Tác dụng |
 |---|---|
@@ -119,6 +119,7 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/feats.gd`, `toast.gd` | Danh sách thành tựu, tiến độ, điểm thưởng / thông báo khi đạt |
 | `scripts/lang.gd`, `lang/en.po` | Chọn ngôn ngữ / bản dịch tiếng Anh |
 | `scripts/save.gd` | Lưu sao, kỷ lục, thành tựu, tướng đã chọn và cài đặt; tính điểm nâng cấp |
+| `scripts/keep.gd` | Chụp và bày lại ván đang đánh dở. Biến mới của trụ, quái, quân được chép tự động; đổi luật tới mức ván cũ không chơi tiếp được thì tăng `VERSION` |
 | `scripts/guide.gd` | Hướng dẫn từng bước ở màn 1 |
 | `scripts/view/view3d.gd` | Địa hình, cây cối, máy quay, đổi toạ độ |
 | `scripts/view/stage.gd` | Bám theo ván chơi để dựng nhân vật, tháp, đạn, vòng tầm bắn |
@@ -182,8 +183,10 @@ godot --headless --path . --script res://tests/levels_check.gd
 godot --headless --path . --script res://tests/audio_check.gd
 godot --headless --path . --script res://tests/lang_check.gd       (bản dịch, đổi ngôn ngữ)
 godot --headless --path . --script res://tests/touch_check.gd      (chạm tay, các cỡ màn hình điện thoại và tablet)
+godot --headless --path . --script res://tests/save_check.gd       (lưu ván đang đánh, tệp hỏng)
 godot --path . --fixed-fps 60 --script res://tests/view_check.gd -- 0      (phần hình, mở cửa sổ khoảng nửa phút)
 godot --path . --script res://tests/screenshot.gd -- anh.png 9
+godot --path . --resolution 2400x1080 --script res://tests/cost.gd -- 13      (cấu hình điện thoại: từng phần của khung hình tốn bao nhiêu GPU)
 ```
 
 ## Xuất lại file .exe
@@ -199,6 +202,8 @@ GODOT_ANDROID_KEYSTORE_RELEASE_PATH=... GODOT_ANDROID_KEYSTORE_RELEASE_USER=... 
 godot --headless --path . --export-release "Android" build/ThanhLuyCuoiCung.apk
 ```
 Bản mới phải ký cùng một khóa với bản cũ thì mới cài đè được, và mỗi lần phát hành nhớ tăng `version/code` trong `export_presets.cfg`. Bộ điều nhịp khung hình của Godot (Swappy) đang tắt vì bật lên thì máy ảo Android đen màn hình.
+
+Điện thoại nóng chủ yếu vì phần vẽ, nên bản Android dựng cây cối, trụ, mặt đất bằng mô hình bản nhẹ (`View3D.lite`, `mesh_kit.gd`), bỏ hào quang và lớp làm nét, giới hạn số hình (`pace()` trong `game.gd`). Bản máy bàn không đổi. Thêm mô hình mới thì xem lại số tam giác bằng `tests/cost.gd`.
 
 ## Phông chữ
 Tên và tiêu đề: Protest Riot. Chữ thường: Alegreya Sans Bold. Cả hai theo giấy phép SIL Open Font License 1.1, bản đầy đủ trong `fonts/`.

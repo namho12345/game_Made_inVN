@@ -145,14 +145,15 @@ static func bamboo(k: Kit) -> void:
 		var lean := b.normalized() * k.rnd(0.25, 0.75)
 		var col := k.jit(Color("#8ea348") if i % 3 else Color("#b09f58"), 0.12)
 		var prev := b
-		var n := 9
+		var n := 9 if not Kit.lite else 5
 		for s in n:
 			var t := float(s + 1) / n
 			var q := b + Vector3(0, h * (t - 0.16 * pow(t, 4.0)), 0) + lean * pow(t, 2.2)
 			k.rod(prev, q, 0.030 * (1.0 - t * 0.6), 0.029 * (1.0 - t * 0.65), col, 6)
-			k.rod(q - Vector3(0, 0.008, 0), q + Vector3(0, 0.008, 0), 0.035 * (1.0 - t * 0.6), 0.035 * (1.0 - t * 0.6), col.lightened(0.25), 6)
-			if s > 3:
-				for z in 2 if s > 5 else 1:
+			if not Kit.lite:
+				k.rod(q - Vector3(0, 0.008, 0), q + Vector3(0, 0.008, 0), 0.035 * (1.0 - t * 0.6), 0.035 * (1.0 - t * 0.6), col.lightened(0.25), 6)
+			if t > 0.4:
+				for z in ((2 if s > 5 else 1) if not Kit.lite else 3):
 					var y := k.rnd(0, TAU)
 					var d := (Vector3(cos(y), k.rnd(-0.25, 0.5), sin(y)) + lean * 0.6).normalized()
 					var w := d.cross(Vector3.UP).normalized().rotated(d, k.rnd(-0.7, 0.7))
@@ -251,6 +252,14 @@ static func tuft(k: Kit, base: Color, flower := Color(0, 0, 0, 0)) -> void:
 		for i in 3:
 			var p := Vector3(k.rnd(-0.09, 0.09), k.rnd(0.13, 0.2), k.rnd(-0.09, 0.09))
 			k.rod(Vector3(p.x * 0.3, 0, p.z * 0.3), p, 0.006, 0.005, base, 3)
+			if Kit.lite:
+				for z in 5:
+					var d := Vector3.RIGHT.rotated(Vector3.UP, TAU * z / 5.0)
+					var w := d.rotated(Vector3.UP, 0.62)
+					var w2 := d.rotated(Vector3.UP, -0.62)
+					k.quad(p, p + w * 0.03, p + d * 0.046, p + w2 * 0.03, k.jit(flower, 0.06), p - Vector3.UP)
+				k.quad(p + Vector3(-0.013, 0.012, 0), p + Vector3(0, 0.012, 0.013), p + Vector3(0.013, 0.012, 0), p + Vector3(0, 0.012, -0.013), Color("#f0c04a"), p - Vector3.UP)
+				continue
 			for z in 5:
 				var a := TAU * z / 5.0
 				k.ball(p + Vector3(cos(a) * 0.026, 0, sin(a) * 0.026), Vector3(0.02, 0.012, 0.02), k.jit(flower, 0.06), 5)

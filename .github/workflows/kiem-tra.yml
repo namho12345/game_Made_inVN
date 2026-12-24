@@ -29,7 +29,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/log"
           run() { timeout 300 "$BIN" --headless --audio-driver Dummy --path . --script "res://tests/$2.gd" -- $3 > "$RUNNER_TEMP/log/$1.log" 2>&1 || echo "$1" >> "$RUNNER_TEMP/hong"; }
           export -f run
-          { echo "levels levels_check"; echo "audio audio_check"; echo "lang lang_check"; echo "touch touch_check"; for i in $(seq 0 39); do echo "smoke_$i smoke $i"; done; } | xargs -P 4 -L 1 bash -c 'run "$@"' _
+          { echo "levels levels_check"; echo "audio audio_check"; echo "lang lang_check"; echo "touch touch_check"; echo "save save_check"; for i in $(seq 0 39); do echo "smoke_$i smoke $i"; done; } | xargs -P 4 -L 1 bash -c 'run "$@"' _
           grep -hE "_DONE|_READY|HỎNG|SCRIPT ERROR" "$RUNNER_TEMP"/log/*.log || true
           if [ -f "$RUNNER_TEMP/hong" ]; then echo "::error::Bài hỏng: $(sort "$RUNNER_TEMP/hong" | tr '\n' ' ')"; exit 1; fi
 

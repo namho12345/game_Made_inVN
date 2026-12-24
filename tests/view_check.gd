@@ -64,7 +64,7 @@ func _run() -> void:
 			game.save.stars["__thu%d" % s] = 999
 		game.start_level(lv)
 		await _ready_level()
-		for part in ["_sharp", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_aid", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_dice", "_soak"]:
+		for part in ["_sharp", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_aid", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_resume", "_dice", "_soak"]:
 			var t0 := Time.get_ticks_msec()
 			var e0 := errors.n
 			await call(part)
@@ -510,6 +510,45 @@ func _travel() -> void:
 		await _ready_level()
 		_check(game.level == to and _shown() == game.heroes.size() and game.stage.is_inside_tree(), "màn mới chỉ có hai tướng")
 		await _frames(30)
+
+
+## Mở lại ván đánh dở: ai đứng đâu vẫn ở đó, không trồi lên hay chạy ra lại, tướng ngất thì đang nằm, trùm không gầm lại.
+func _resume() -> void:
+	_board()
+	for i in 3:
+		game.build(game.slots[i], ["archer", "barracks", "archer"][i])
+	var foes := []
+	for k in ["orc", "wolf", "bat", "chief", "goblin"]:
+		foes.append(_foe(k, 120.0 + foes.size() * 45.0))
+	foes[3].hp = foes[3].max_hp * 0.4
+	foes[3].hurt(1.0, "true")
+	game.slots[0].tower.freeze(8.0, "ice")
+	await _frames(40)
+	game.heroes[1].hurt(1e6)
+	await _frames(40)
+	var n: int = game.enemies.size()
+	_check(game.heroes[1].dead and n >= 4, "phải còn quái và có tướng ngất để thử, đang có %d quái" % n)
+	game.toggle_pause()
+	game.go_screen("menu")
+	await _frames(3)
+	_check(_shown() == game.heroes.size(), "về trang chính thì chỉ còn hai tướng")
+	game.resume_level()
+	await _frames(2)
+	_check(game.screen == "play" and game._ready_t > 0.0 and game.enemies.size() == n, "mở lại phải đủ quái")
+	for e in game.enemies:
+		_check(_rec(e) != null and _rec(e).a._come == "", "%s phải đứng sẵn đó" % e.kind)
+		_check(e.rage == null or _rec(e).rage == e.rage.n, "trùm không được gầm lại")
+	_check(_rec(game.heroes[1]) != null and _rec(game.heroes[1]).a.fainted, "tướng ngất thì phải đang nằm")
+	for tw in game.towers:
+		_check(game.stage._towers[tw.get_instance_id()].born == 1.0, "trụ phải xây xong rồi")
+	_check(game.stage._shells.size() == 1 and game.stage._shells.values()[0].scale.y == 1.0, "trụ đang đóng băng thì phải còn nguyên khối băng")
+	var at: Array = game.enemies.map(func(e): return e.position)
+	await _frames(60)
+	_check(at == game.enemies.map(func(e): return e.position), "mấy giây đầu quái phải đứng yên")
+	game.heroes[1].respawn = 0.5
+	await _frames(200)
+	_check(not game.heroes[1].dead and not _rec(game.heroes[1]).a.fainted, "tướng phải tỉnh lại được")
+	game.save.drop_battle()
 
 
 ## Có vẽ hay không vẽ thì diễn biến ván chơi cũng phải y hệt: phần hình không được xin số ngẫu nhiên chung.

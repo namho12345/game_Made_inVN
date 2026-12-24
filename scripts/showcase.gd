@@ -112,7 +112,9 @@ func _actor(key: String, at: Vector3, face: float, scl: float) -> void:
 
 func _thing(key: String, fn: Callable, at: Vector3, yaw := 0.0, scl := 1.0, wind := 0.0, seed_value := 1) -> void:
 	var m := MeshInstance3D.new()
+	V.fine = true
 	m.mesh = V.model(key, fn, wind, seed_value)
+	V.fine = false
 	m.position = at
 	m.rotation.y = yaw
 	m.scale = Vector3.ONE * scl
@@ -153,7 +155,9 @@ func tower(kind: String, look: int, area: Vector2, px: float) -> void:
 	if not _open("tower%s%d" % [kind, look], area, px):
 		return
 	_camera(Vector3(0, 4.1, 9.0), Vector3(0, 1.10, 0), 18.0)
+	V.fine = true
 	var t: Node3D = Towers.build(kind, look)
+	V.fine = false
 	_root.add_child(t)
 	t.rotation.y = -0.35
 	t.scale = Vector3.ONE * AID.get(kind, 1.0)

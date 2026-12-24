@@ -936,9 +936,6 @@ msgstr "Play again"
 msgid "Về trang chính"
 msgstr "Main menu"
 
-msgid "Thoát màn này?"
-msgstr "Leave this level?"
-
 msgid "Chụm hai ngón tay: phóng to    Kéo: di chuyển"
 msgstr "Pinch: zoom    Drag: move"
 
@@ -1241,3 +1238,24 @@ msgstr "%d/%d stars"
 
 msgid "%d %s"
 msgstr "%d x %s"
+
+msgid "60 hình/giây (máy nóng hơn)"
+msgstr "60 FPS (runs hotter)"
+
+msgid "Đánh tiếp sau %d giây"
+msgstr "Resuming in %d"
+
+msgid "Chơi tiếp màn %d"
+msgstr "Resume level %d"
+
+msgid "Đang đánh dở: %s"
+msgstr "Unfinished battle: %s"
+
+msgid "Bỏ ván đó, chơi màn %d"
+msgstr "Drop it, play level %d"
+
+msgid "Màn %d đang đánh dở"
+msgstr "Level %d is unfinished"
+
+msgid "Lưu, về trang chính"
+msgstr "Save and go to menu"

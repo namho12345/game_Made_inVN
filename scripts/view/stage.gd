@@ -89,6 +89,8 @@ var _t := 0.0
 var _flag: Node3D
 ## Chỗ đầu từng tướng khi nằm ngất: id thực thể → vị trí 3D.
 var heads := {}
+## Đang bày lại ván đánh dở: ai cũng đã đứng sẵn, trụ đã xây xong, không diễn cảnh xuất hiện.
+var _still := false
 
 
 func clear() -> void:
@@ -113,6 +115,21 @@ func clear() -> void:
 	_lost.clear()
 	trails.clear()
 	heads.clear()
+
+
+## Bày hình của ván vừa mở lại (keep.gd).
+func restore() -> void:
+	if _headless:
+		return
+	var down: Array = game.heroes.filter(func(h): return h.dead)
+	for h in down:   # phải có người đứng đó thì mới cho nằm xuống được
+		h.dead = false
+	_still = true
+	sync(0.0)
+	_still = false
+	for h in down:
+		h.dead = true
+		_fall(_actors[h.get_instance_id()])
 
 
 ## Đạn đã nổ / trúng đích: bỏ hình.
@@ -156,7 +173,7 @@ func _spawn(id: int, o, at: Vector2, face: float, size: float, how: String) -> R
 	a.setup(o.look(), game.view.at(at), face)
 	a.floor_at = game.view.ground
 	a.scl *= size
-	a.appear(how)
+	a.appear(how if not _still else "")
 	var r := Rec.new()
 	r.a = a
 	r.last = at
@@ -184,6 +201,8 @@ func _spawn_enemy(id: int, e) -> Rec:
 	r.up = e.up()
 	r.name = e.def.name
 	r.bursts = e.def.has("split")
+	if _still and e.rage != null:
+		r.rage = e.rage.n
 	return r
 
 
@@ -574,9 +593,10 @@ func _sync_towers(dt: float) -> void:
 			if r != null:
 				old = 0.2
 				r.n.queue_free()
-			game.fx.debris(tw.position, tw.kind != "mage" and tw.look() < 2, 8 if r == null else 16)
+			if not _still:
+				game.fx.debris(tw.position, tw.kind != "mage" and tw.look() < 2, 8 if r == null else 16)
 			r = _make_tower(tw)
-			r.born = old
+			r.born = old if not _still else 1.0
 			_towers[id] = r
 		r.born = minf(1.0, r.born + dt * 2.6)
 		var k: float = r.born
@@ -602,7 +622,7 @@ func _sync_shells(dt: float) -> void:
 			if n == null:
 				n = _make_shell(tw.frozen_by)
 				n.position = game.view.at(tw.position, 0.02)
-				n.scale = Vector3(1.0, 0.05, 1.0)
+				n.scale = Vector3(1.0, 0.05 if not _still else 1.0, 1.0)
 				_shells[id] = n
 			n.scale.y = minf(1.0, n.scale.y + dt * 5.0)
 			var left: float = tw.frozen_t

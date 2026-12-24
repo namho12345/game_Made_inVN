@@ -5,6 +5,10 @@ extends RefCounted
 ## Màu nào là kim loại (và bóng tới mức nào). Đỉnh mang đúng màu này sẽ có ánh kim, xem shaders/toon.gdshader.
 const METAL := {Color("#f0c04a"): 1.0, Color("#c3ccd6"): 0.9, Color("#dfe5ec"): 0.9, Color("#6a6f7a"): 0.6}
 
+## Bản nhẹ cho điện thoại (View3D.model bật lên lúc dựng): bớt cạnh ống tròn, bỏ vát cạnh khối nhỏ, ngói và rạ to hơn một chút.
+## Trên màn điện thoại một cây chỉ cao vài chục điểm ảnh nên nhìn không khác, mà nhẹ hơn mấy lần.
+static var lite := false
+
 var v := PackedVector3Array()
 var n := PackedVector3Array()
 var c := PackedColorArray()
@@ -111,6 +115,8 @@ func frond(pts: Array, half: float, cell: int, sag: float, col: Color) -> void:
 ## Hộp vát cạnh. at = tâm.
 func box(at: Vector3, size: Vector3, col: Color, bevel := 0.02, taper := 1.0) -> void:
 	var h := size / 2.0
+	if lite and minf(size.x, minf(size.y, size.z)) < 0.16:
+		bevel = 0.0
 	var b := minf(bevel, minf(h.x, minf(h.y, h.z)) * 0.8)
 	var p := func(sx: float, sy: float, sz: float, ax: int) -> Vector3:
 		var q := Vector3(sx * (h.x - b), sy * (h.y - b), sz * (h.z - b))
@@ -137,6 +143,9 @@ func box(at: Vector3, size: Vector3, col: Color, bevel := 0.02, taper := 1.0) ->
 
 ## Thanh tròn từ a tới b, hai đầu bán kính ra, rb.
 func rod(a: Vector3, b: Vector3, ra: float, rb: float, col: Color, seg := 8, col_b := Color(0, 0, 0, 0)) -> void:
+	if lite:
+		seg = maxi(3, ceili(seg * 0.6))
+	var cap := 0.004 if not lite else 0.03   # đầu ống mảnh thì khỏi bịt
 	var cb := col_b if col_b != Color(0, 0, 0, 0) else col
 	var d := (b - a).normalized()
 	var u := d.cross(Vector3.RIGHT if absf(d.x) < 0.9 else Vector3.UP).normalized()
@@ -153,9 +162,9 @@ func rod(a: Vector3, b: Vector3, ra: float, rb: float, col: Color, seg := 8, col
 		_put(a + n0 * ra, n0 + k, col)
 		_put(b + n1 * rb, n1 + k, cb)
 		_put(a + n1 * ra, n1 + k, col)
-		if ra > 0.004:
+		if ra > cap:
 			tri(a, a + n0 * ra, a + n1 * ra, col, b)
-		if rb > 0.004:
+		if rb > cap:
 			tri(b, b + n0 * rb, b + n1 * rb, cb, a)
 
 
@@ -183,6 +192,8 @@ func hang(from: int, top: float, bottom: float, soft := 1.0) -> void:
 
 ## Tiện tròn quanh trục Y: prof = [[bán kính, y, màu], ...]
 func lathe(at: Vector3, prof: Array, seg := 16, flat := false, spin := 0.0) -> void:
+	if lite and seg > 8:
+		seg = maxi(8, ceili(seg * 0.7))
 	for i in prof.size() - 1:
 		var r0: float = prof[i][0]
 		var r1: float = prof[i + 1][0]
@@ -211,7 +222,9 @@ func lathe(at: Vector3, prof: Array, seg := 16, flat := false, spin := 0.0) -> v
 
 ## Khối cầu dẹt; lump > 0 thì gồ ghề (đá, tán lá). top = màu phía trên.
 func ball(at: Vector3, r: Vector3, col: Color, seg := 10, lump := 0.0, top := Color(0, 0, 0, 0), flat := false) -> void:
-	var rings := maxi(4, seg / 2 + 1)
+	if lite:
+		seg = maxi(4, ceili(seg * 0.65))
+	var rings := maxi(4 if not lite else 3, seg / 2 + 1)
 	var pts := []
 	var ph := rng.randf() * 50.0
 	for i in rings + 1:
@@ -249,7 +262,9 @@ func ball(at: Vector3, r: Vector3, col: Color, seg := 10, lump := 0.0, top := Co
 ## Mái dốc lợp ngói âm dương, góc mái cong lên. half = nửa cạnh dưới, top = nửa cạnh trên.
 ## sides: các phía có mái (0 trước, 2 sau, 1 và 3 là hai đầu hồi).
 func tile_roof(y0: float, y1: float, half: Vector2, top: Vector2, col: Color, curl := 0.12, pitch := 0.085, trim := Color("#f0c04a"), sides := [0, 1, 2, 3]) -> void:
-	var rows := maxi(3, int((half - top).length() / 0.11))
+	if lite:
+		pitch *= 1.4
+	var rows := maxi(3, int((half - top).length() / (0.11 if not lite else 0.15)))
 	for side: int in sides:
 		var turned := side % 2 == 1
 		var hw := half.y if turned else half.x
@@ -315,7 +330,7 @@ func thatch(y0: float, y1: float, half: Vector2, top: Vector2, col: Color, layer
 			push(Vector3.ZERO, Vector3(0, PI / 2.0 * side, 0))
 			var w0 := lerpf(tw, hw, k0)
 			var w1 := lerpf(tw, hw, k1)
-			var cnt := maxi(3, int(w1 * 2.0 / 0.055))
+			var cnt := maxi(3, int(w1 * 2.0 / (0.055 if not lite else 0.085)))
 			var puff := 0.05
 			for i in cnt:
 				var u0 := -1.0 + 2.0 * i / cnt

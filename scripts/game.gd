@@ -27,12 +27,15 @@ const Stats = preload("res://scripts/stats.gd")
 const Feats = preload("res://scripts/feats.gd")
 const Toast = preload("res://scripts/toast.gd")
 const Rage = preload("res://scripts/rage.gd")
+const Keep = preload("res://scripts/keep.gd")
 
 ## Cách chơi một màn: thường, Khó (quái trâu hơn, ít vàng hơn), Vô tận (giữ được bao nhiêu đợt thì giữ).
 const HARD_HP := 1.2
 const HARD_GOLD := 0.9
 ## Vô tận: sau các đợt có sẵn, mỗi đợt thêm quái trâu lên bấy nhiêu lần.
 const ENDLESS_HP := 1.08
+## Mở lại ván đang đánh dở thì cho nhìn lại thế trận từng này giây rồi quái mới đi tiếp.
+const READY := 3.0
 
 ## "menu" | "levels" | "heroes" | "play"
 var screen := "menu"
@@ -113,6 +116,7 @@ var _hover_key = null
 var _press := Vector2.INF
 var _dragging := false
 var _end_t := 0.0
+var _ready_t := 0.0
 ## Chạy trên điện thoại, tablet. touch: đang chơi bằng ngón tay (PC có màn cảm ứng cũng tính), khi đó không có chuyện rê chuột.
 var phone := OS.has_feature("mobile")
 var touch := phone
@@ -134,7 +138,9 @@ var _calm := false
 func _ready() -> void:
 	randomize()
 	if phone:
-		Engine.max_fps = 60   # màn 90, 120 Hz mà vẽ hết cỡ thì nóng máy, tốn pin
+		View3D.lite = true
+		get_viewport().mesh_lod_threshold = 11.0   # nhân vật có sẵn bản ít tam giác, trên màn nhỏ dùng nó sớm hơn
+		Engine.physics_ticks_per_second = 10   # game không dùng vật lý của Godot
 	save = Save.new()
 	Lang.use(save.lang)
 	Feats.catch_up(save)
@@ -204,14 +210,29 @@ func set_sharp(on: bool) -> void:
 	else:
 		vp.scaling_3d_scale = 1.5 if on else 1.0
 	vp.msaa_3d = Viewport.MSAA_4X if on else Viewport.MSAA_2X
+	if phone:   # hai lớp này đọc lại cả khung hình, rất tốn trên chip điện thoại
+		_glass.visible = on
+		if view != null:
+			view.set_glow(on)
+		else:
+			View3D.glow = on
 
 
-## Điện thoại đang đánh mà dưới 40 hình/giây suốt 4 giây thì vẽ cảnh 3D thưa bớt. Ai tự bật chất lượng cao thì để yên.
+## Số hình mỗi giây. Vẽ ít hình là cách giảm nóng máy, đỡ tốn pin chắc ăn nhất, nên điện thoại mặc định 30, muốn 60 thì bật trong Cài đặt.
+func pace() -> int:
+	if loading:   # nạp màn có chỗ chờ từng khung hình, vẽ thưa thì nạp lâu hơn
+		return 60
+	if screen == "play" and paused:
+		return 20
+	return 60 if save.smooth else 30
+
+
+## Điện thoại đang đánh mà không giữ nổi hai phần ba số hình đã định suốt 4 giây thì vẽ cảnh 3D thưa bớt. Ai tự bật chất lượng cao thì để yên.
 func _ease(delta: float) -> void:
 	if not phone or save.sharp or screen != "play" or paused:
 		_lag = 0.0
 		return
-	_lag = _lag + delta if Engine.get_frames_per_second() < 40.0 else 0.0
+	_lag = _lag + delta if Engine.get_frames_per_second() < pace() * 0.67 else 0.0
 	if _lag > 4.0 and _lines > 480.0:
 		_lag = 0.0
 		_lines -= 120.0
@@ -276,6 +297,7 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		go_back()
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		keep()
 		save.store()
 
 
@@ -325,6 +347,7 @@ func load_level(idx: int) -> void:
 
 
 func start_level(idx: int) -> void:
+	save.drop_battle()
 	save.last_level = idx
 	save.store()
 	screen = "play"
@@ -332,7 +355,35 @@ func start_level(idx: int) -> void:
 	menus.show_screen("play")
 
 
+## Giữ lại ván đang đánh để lần sau chơi tiếp. Gọi lúc vào đợt mới, tạm dừng, rời trận và tắt game.
+func keep() -> void:
+	if screen != "play" or loading or over or win:
+		return
+	if wave == 0 and towers.is_empty():   # chưa làm gì thì không có gì để giữ
+		save.drop_battle()
+	else:
+		save.keep_battle(Keep.pack(self))
+
+
+## Đánh tiếp ván đang dở, đúng như lúc rời đi.
+func resume_level() -> void:
+	var q: Dictionary = save.battle
+	var idx: int = save.battle_level()
+	save.last_level = idx
+	save.store()
+	mode = q.mode
+	screen = "play"
+	await load_level(idx)
+	Keep.unpack(self, q)
+	stage.restore()
+	hud._shown_gold = gold   # khỏi chạy số từ đầu
+	if not enemies.is_empty() or not spawn_queue.is_empty():
+		_ready_t = READY
+	menus.show_screen("play")
+
+
 func go_screen(name: String) -> void:
+	keep()
 	screen = name
 	if name != "play":
 		save.store()
@@ -412,6 +463,7 @@ func new_game() -> void:
 	erupt_t = map.erupt.every * 0.6 if map.has("erupt") else 0.0
 	view.flood = false
 	_end_t = 0.0
+	_ready_t = 0.0
 	view.set_zoom(1.0)
 	fx.clear()
 	heroes = []
@@ -502,6 +554,7 @@ func start_wave() -> void:
 	sfx.play("horn", 0.5, 0.0)
 	if wave == 1:
 		say("wave", heroes[0])
+	keep()
 
 
 ## Đợt idx (tính từ 0) có ngập không; trả về {ngả ngập: ngả đi thay}, rỗng nếu khô.
@@ -631,6 +684,7 @@ func on_enemy_escaped(e) -> void:
 	sfx.play("bell", 0.4, 0.02)
 	if lives <= 0 and not over:
 		over = true
+		save.drop_battle()
 		save.store()
 		sfx.play("lose", 1.0, 0.0)
 
@@ -911,6 +965,9 @@ func cast_ability(id: String, p: Vector2) -> void:
 # ---------------------------------------------------------------- vòng lặp
 
 func _process(delta: float) -> void:
+	if phone and Engine.max_fps != pace():
+		Engine.max_fps = pace()
+		_lag = 0.0
 	if loading or view == null or not view.is_ready:
 		return
 	if touch and _calm:
@@ -939,7 +996,10 @@ func _process(delta: float) -> void:
 			sfx.play("hover", 0.03, 0.0, -4.0)
 	var dt := minf(delta, 0.05)
 	var sim := 0.0
-	if screen == "play" and not paused and not over and not win:
+	if screen == "play" and not paused and _ready_t > 0.0:
+		_ready_t -= delta
+		notice = {"text": Lang.t("Đánh tiếp sau %d giây") % ceili(_ready_t), "life": 1.0} if _ready_t > 0.0 else {}
+	elif screen == "play" and not paused and not over and not win:
 		for i in speed:
 			step(dt)
 		sim = dt * speed
@@ -1033,6 +1093,7 @@ func step(dt: float) -> void:
 
 	if countdown == -3.0 and spawn_queue.is_empty() and enemies.is_empty() and _summoned.is_empty() and lives > 0 and not win:
 		win = true
+		save.drop_battle()
 		sfx.play("win", 1.0, 0.0)
 		gained = save.add_stars(level, stars())
 		if mode == "hard":
@@ -1263,6 +1324,8 @@ func toggle_pause() -> void:
 		return
 	paused = not paused
 	cancel_modes()
+	if paused:
+		keep()
 	menus.show_screen("pause" if paused else "play")
 
 

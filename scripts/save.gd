@@ -6,6 +6,7 @@ const Data = preload("res://scripts/data.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Feats = preload("res://scripts/feats.gd")
+const Keep = preload("res://scripts/keep.gd")
 static var path := "user://save.cfg"
 
 ## Điểm nâng cấp thêm khi thắng mức Khó của một màn lần đầu.
@@ -26,6 +27,8 @@ var perks := {}
 var mute := false
 ## Đồ hoạ chất lượng cao: vẽ cảnh 3D lớn gấp rưỡi rồi thu lại. Card đồ hoạ yếu thì tắt.
 var sharp := not OS.has_feature("mobile")
+## Điện thoại: 60 hình/giây thay vì 30, mượt hơn nhưng nóng máy.
+var smooth := false
 var shake := true
 var full := false
 ## "vi", "en", hoặc "" là theo ngôn ngữ máy.
@@ -47,6 +50,8 @@ var forms := {}
 var deeds := {}
 ## Số thứ tự vùng -> đã xem lời mở đầu.
 var visited := {}
+## Ván đang đánh dở (xem keep.gd), rỗng nếu không có. Nằm ở tệp riêng, xem battle_path.
+var battle := {}
 ## Test tự động đặt false để không đè lên tiến trình thật.
 static var enabled := true
 ## Chạy game kèm "-- --mo-het": mở mọi bản đồ và tướng để xem thử, không ghi đè tiến trình.
@@ -75,10 +80,15 @@ func _init() -> void:
 	var c := ConfigFile.new()
 	if not enabled:
 		return
-	if c.load(path) != OK:
+	if c.load(path) == OK and c.has_section("tien_trinh"):
+		_copy(path, path + ".truoc")
+	else:
 		if FileAccess.file_exists(path):   # tệp hỏng: giữ lại một bản trước khi ghi đè
-			DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".hong"))
-		return
+			_copy(path, path + ".hong")
+		c = ConfigFile.new()
+		if c.load(path + ".truoc") != OK:   # lấy lại tiến trình của lần mở game trước
+			return
+	battle = _read_battle()
 	var s = c.get_value("tien_trinh", "sao", stars)
 	if s is Dictionary:
 		for id in s:
@@ -112,6 +122,7 @@ func _init() -> void:
 	music_vol = clampf(float(c.get_value("cai_dat", "nhac_nen", music_vol)), 0.0, 1.0)
 	mute = bool(c.get_value("cai_dat", "tat_tieng", mute))
 	sharp = bool(c.get_value("cai_dat", "sieu_net", sharp))
+	smooth = bool(c.get_value("cai_dat", "60_hinh", smooth))
 	shake = bool(c.get_value("cai_dat", "rung_man_hinh", shake))
 	lang = str(c.get_value("cai_dat", "ngon_ngu", lang))
 	if not lang in ["vi", "en"]:
@@ -161,6 +172,7 @@ func store() -> void:
 	c.set_value("cai_dat", "nhac_nen", music_vol)
 	c.set_value("cai_dat", "tat_tieng", mute)
 	c.set_value("cai_dat", "sieu_net", sharp)
+	c.set_value("cai_dat", "60_hinh", smooth)
 	c.set_value("cai_dat", "rung_man_hinh", shake)
 	c.set_value("cai_dat", "toan_man_hinh", full)
 	c.set_value("cai_dat", "ngon_ngu", lang)
@@ -176,7 +188,67 @@ func store() -> void:
 	c.set_value("tien_trinh", "nhanh_da_xay", forms)
 	c.set_value("tien_trinh", "viec_da_lam", deeds)
 	c.set_value("tien_trinh", "vung_da_vao", visited)
-	c.save(path)
+	if c.save(path + ".tam") == OK:
+		_move(path + ".tam", path)
+
+
+## Ghi ra tệp tạm rồi mới đổi tên đè lên tệp thật: đang ghi mà máy tắt hay app bị đóng thì tệp cũ vẫn còn nguyên.
+static func _move(from: String, to: String) -> void:
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(from), ProjectSettings.globalize_path(to))
+
+
+static func _copy(from: String, to: String) -> void:
+	DirAccess.copy_absolute(ProjectSettings.globalize_path(from), ProjectSettings.globalize_path(to))
+
+
+# ---------------------------------------------------------------- ván đang đánh dở
+
+static func battle_path() -> String:
+	return path.get_basename() + "_van.dat"
+
+
+## Giữ ván q để lần sau chơi tiếp. Mỗi lúc chỉ có một ván.
+func keep_battle(q: Dictionary) -> void:
+	battle = q
+	if not enabled or trial:
+		return
+	var raw := var_to_bytes(q)
+	var f := FileAccess.open(battle_path() + ".tam", FileAccess.WRITE)
+	if f == null:
+		return
+	# 16 byte đầu để biết tệp còn nguyên vẹn
+	var ok := f.store_buffer(_sum(raw)) and f.store_buffer(raw)
+	f.close()
+	if ok:
+		_move(battle_path() + ".tam", battle_path())
+
+
+func drop_battle() -> void:
+	battle = {}
+	if enabled and not trial and FileAccess.file_exists(battle_path()):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(battle_path()))
+
+
+## Tệp hỏng, hoặc ván của bản game cũ không còn khớp thì coi như không có.
+static func _read_battle() -> Dictionary:
+	var all := FileAccess.get_file_as_bytes(battle_path()) if FileAccess.file_exists(battle_path()) else PackedByteArray()
+	var raw := all.slice(16)
+	if raw.is_empty() or all.slice(0, 16) != _sum(raw):
+		return {}
+	var q = bytes_to_var(raw)
+	return q if q is Dictionary and Keep.usable(q) else {}
+
+
+static func _sum(raw: PackedByteArray) -> PackedByteArray:
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_MD5)
+	h.update(raw)
+	return h.finish()
+
+
+## Màn của ván đang đánh dở, -1 nếu không có.
+func battle_level() -> int:
+	return -1 if battle.is_empty() else Levels.index_of(battle.id)
 
 
 func stars_of(i: int) -> int:
