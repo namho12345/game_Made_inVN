@@ -1,4 +1,4 @@
-// Vải, tóc của nhân vật phất theo gió và theo cú quay. Dùng chung cho thân (toon) và viền mực (ink) để hai lớp khớp nhau.
+// Vải, tóc của nhân vật phất theo gió và theo cú quay.
 // soft_y = độ mềm do bake_cast.gd ghi ở UV.y, 0 ở mọi chỗ khác. Tới đây lưới có xương đã theo dáng,
 // nên toạ độ tính theo trục của cả người (z = trước mặt), không theo trục từng xương.
 vec3 sway_off(vec3 p, float soft_y, vec4 sway, float now) {

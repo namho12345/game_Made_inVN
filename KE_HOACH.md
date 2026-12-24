@@ -79,7 +79,7 @@ Thời gian hoãn = (mốc chạm − giây bắt đầu) ÷ tốc độ.
 
 ## Gói 6: Hình nét, nhân vật rõ
 - [x] **6.1 Khung hình nét.** Vẽ 3D lớn gấp rưỡi rồi thu lại, khử răng cưa 4x, thêm lớp làm nét, bóng đổ gọn mép. Tắt được trong Cài đặt.
-- [x] **6.2 Viền mực.** Người, quái, thú có viền tối theo màu từng mảng, sáng hơn cảnh vật một chút.
+- [x] **6.2 Màu nhân vật.** Người, quái, thú sáng hơn cảnh vật một chút. Viền mực đã làm rồi bỏ.
 - [x] **6.3 Khe tối.** Lúc đúc, tính chỗ bị che rồi tô sẫm vào màu đỉnh; lúc chơi không tốn máy.
 - [x] **6.4 Trang phục.** Giáp vai, bao tay, giáp váy, hộ tâm kính, vân kiên, ống tên cho năm tướng; sửa màu da, tóc bị nhuộm nhầm; quái xương mắt phát sáng.
 

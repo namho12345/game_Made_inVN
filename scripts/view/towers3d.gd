@@ -4,6 +4,7 @@ extends RefCounted
 
 const Kit = preload("res://scripts/view/mesh_kit.gd")
 const V = preload("res://scripts/view/view3d.gd")
+const Aid = preload("res://scripts/view/aid_towers3d.gd")
 
 const GOLD := Color("#f0c04a")
 const WOOD := Color("#96622f")
@@ -94,6 +95,20 @@ static func build(kind: String, look: int) -> Node3D:
 				parts["ball"] = ball
 			if look >= 2:
 				parts["flag"] = _flag(root, Vector3(-0.66, _pad_h(look) - 0.1, -0.66), 0.95, Color("#c5362a"))
+		"drum":
+			var drum := _mesh(root, "tw_skin_%d" % look, func(k): Aid.drum_body(k, look))
+			drum.position = Aid.DRUM_AT + Vector3(0, Aid.FLOOR[look], 0) if look < 4 else Vector3(0, Aid.FLOOR[4] + 0.11, 0.06)
+			drum.rotation.x = Aid.TILT[look]
+			parts["drum"] = drum
+			if look == 1 or look == 2:
+				parts["flag"] = _flag(root, Vector3(-0.72, Aid.FLOOR[look] - 0.1, -0.40), 1.10, Color("#d99a22") if look == 1 else Color("#c5362a"))
+			elif look == 3:
+				for s in [-1.0, 1.0]:
+					parts["flag"] = _flag(root, Vector3(s * 0.56, Aid.FLOOR[look] - 0.1, -0.62), 1.55, Color("#c5362a") if s < 0.0 else Color("#e0a52a"))
+		"poison":
+			var soup := _mesh(root, "tw_soup_%d" % look, func(k): Aid.soup(k, look), 0.08)
+			soup.position = Aid.POT_AT + Vector3(0, Aid.HEARTH[look] + Aid.SOUP_Y[look], 0)
+			parts["soup"] = soup
 	root.set_meta("parts", parts)
 	return root
 
@@ -158,6 +173,10 @@ static func _static(k: Kit, kind: String, look: int) -> void:
 			_barracks(k, look)
 		"mage":
 			_mage(k, look)
+		"drum":
+			Aid.drum_static(k, look)
+		"poison":
+			Aid.poison_static(k, look)
 		_:
 			_artillery(k, look)
 	k.shade_ground(0.30, 0.32)

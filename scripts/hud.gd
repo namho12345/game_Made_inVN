@@ -70,7 +70,7 @@ func _draw() -> void:
 	P.rect(Rect2(bp.x + 2, bp.y - 7, 4, 14), Color.WHITE)
 
 	if g.mode != "":
-		var s: String = "Mức Khó" if g.mode == "hard" else "Vô tận · kỷ lục: đợt %d" % g.save.best_of(g.level)
+		var s: String = "Mức Khó" if g.mode == "hard" else "Vô tận, kỷ lục đợt %d" % g.save.best_of(g.level)
 		var r := Rect2(10, 55, f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 24.0, 24)
 		P.box(panel_sb, r)
 		P.text(f, s, r.get_center(), 13, Color("#ffb08a"), "center")
@@ -122,7 +122,9 @@ func _bars(P) -> void:
 	var g = game
 	for e in g.enemies:
 		var hp: float = e.hp_seen()
-		if e.dead or hp >= e.max_hp or e.boss:
+		if e.ward > 0.0 and e.ward < e.ward_max:
+			P.hp_bar(g.scr(e.position, e.up() * 1.9 + 0.42), 24.0 * g.px_at(e.position), e.ward / e.ward_max, Color("#8fdcff"))
+		if e.dead or hp >= e.max_hp or e.boss or e.under:
 			continue
 		_foe_bar(P, e.position, e.up(), e.flying, e.def.get("big", false), hp / e.max_hp)
 	for h in g.heroes:
@@ -142,6 +144,10 @@ func _bars(P) -> void:
 			_foe_bar(P, r.last, r.up, r.flying, r.big, left)
 	# số cấp dưới chân tháp
 	for tw in g.towers:
+		if tw.frozen_t > 0.0:   # còn bao lâu thì bắn lại được
+			var top: Vector2 = g.scr(tw.position, 2.7)
+			P.ring(top, 8.0, Color(0.05, 0.10, 0.18, 0.45), 4.0, 0.0, TAU)
+			P.ring(top, 8.0, Color.WHITE if tw.frozen_by == "ice" else Color("#ff9a4a"), 3.0, -PI / 2, -PI / 2 + TAU * clampf(tw.frozen_t / tw.frozen_full, 0.01, 1.0))
 		var n: int = tw.level + 1 if tw.branch < 0 else 4
 		var k: float = g.px_at(tw.position)
 		var c: Vector2 = g.scr(tw.position + Vector2(0, 30))
@@ -159,22 +165,49 @@ func _floaters(P, f: Font) -> void:
 func _boss_bar(P, f: Font) -> void:
 	for r in game.stage.lingering:
 		if r.boss:
-			_boss_hp(P, f, r.name, r.hp / r.max_hp)
+			_boss_hp(P, f, r.name, r.hp / r.max_hp, true)
 			return
 	for e in game.enemies:
 		if e.boss and not e.dead:
-			_boss_hp(P, f, e.def.name, e.hp_seen() / e.max_hp)
+			_boss_hp(P, f, e.def.name, e.hp_seen() / e.max_hp, e.rage != null and e.rage.on)
 			return
 
 
-func _boss_hp(P, f: Font, title: String, left: float) -> void:
+## Tên trùm vừa vào sân, hiện to đúng chỗ sẽ là thanh máu của nó: dải trên cùng không có ô xây nào.
+const BANNER := Rect2(330, 6, 470, 50)
+
+func _banner(P, f: Font) -> bool:
+	var q: Dictionary = game.banner
+	if q.is_empty():
+		return false
+	var a := clampf(q.life / 0.3, 0.0, 1.0) * clampf((q.T - q.life) / 0.2, 0.0, 1.0)
+	var c: Vector2 = Vector2(510, BANNER.get_center().y)
+	var w: float = (300.0 if q.big else 200.0) * (0.6 + 0.4 * ease(clampf((q.T - q.life) / 0.35, 0.0, 1.0), 0.3))
+	var h := 46.0 if q.big else 30.0
+	P.lit = false
+	for i in 2:   # dải đỏ sẫm nhạt dần ra hai đầu
+		var x := c.x - w / 2.0 if i == 0 else c.x
+		var side := Color(0.42, 0.05, 0.04, 0.0)
+		var mid := Color(0.42, 0.05, 0.04, 0.92 * a)
+		for y in [0, 1]:
+			P.grad_quad(PackedVector2Array([Vector2(x, c.y - h / 2.0 + y * h / 2.0), Vector2(x + w / 2.0, c.y - h / 2.0 + y * h / 2.0), Vector2(x + w / 2.0, c.y + y * h / 2.0), Vector2(x, c.y + y * h / 2.0)]),
+				PackedColorArray([side, mid, mid, side] if i == 0 else [mid, side, side, mid]))
+	P.lit = true
+	P.text(f, q.text, c, 27 if q.big else 17, Color(1.0, 0.88, 0.55, a), "center")
+	return true
+
+
+func _boss_hp(P, f: Font, title: String, left: float, angry := false) -> void:
+	if _banner(P, f):
+		return
 	var w := 300.0
 	var r := Rect2(480 - w / 2 + 30, 34, w, 12)
 	P.box(panel_sb, r.grow_individual(12, 26, 12, 8))
 	P.text(f, title, Vector2(r.position.x + w / 2, 21), 15, Color("#ffb0a0"), "center")
 	P.lit = false
 	P.rect(r, Color("#2b120e"))
-	P.rect(Rect2(r.position, Vector2(w * clampf(left, 0.0, 1.0), r.size.y)), Color("#d8402f"))
+	P.rect(Rect2(r.position, Vector2(w * clampf(left, 0.0, 1.0), r.size.y)), Color("#ff7a1f") if angry else Color("#d8402f"))
+	P.rect(Rect2(r.position + Vector2(w / 2 - 1, 0), Vector2(2, r.size.y)), Color("#ffe0a0"))   # mốc đổi giai đoạn
 	P.lit = true
 
 
@@ -194,6 +227,9 @@ func _notice(P, f: Font) -> void:
 
 # ---------------------------------------------------------------- khối giao diện
 
+## Nút gọi đợt đang được rê vào (null: không có), bảng xem trước hiện cạnh nút đó.
+var preview = null
+
 func _wave_buttons(P, f: Font, now: float) -> void:
 	var g = game
 	var list: Array = g.wave_buttons()
@@ -212,25 +248,30 @@ func _wave_buttons(P, f: Font, now: float) -> void:
 		P.pop()
 		if g.mouse.distance_to(c) < 26.0:
 			over = c
-	# đang dạy bước khác thì chưa bày bảng xem trước ra cho rối
-	var early: bool = g.guide.active() and g.guide.step() < g.guide.WAVE
-	if over != null or (g.wave == 0 and not list.is_empty() and g.menu.is_empty() and not early):
-		_wave_preview(P, f, over if over != null else list[0])
+	# chỉ hiện khi rê vào nút, kẻo che mất ô xây
+	preview = over
+	if over != null:
+		_wave_preview(P, f, over)
 
 
 ## Đợt tới có những quái gì, đặc điểm ra sao.
 func _wave_preview(P, f: Font, c: Vector2) -> void:
 	var g = game
 	var rows: Array = Waves.summary(g.map, g.wave)
-	var w := 286.0
 	var wet: bool = not g.detour(g.wave).is_empty()
+	var tide := "Nước ngập %s, quái đi %s" % [g.map.flood.name, g.map.flood.alt] if wet else ""
+	var foot := "Gọi sớm +%d vàng" % ceili(g.countdown) if g.countdown > 0.0 else "Bấm để gọi quái"
+	var wide := func(s: String, fs: int) -> float: return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var w := maxf(wide.call(foot, 12), wide.call(tide, 12)) + 28.0
+	for q in rows:
+		w = maxf(w, maxf(wide.call("%d %s" % [q[1], Data.ENEMIES[q[0]].name], 14), wide.call(Data.ENEMIES[q[0]].desc, 11)) + 68.0)
 	var h := 40.0 + rows.size() * 34.0 + 24.0 + (20.0 if wet else 0.0)
 	var x := clampf(c.x + 34.0, 8.0, Data.W - w - 8.0)
 	if x < c.x + 28.0 and c.x > Data.W / 2:
 		x = c.x - w - 34.0
 	var y := clampf(c.y - 30.0, 58.0, Data.H - h - 60.0)
 	P.box(panel_sb, Rect2(x, y, w, h))
-	P.text(f, "Đợt %d sắp tới" % (g.wave + 1), Vector2(x + 14, y + 20), 15, YELLOW)
+	P.text(f, "Đợt %d" % (g.wave + 1), Vector2(x + 14, y + 20), 15, YELLOW)
 	for i in rows.size():
 		var d: Dictionary = Data.ENEMIES[rows[i][0]]
 		var yy := y + 54.0 + i * 34.0
@@ -238,10 +279,7 @@ func _wave_preview(P, f: Font, c: Vector2) -> void:
 		P.text(f, "%d %s" % [rows[i][1], d.name], Vector2(x + 54, yy - 7), 14, Color("#ffb0a0") if d.get("boss", false) else Color.WHITE)
 		P.text(f, d.desc, Vector2(x + 54, yy + 9), 11, CREAM)
 	if wet:
-		P.text(f, "Nước dâng: %s ngập, quái đi %s" % [g.map.flood.name, g.map.flood.alt], Vector2(x + 14, y + h - 35), 12, Color("#9fe0ff"))
-	var foot := "Bấm để gọi quái ra"
-	if g.countdown > 0.0:
-		foot = "Bấm để gọi sớm, thưởng %d vàng" % ceili(g.countdown)
+		P.text(f, tide, Vector2(x + 14, y + h - 35), 12, Color("#9fe0ff"))
 	P.text(f, foot, Vector2(x + 14, y + h - 15), 12, YELLOW)
 
 
@@ -294,15 +332,15 @@ func _abilities(P, f: Font) -> void:
 			tip_x = c.x
 			match id:
 				"hero":
-					tip = ("Tướng %s đang ngất, chờ hết giờ sẽ tỉnh lại" if h.dead else "Tướng %s: chọn rồi bấm chỗ cần tới") % h.hdef.name
+					tip = ("%s (đang ngất)" if h.dead else "%s") % h.hdef.name
 				"skill":
 					var s: Dictionary = h.hdef.skills[0]
-					tip = "%s: %s" % [s.name, Heroes.info(s, h.ranks[0])]
+					tip = "%s, %s" % [s.name, Heroes.info(s, h.ranks[0])]
 				"meteor":
-					tip = "Mưa thiên thạch: nổ cả một vùng"
+					tip = "Mưa thiên thạch"
 				_:
-					tip = "Dân quân: 2 người chặn đường 15 giây"
-			tip += " (phím %d)" % (i + 1)
+					tip = "Gọi 2 dân quân trong 15 giây"
+			tip += " [%d]" % (i + 1)
 	if tip != "":
 		_tip(P, f, Vector2(maxf(14.0, tip_x - 28.0), 530), tip)
 
@@ -312,17 +350,17 @@ func _hint(P, f: Font) -> void:
 	var g = game
 	var s := ""
 	if g.hero_sel != null:
-		s = "Bấm vào nơi muốn %s đi tới · chuột phải để bỏ chọn" % g.hero_sel.hdef.name
+		s = "Chọn chỗ cho %s, chuột phải để hủy" % g.hero_sel.hdef.name
 	elif g.ability == "skill":
-		s = "Bấm vào nơi thả %s · chuột phải để huỷ" % g.caster.hdef.skills[0].name
+		s = "Chọn chỗ dùng %s, chuột phải để hủy" % g.caster.hdef.skills[0].name
 	elif g.ability == "meteor":
-		s = "Bấm vào nơi thả mưa thiên thạch · chuột phải để huỷ"
+		s = "Chọn chỗ thả thiên thạch, chuột phải để hủy"
 	elif g.ability == "reinf":
-		s = "Bấm vào nơi gọi dân quân · chuột phải để huỷ"
+		s = "Chọn chỗ gọi dân quân, chuột phải để hủy"
 	elif g.rally_tower != null:
-		s = "Bấm lên đường gần trại để dời lính tới đó"
+		s = "Chọn chỗ trên đường gần trại lính"
 	elif g.wave == 0 and g.towers.is_empty() and g.menu.is_empty() and not g.guide.active():
-		s = "Bấm vào bệ đá để xây tháp, rồi bấm nút đầu lâu để gọi quái"
+		s = "Bấm ô đá để xây trụ, bấm đầu lâu để gọi quái"
 	if s != "":
 		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 28.0
 		var r := Rect2(clampf(600 - w / 2, 388.0, Data.W - w - 8.0), 592, w, 32)
@@ -349,7 +387,7 @@ func _guide(P, f: Font) -> void:
 		return
 	var r: Rect2 = q.BOX
 	P.box(panel_sb, r)
-	P.text(f, "Hướng dẫn · bước %d/%d" % [q.step() + 1, q.TEXT.size()], r.position + Vector2(14, 20), 13, Color("#9fe0ff"))
+	P.text(f, "Hướng dẫn %d/%d" % [q.step() + 1, q.TEXT.size()], r.position + Vector2(14, 20), 13, Color("#9fe0ff"))
 	var sk: Rect2 = q.skip_rect()
 	var hot := sk.has_point(game.mouse)
 	P.rect(sk, Color("#4a3722") if hot else Color("#2c1f12"))
@@ -365,7 +403,7 @@ func _menu(P, f: Font) -> void:
 	if g.menu.is_empty():
 		return
 	var mc: Vector2 = g.menu_center()
-	P.ring(mc, 66.0, Color(1.0, 0.9, 0.6, 0.55), 2.0)
+	P.ring(mc, 66.0 if g.menu.kind != "build" else 70.0, Color(1.0, 0.9, 0.6, 0.55), 2.0)
 	var hb = g.hovered_button(g.mouse)
 	for b in g.menu_buttons():
 		var c: Vector2 = b.p
@@ -406,16 +444,28 @@ func _menu(P, f: Font) -> void:
 		title = hb.title
 		line1 = hb.info
 		if hb.cost > 0 and not hb.ok and not hb.get("banned", false):
-			line2 = "Còn thiếu %d vàng" % (hb.cost - g.gold)
+			line2 = "Thiếu %d vàng" % (hb.cost - g.gold)
+		elif hb.get("banned", false):
+			line2 = hb.lock
 	elif g.menu.kind == "tower":
 		var tw = g.menu.tw
 		title = tw.title() + ("" if tw.branch >= 0 else " cấp %d" % (tw.level + 1))
-		var dm: Array = tw.stat("dmg")
-		if tw.kind == "barracks":
-			line1 = "3 lính · máu %d · đòn %d–%d" % [tw.stat("hp"), dm[0], dm[1]]
+		var dm: Array = tw.shown_dmg() if tw.kind != "poison" else []
+		if tw.kind == "drum":
+			line1 = "Trụ bắn nhanh +%d%%" % roundi(tw.haste() * 100)
+			if tw.might() > 0.0:
+				line1 += ", sát thương +%d%%" % roundi(tw.might() * 100)
+			line2 = "Sát thương %d-%d, nhịp %s giây" % [dm[0], dm[1], ("%.1f" % tw.pace())]
+			col2 = CREAM
+		elif tw.kind == "poison":
+			line1 = "Độc %d mỗi giây, tốc độ %.1f giây" % [roundi(tw.venom()), tw.pace()]
+			line2 = "Ưu tiên %s" % tw.AIMS[tw.aim][1]
+			col2 = Color("#9fe0ff")
+		elif tw.kind == "barracks":
+			line1 = "3 lính, máu %d, sát thương %d-%d" % [tw.stat("hp"), dm[0], dm[1]]
 		else:
-			line1 = "Sát thương %d–%d · mỗi %.1f giây" % [dm[0], dm[1], tw.stat("rate")]
-			line2 = "Ưu tiên bắn %s" % tw.AIMS[tw.aim][1]
+			line1 = "Sát thương %d-%d, tốc độ %.1f giây" % [dm[0], dm[1], tw.pace()]
+			line2 = "Ưu tiên %s" % tw.AIMS[tw.aim][1]
 			col2 = Color("#9fe0ff")
 	if title == "":
 		return
@@ -424,7 +474,7 @@ func _menu(P, f: Font) -> void:
 	var x := clampf(mc.x - w / 2, 8.0, Data.W - w - 8.0)
 	var y := mc.y - 106.0 - h
 	if y < 56.0:
-		y = mc.y + 102.0
+		y = mc.y + (102.0 if g.menu.kind != "build" else 112.0)
 	P.box(panel_sb, Rect2(x, y, w, h))
 	P.text(f, title, Vector2(x + 12, y + 16), 15, YELLOW)
 	P.text(f, line1, Vector2(x + 12, y + 35), 12, CREAM)

@@ -63,7 +63,7 @@ func _run() -> void:
 			game.save.stars["__thu%d" % s] = 999
 		game.start_level(lv)
 		await _ready_level()
-		for part in ["_ink", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_dice", "_soak"]:
+		for part in ["_sharp", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_aid", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_dice", "_soak"]:
 			var t0 := Time.get_ticks_msec()
 			var e0 := errors.n
 			await call(part)
@@ -117,15 +117,14 @@ func _shown() -> int:
 
 # ---------------------------------------------------------------- từng tình huống
 
-## Mọi nhân vật có viền mực và lưới đủ dữ liệu cho viền; công tắc "Đồ hoạ chất lượng cao" đổi được cả hai chiều.
-func _ink() -> void:
+## Nhân vật không có viền; công tắc "Đồ hoạ chất lượng cao" đổi được cả hai chiều.
+func _sharp() -> void:
 	_board()
 	for k in game.Data.ENEMIES:
 		var a = _rec(await _born(k)).a
 		var mesh: Mesh = a.body.mesh
 		var mat: Material = a.body.material_override if a.body.material_override != null else mesh.surface_get_material(0)
-		_check(mat.next_pass != null, "%s: không có viền mực" % k)
-		_check(mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_TANGENT != 0, "%s: lưới thiếu pháp tuyến mượt, phải đúc lại" % k)
+		_check(mat.next_pass == null, "%s: vẫn còn viền" % k)
 	for on in [false, true]:
 		game.set_sharp(on)
 		await _frames(2)
@@ -305,6 +304,59 @@ func _sell() -> void:
 	_check(not u.dead and _rec(u) != null and _rec(u).wait.is_empty(), "lính hồi sinh phải có hình mới, không mang đòn cũ")
 
 
+## Trống Trận và Lò Thuốc Độc: năm dáng đều dựng được, dùi nện đúng lúc trống vang, bình bay từ tay ra, quái dính độc đổi màu, bán đi thì sạch.
+func _aid() -> void:
+	for k in ["drum", "poison"]:
+		for look in 5:
+			_board()
+			var slot: Dictionary = game.slots[0]
+			var allow: Array = game.map.towers
+			game.map.towers = [k]
+			game.build(slot, k)
+			game.map.towers = allow
+			var tw = slot.tower
+			for i in mini(look, 2):
+				game.upgrade(tw)
+			if look >= 3:
+				game.upgrade(tw, look - 3)
+			var at: Dictionary = game.near_path(tw.position)
+			var foes := []
+			for i in 3:
+				var e = game.spawn_enemy("orc", 0, at.path)
+				e.d = at.d - i * 14.0
+				e.spd = 0.0
+				e.max_hp = 1e5
+				e.hp = 1e5
+				e._place()
+				foes.append(e)
+			var hit := false
+			var flew := false
+			var beats := 0
+			var was: float = tw.shot_at
+			for i in 200:
+				await process_frame
+				var r = game.stage._towers.get(tw.get_instance_id())
+				if tw.shot_at != was:
+					was = tw.shot_at
+					beats += 1
+					if k == "drum" and beats > 1:
+						var h: float = r.crew[0].pound if look == 4 else r.crew[0].beat.x
+						hit = hit or h < 0.35
+				if k == "poison":
+					flew = flew or game.projectiles.any(func(p): return p.has("lift") and p.has("node"))
+			_check(beats > 1, "%s dáng %d phải hoạt động đều" % [k, look])
+			_check(hit if k == "drum" else flew, "%s dáng %d: người trong trụ không làm đúng nhịp" % [k, look])
+			if k == "poison":
+				_check(foes.any(func(e): return e.poison_t > 0.0 and _rec(e).tint.g > 1.1), "quái trúng độc phải đổi màu")
+				foes[0].poison(1e8, 1.0, tw)
+				await _frames(3)
+				_check(foes[0] == null or not is_instance_valid(foes[0]) or foes[0].dead, "độc mạnh phải giết được quái")
+			game.sell(tw)
+			await _frames(3)
+			_check(game.stage._towers.is_empty(), "bán trụ thì hình phải mất")
+	_board()
+
+
 ## Quái thoát vào cổng thì biến luôn, kể cả khi vừa dính đòn chưa chạm. Tên đang đuổi theo thì cắm đất.
 func _escape() -> void:
 	_board()
@@ -424,11 +476,11 @@ func _menus() -> void:
 	_board()
 	_foe("orc").hurt(1e6, "true", 0.0, _blow(Vector2.ZERO, 0.5))
 	await _frames(2)
-	for name in ["menu", "levels", "heroes", "menu"]:
+	for name in ["menu", "levels", "heroes", "foes", "settings", "menu"]:
 		game.go_screen(name)
 		await _frames(40)
 		_check(game.stage.lingering.is_empty() and _shown() == 2, "màn %s: cảnh nền chỉ có hai tướng" % name)
-	game.menus._pick_heroes(lv)
+	game.go_screen("heroes")
 	await _frames(5)
 	for id in ["phong", "nguyet", "son", "van"]:
 		game.menus._toggle_hero(id)
@@ -489,7 +541,7 @@ func _soak() -> void:
 	var before := _census()
 	var peak := {}
 	var kinds: Array = g.map.towers
-	var types := ["goblin", "orc", "wolf", "shield", "shaman", "assassin", "bat", "necro", "imp", "drowned", "ogre", "chief", "wolfking", "king", "serpent", "golem"]
+	var types := ["goblin", "orc", "wolf", "shield", "shaman", "assassin", "bat", "necro", "imp", "drowned", "ogre", "chief", "wolfking", "king", "serpent", "golem", "digger", "witch", "warder", "yeti"]
 	g.gold = 1e9
 	g.lives = 1e9
 	var steps := int(soak * 30.0)

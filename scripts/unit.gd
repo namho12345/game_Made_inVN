@@ -21,6 +21,7 @@ var home := Vector2.ZERO
 var hp := 50.0
 var max_hp := 50.0
 var dmg: Array = [2, 4]
+var boost := 1.0   # hệ số sát thương của lính nhờ nâng trụ
 var armor := 0.0
 var spd := 80.0
 var reach_range := 65.0
@@ -118,6 +119,7 @@ func setup_reinf(g, p: Vector2) -> void:
 func apply_level() -> void:
 	max_hp = tower.stat("hp")
 	dmg = tower.stat("dmg")
+	boost = tower.boost
 	armor = tower.stat("armor")
 	if not dead:
 		hp = max_hp
@@ -134,21 +136,16 @@ func rank(id: String) -> int:
 
 
 func val(id: String, key := "val") -> float:
-	if hid == "":
-		return 0.0
-	for i in 3:
-		if hdef.skills[i].id == id and ranks[i] > 0:
-			return hdef.skills[i][key][ranks[i] - 1]
-	return 0.0
+	return 0.0 if hid == "" else Heroes.value(hid, ranks, id, key)
 
 
 func _apply_hero_stats() -> void:
-	var L := level - 1
-	max_hp = hdef.hp[0] + L * hdef.hp[1] + val("vigor")
-	dmg = [hdef.dmg[0] + L * hdef.dmg_up[0], hdef.dmg[1] + L * hdef.dmg_up[1]]
-	armor = hdef.armor[0] + L * hdef.armor[1] + (val("vigor", "armor") + val("thorns", "armor")) / 100.0
-	rate = hdef.rate
-	range_a = hdef.range + val("eagle", "reach")
+	var q := Heroes.stats(hid, ranks, level)
+	max_hp = q.hp
+	dmg = q.dmg
+	armor = q.armor
+	rate = q.rate
+	range_a = q.range
 	hold = hdef.hold + int(val("wall", "hold"))
 	crit = (val("eagle") + val("crit")) / 100.0
 	crit_x = 2.5 if hid == "hac" else 2.0
@@ -201,14 +198,14 @@ func _swing(snap := false) -> void:
 func strike(e, amount: float, dtype: String, pierce := 0.0, how := {}) -> void:
 	if not game.alive(e):
 		return
-	e.hurt(amount, dtype, pierce, how)
+	e.hurt(amount, dtype, pierce, how.merged({"by": self}))
 	if e.dead and kind == "hero":
 		gain_xp(e.gold * 1.2)
 
 
 ## Sát thương một đòn thường, đã tính chí mạng.
 func _roll(at: Vector2) -> float:
-	var x := float(randi_range(dmg[0], dmg[1]))
+	var x: float = randi_range(dmg[0], dmg[1]) * boost * (1.0 + game.might_at(position))
 	if crit > 0.0 and randf() < crit:
 		x *= crit_x
 		game.fx.text(at, "Chí mạng!", Color("#ffb35a"), 1.3)
@@ -217,7 +214,7 @@ func _roll(at: Vector2) -> float:
 
 ## Quái còn sống trong bán kính R quanh p; air: tính cả quái bay.
 func _around(p: Vector2, R: float, air := false) -> Array:
-	return game.enemies.filter(func(e): return not e.dead and e.d > 0.0 and (air or not e.flying) and e.position.distance_to(p) <= R)
+	return game.enemies.filter(func(e): return not e.dead and not e.under and e.d > 0.0 and (air or not e.flying) and e.position.distance_to(p) <= R)
 
 
 ## Ra chiêu chủ động. p chỉ dùng cho chiêu phải chọn chỗ.
@@ -333,7 +330,7 @@ func _shoot(e) -> void:
 func _aim():
 	var best = null
 	for e in game.enemies:
-		if e.dead or e.d < 0.0 or e.position.distance_to(position) > range_a:
+		if e.dead or e.under or e.d < 0.0 or e.position.distance_to(position) > range_a:
 			continue
 		if e.blocker == self:
 			return e
@@ -386,14 +383,14 @@ func holds(e) -> bool:
 func _gather() -> void:
 	for i in range(mob.size() - 1, -1, -1):
 		var e = mob[i]
-		if not game.alive(e) or e.blocker != self or position.distance_to(e.position) > e.r + r + 12.0:
+		if not game.alive(e) or e.under or e.blocker != self or position.distance_to(e.position) > e.r + r + 12.0:
 			if is_instance_valid(e) and e.blocker == self:
 				e.blocker = null
 			mob.remove_at(i)
 	for e in game.enemies:
 		if mob.size() >= hold - (0 if range_a > 0.0 else 1):
 			return
-		if e != target and not e.dead and not e.flying and e.blocker == null and position.distance_to(e.position) < e.r + r + 8.0:
+		if e != target and not e.dead and not e.under and not e.flying and e.blocker == null and position.distance_to(e.position) < e.r + r + 8.0:
 			e.blocker = self
 			mob.append(e)
 
@@ -425,6 +422,7 @@ func hurt(amount: float, by = null, how := {}) -> void:
 			if cry == "hero_die":
 				g.fx.text(at, "Ngất!", Color("#ffb0a0"), 1.5))
 		if kind == "hero":
+			game.stats.faints += 1
 			_dash.clear()
 			if game.hero_sel == self:
 				game.hero_sel = null
@@ -466,6 +464,8 @@ func update(dt: float) -> void:
 	if dead:
 		if kind == "reinf":
 			return
+		if kind == "soldier" and tower.frozen_t > 0.0:
+			return   # trại đang đóng băng thì chưa có lính ra thay
 		respawn -= dt
 		if respawn <= 0.0:
 			dead = false
@@ -510,7 +510,7 @@ func update(dt: float) -> void:
 		if calm > HERO_REST:
 			hp = minf(max_hp, hp + HERO_REGEN * dt)
 		return
-	if target != null and not game.alive(target):
+	if target != null and (not game.alive(target) or target.under):
 		target = null
 	elif target != null and target.position.distance_to(home) > reach_range + 25.0:
 		release()
@@ -520,7 +520,7 @@ func update(dt: float) -> void:
 		var best = null
 		var bs := INF
 		for e in game.enemies:
-			if e.dead or e.flying or e.d < 0.0:
+			if e.dead or e.flying or e.under or e.d < 0.0:
 				continue
 			var dd: float = e.position.distance_to(home)
 			if dd > reach_range:

@@ -14,9 +14,10 @@ const MOVES = Moves.MOVES
 ## Cỡ chung của mọi nhân vật ngoài trận.
 const SIZE := 0.72
 ## To xác: đòn thường không xô nổi, vụ nổ chỉ hất nhẹ.
-const BIG := ["king", "ogre", "golem"]
+const BIG := ["king", "ogre", "chief", "golem"]
 const BIG_FALLS := {"king": ["fall_apart", "fall_apart2", "fall_knees", "fall_knees2", "death_s"],
 	"ogre": ["fall_timber", "fall_timber2", "fall_sit", "fall_sit2", "fall_stagger"],
+	"chief": ["fall_timber", "fall_timber2", "fall_sit", "fall_sit2", "fall_stagger"],
 	"golem": ["fall_timber", "fall_timber2", "fall_knees", "fall_drop", "fall_drop2"]}
 ## Tướng ngất: ngã kiểu nào cũng phải nằm ngửa hoặc nghiêng để còn chống tay ngồi dậy được.
 const FAINTS := {"hero": ["fall_stagger", "fall_back", "fall_twist"], "hero_nguyet": ["fall_twist2", "fall_drop", "fall_stagger2"],
@@ -127,6 +128,12 @@ var _ice := false
 ## Hai tay đang bê đồ trước ngực, và đang quay tời (góc quay, < 0 là không): chỉ người trong tháp dùng, xem crew.gd.
 var carry := false
 var crank := -1.0
+## Đánh trống: đầu dùi tay phải (x) và tay trái (y) đang cao bao nhiêu, 0 = chạm mặt trống, 1 = giơ hết tay, < 0 là buông tay.
+var beat := Vector2(-1, -1)
+## Giã chày: hai tay nắm cây sào dọc, 0 = chạm, 1 = nhấc hết cỡ, < 0 là thôi.
+var pound := -1.0
+## Món đồ tay nào (0 phải, 1 trái) phải dựng thẳng đứng trong lúc hai tay bận: chày, muôi khuấy. -1 là không.
+var upright := -1
 var _hold := 0.0
 static var _arms := {}     # xương tay → góc lúc bê đồ
 ## Vải, tóc (toon.gdshader, uniform sway): x = góc văng khi quay, y = dạt ra sau, mỗi trục một lò xo.
@@ -469,9 +476,14 @@ func _pose(d: float) -> void:
 			want = sin(_glance * TAU) * 0.75
 	# đang đi hoặc đang vung mà trúng đòn: chỉ giật thân trên, chân vẫn theo động tác
 	var lean := (_push.rotated(yaw) * 6.5).limit_length(0.6) if not plain and not _flinch else Vector2.ZERO
-	if carry or crank >= 0.0 or _hold > 0.0:
-		_hold = move_toward(_hold, 1.0 if carry or crank >= 0.0 else 0.0, d * 7.0)
+	var held := carry or crank >= 0.0 or beat.x >= 0.0 or pound >= 0.0
+	if held or _hold > 0.0:
+		_hold = move_toward(_hold, 1.0 if held else 0.0, d * 7.0)
 		_hold_arms()
+		if beat.x >= 0.0:
+			lean = Vector2((beat.y - beat.x) * 0.10, 0.16 - 0.24 * minf(beat.x, beat.y))
+		elif pound >= 0.0:
+			lean = Vector2(0, 0.20 - 0.26 * pound)
 		if crank >= 0.0:
 			lean = Vector2(0, 0.22 + 0.20 * sin(crank))
 	_bend(d, want, lean)
@@ -483,12 +495,19 @@ func _hold_arms() -> void:
 		for side in [["l", 1.0], ["r", -1.0]]:
 			var up := _sk.find_bone("upperarm." + side[0])
 			var low := _sk.find_bone("lowerarm." + side[0])
-			_arms[up] = [Vector3(0.30 * side[1], -0.62, 0.72), low]
-			_arms[low] = [Vector3(-0.42 * side[1], 0.12, 0.90), _sk.find_bone("hand." + side[0])]
+			_arms[up] = [Vector3(0.30 * side[1], -0.62, 0.72), low, side[1], true]
+			_arms[low] = [Vector3(-0.42 * side[1], 0.12, 0.90), _sk.find_bone("hand." + side[0]), side[1], false]
 	var chest := _bone_at(_sk.find_bone("chest")).basis.orthonormalized()
 	for b in _arms:
 		# quay xương sao cho đoạn tay chỉ đúng hướng cần (tính theo trục của ngực)
-		var dir: Vector3 = chest * (_arms[b][0] as Vector3)
+		var s: float = _arms[b][2]
+		var way: Vector3 = _arms[b][0]
+		if beat.x >= 0.0:
+			var h := beat.x if s < 0.0 else beat.y
+			way = Vector3(0.30 * s, -0.80, 0.52).slerp(Vector3(0.62 * s, 0.10, 0.78), h) if _arms[b][3] else Vector3(-0.04 * s, -0.42, 0.90).slerp(Vector3(-0.05 * s, 0.95, 0.25), h)
+		elif pound >= 0.0:
+			way = Vector3(0.22 * s, -0.86, 0.46).slerp(Vector3(0.24 * s, 0.40, 0.88), pound) if _arms[b][3] else Vector3(-0.48 * s, 0.05, 0.86)
+		var dir: Vector3 = chest * way
 		if crank >= 0.0:
 			dir += Vector3(0, 0.45 * cos(crank), 0.25 * sin(crank))
 		var now := _bone_at(b)
@@ -498,6 +517,10 @@ func _hold_arms() -> void:
 		var pa := _bone_at(_sk.get_bone_parent(b)).basis.get_rotation_quaternion()
 		var to := pa.inverse() * q * pa * _sk.get_bone_pose_rotation(b)
 		_sk.set_bone_pose_rotation(b, _sk.get_bone_pose_rotation(b).slerp(to, _hold))
+	if upright >= 0:
+		var b := _slots[upright]
+		var stand := _bone_at(_sk.get_bone_parent(b)).basis.get_rotation_quaternion().inverse()
+		_sk.set_bone_pose_rotation(b, _sk.get_bone_rest(b).basis.get_rotation_quaternion().slerp(stand, _hold))
 
 
 ## Quay đầu, ngả thân trên dần tới góc muốn có; đổi ngay (giữa hai động tác, lúc gục) thì đầu nhảy cóc.
@@ -697,9 +720,9 @@ func die(cause := "", push_yaw := 0.0, heavy := false, frozen := false) -> void:
 		_ice = true
 		body.set_instance_shader_parameter("tint", Color(0.5, 0.85, 1.7))
 		return
-	body.set_instance_shader_parameter("tint", Color(0.8, 0.8, 0.82))
+	body.set_instance_shader_parameter("tint", Color(0.8, 0.8, 0.82) if cause != "poison" else Color(0.62, 0.86, 0.42))
 	body.custom_aabb = AABB(Vector3(-3.2, -3.0, -3.2), Vector3(6.4, 7.0, 6.4))
-	var known := not is_nan(push_yaw) and cause != "" and cause != "burn"
+	var known := not is_nan(push_yaw) and cause != "" and cause != "burn" and cause != "poison"
 	if beast:   # thú tự văng, tự rơi; ở đây chỉ còn đổi màu và chìm xuống đất
 		if beast.get_method_argument_count("die") < 3:
 			beast.die()
@@ -754,6 +777,8 @@ func _death(back: bool, heavy: bool) -> String:
 		pool = BIG_FALLS[key].duplicate()
 	elif _cause == "burn":
 		pool = ["fall_curl", "fall_knees", "fall_drop", "death_b"]
+	elif _cause == "poison":
+		pool = ["fall_curl", "fall_knees", "fall_knees2", "fall_drop2"]
 	elif _cause == "magic" or _cause == "shock":
 		pool = ["fall_plank", "fall_drop", "fall_drop2", "fall_knees2"]
 	elif heavy:
@@ -764,7 +789,7 @@ func _death(back: bool, heavy: bool) -> String:
 		pool = ["fall_back", "fall_back2", "fall_knees", "fall_knees2", "fall_drop", "fall_drop2"]
 	else:
 		pool = ["fall_twist", "fall_twist2", "fall_back", "fall_back2", "fall_knees", "fall_drop", "fall_stagger", "fall_stagger2", "fall_sit"]
-	if not _big and _cause != "burn" and str(Cast.CAST[key].base).begins_with("Skeleton") and rng.randf() < 0.4:
+	if not _big and _cause != "burn" and _cause != "poison" and str(Cast.CAST[key].base).begins_with("Skeleton") and rng.randf() < 0.4:
 		pool = ["fall_apart", "fall_apart2"]   # rã xương: chỉ bộ xương mới diễn được
 	pool.erase(_last_death)
 	_last_death = pool[rng.randi() % pool.size()]

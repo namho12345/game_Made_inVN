@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dựng một cảnh đang đánh nhau rồi chụp màn hình:
-##   godot --path . --script res://tests/screenshot.gd -- <đường_dẫn_png> [màn 0–31]
+##   godot --path . --script res://tests/screenshot.gd -- <đường_dẫn_png> [màn 0–39]
 
 var game
 var frame := 0

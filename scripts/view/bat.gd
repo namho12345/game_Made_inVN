@@ -116,7 +116,7 @@ func die(cause := "", push_local := 0.0, heavy := false) -> void:
 	var pool: Array
 	match cause:
 		"blast": pool = ["die_blast", "die_blast2", "die_blast3", "die_blast4"]
-		"burn": pool = ["die_curl", "die_curl2", "die_flutter"]
+		"burn", "poison": pool = ["die_curl", "die_curl2", "die_flutter"]
 		"magic", "shock": pool = ["die_stiff", "die_stiff2", "die_fold"]
 		"arrow": pool = ["die_dart", "die_flutter", "die_spin", "die_glide"] if push.x > 0.0 else ["die_dart2", "die_flutter2", "die_spin2", "die_glide2"]
 		_: pool = ["die_fold", "die_fold2", "die_back", "die_spin", "die_spin2", "die_dart", "die_glide2"]

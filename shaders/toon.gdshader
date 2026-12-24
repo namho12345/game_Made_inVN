@@ -3,11 +3,10 @@ shader_type spatial;
 render_mode specular_disabled, cull_disabled;
 #include "toon.gdshaderinc"
 #include "sway.gdshaderinc"
+#include "wind.gdshaderinc"
 uniform float wind = 0.0;
 uniform float glow = 0.0;
 uniform float pop = 0.0;               // nhân vật: sáng mép và tươi hơn cảnh vật để không chìm vào nền
-uniform int blast_n = 0;             // các vụ nổ đang lay cây: (x, z, tầm mét, số giây đã qua)
-uniform vec4 blast[4];
 instance uniform float flash : instance_index(0) = 0.0;
 instance uniform vec4 tint : source_color, instance_index(1) = vec4(1.0);
 // Vải, tóc của nhân vật (actor.gd đặt): x = góc văng khi quay, y = dạt trước/sau, z = biên độ phất phơ, w = pha
@@ -21,26 +20,7 @@ float noise(vec3 x) {
 }
 void vertex() {
 	opos = VERTEX;
-	if (wind > 0.0) {
-		vec3 w = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-		float k = max(0.0, VERTEX.y);
-		float s = sin(TIME * 1.5 + w.x * 0.6 + w.z * 0.4) + 0.45 * sin(TIME * 3.7 + w.x * 1.7 + VERTEX.y * 2.0);
-		VERTEX.x += s * k * k * wind; VERTEX.z += s * 0.4 * k * k * wind;
-		for (int i = 0; i < blast_n; i++) {
-			vec2 d = w.xz - blast[i].xy;
-			float L = length(d);
-			float t = blast[i].w - L * 0.05;   // sóng ép chạy từ tâm ra
-			if (L > blast[i].z || t < 0.0) continue;
-			// ngả ra xa tâm nổ, bật lại, đu đưa tắt dần; cỏ mềm ngả nhiều hơn cây
-			float a = smoothstep(0.0, 0.06, t) * exp(-t * 3.4) * (0.35 + 0.65 * cos(t * 13.0)) * smoothstep(1.0, 0.35, L / blast[i].z);
-			a *= mix(0.72, 1.15, smoothstep(0.1, 0.5, wind)) * clamp(blast[i].z / 4.0, 0.4, 1.1);   // nổ nhỏ thì lay nhẹ
-			mat3 m = mat3(MODEL_MATRIX);
-			vec3 away = normalize(vec3(d.x, 0.0, d.y + 0.001) * m);   // hướng ngả đổi về trục riêng của cây
-			float h = k * k / (k + 0.12);
-			VERTEX += away * h * a;
-			VERTEX.y -= h * a * a * 0.4;
-		}
-	}
+	if (wind > 0.0) VERTEX = windy(VERTEX, MODEL_MATRIX, wind, TIME);
 	if (UV.y > 0.0) VERTEX += sway_off(opos, UV.y, sway, TIME);
 }
 void fragment() {

@@ -5,18 +5,24 @@ extends RefCounted
 const Data = preload("res://scripts/data.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const Levels = preload("res://scripts/levels.gd")
+const Feats = preload("res://scripts/feats.gd")
 static var path := "user://save.cfg"
+
+## Điểm nâng cấp thêm khi thắng mức Khó của một màn lần đầu.
+const HARD_POINT := 1
 
 ## Mã màn -> số sao cao nhất.
 var stars := {}
 var last_level := 0
-## Mã tướng -> bậc ba kỹ năng. Điểm còn lại không ghi vào tệp mà tính từ số sao, nên không cày lại màn cũ để lấy thêm được.
+## Mã tướng -> bậc ba kỹ năng. Điểm còn lại không ghi vào tệp mà tính lại từ số sao, mức Khó và thành tựu (xem earned), nên không cày lại màn cũ để lấy thêm được.
 var ranks := {}
 ## Hai tướng chọn gần nhất.
 var heroes := ["phong", "nguyet"]
 var sfx_vol := 0.8
 var music_vol := 0.6
 ## Tắt hết âm thanh bằng nút loa trong trận hoặc phím M; hai mức âm lượng ở trên vẫn giữ nguyên.
+## Loại trụ -> bậc đã nâng của ba thứ trong Data.perks_of().
+var perks := {}
 var mute := false
 ## Đồ hoạ chất lượng cao: vẽ cảnh 3D lớn gấp rưỡi rồi thu lại. Card đồ hoạ yếu thì tắt.
 var sharp := true
@@ -28,6 +34,17 @@ var taught := false
 var hard := {}
 var best := {}
 var seen := {}
+## Thành tựu đã đạt, và số liệu để tính thành tựu (xem feats.gd). kills = -1: tệp lưu có từ trước khi có thành tựu.
+var feats := {}
+var kills := 0
+## Loại trùm -> số lần giết. Mã màn -> đã thắng không mất mạng. Mã tướng -> đã thắng cùng. Nhánh trụ -> đã xây. Việc làm một lần -> đã làm.
+var bosses := {}
+var clean := {}
+var won_with := {}
+var forms := {}
+var deeds := {}
+## Số thứ tự vùng -> đã xem lời mở đầu.
+var visited := {}
 ## Test tự động đặt false để không đè lên tiến trình thật.
 static var enabled := true
 ## Chạy game kèm "-- --mo-het": mở mọi bản đồ và tướng để xem thử, không ghi đè tiến trình.
@@ -51,20 +68,25 @@ func _init() -> void:
 		taught = true
 		for k in Data.ENEMIES:
 			seen[k] = true
+		kills = -1
 		return
 	var c := ConfigFile.new()
-	if not enabled or c.load(path) != OK:
+	if not enabled:
+		return
+	if c.load(path) != OK:
+		if FileAccess.file_exists(path):   # tệp hỏng: giữ lại một bản trước khi ghi đè
+			DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".hong"))
 		return
 	var s = c.get_value("tien_trinh", "sao", stars)
 	if s is Dictionary:
 		for id in s:
-			stars[str(id)] = clampi(int(s[id]), 0, 3)
+			stars[str(id)] = clampi(_int(s[id]), 0, 3)
 	elif s is Array:
 		# file lưu cũ ghi theo số thứ tự bản đồ, nay là các màn trùm vẽ tay
 		for i in Levels.count():
 			var k: int = Levels.get_level(i).made
 			if k >= 0 and k < s.size():
-				stars[Levels.get_level(i).id] = clampi(int(s[k]), 0, 3)
+				stars[Levels.get_level(i).id] = clampi(_int(s[k]), 0, 3)
 	last_level = maxi(0, Levels.index_of(str(c.get_value("tien_trinh", "man_gan_nhat", ""))))
 	var hs = c.get_value("tien_trinh", "tuong", heroes)
 	if hs is Array:
@@ -73,8 +95,16 @@ func _init() -> void:
 	if rk is Dictionary:
 		for id in rk:
 			if Heroes.HEROES.has(id) and rk[id] is Array and rk[id].size() == 3:
-				ranks[id] = range(3).map(func(i): return clampi(int(rk[id][i]), 1 if i == 0 else 0, Heroes.SKILL_MAX))
+				ranks[id] = range(3).map(func(i): return clampi(_int(rk[id][i]), 1 if i == 0 else 0, Heroes.SKILL_MAX))
+	var pk := _dict(c, "nang_tru")
+	for k in pk:
+		if Data.TOWERS.has(k) and pk[k] is Array and pk[k].size() == 3:
+			perks[k] = pk[k].map(func(r): return clampi(_int(r), 0, Data.PERK_MAX))
+	# phải đọc hai thứ này trước khi soát điểm ở dưới, vì chúng cho thêm điểm
+	hard = _dict(c, "muc_kho")
+	feats = _dict(c, "thanh_tuu")
 	if points() < 0:
+		perks = {}
 		ranks = {}   # tệp hỏng hoặc bị sửa tay: trả lại hết điểm
 	sfx_vol = clampf(float(c.get_value("cai_dat", "am_thanh", sfx_vol)), 0.0, 1.0)
 	music_vol = clampf(float(c.get_value("cai_dat", "nhac_nen", music_vol)), 0.0, 1.0)
@@ -84,14 +114,33 @@ func _init() -> void:
 	full = bool(c.get_value("cai_dat", "toan_man_hinh", full))
 	# người đã chơi từ bản cũ thì khỏi dạy lại
 	taught = bool(c.get_value("tien_trinh", "da_huong_dan", total_stars() > 0))
-	hard = _dict(c, "muc_kho")
-	best = _dict(c, "vo_tan")
+	best = _counts(c, "vo_tan")
 	seen = _dict(c, "da_gap")
+	kills = maxi(-1, _int(c.get_value("tien_trinh", "so_quai", -1)))
+	bosses = _counts(c, "so_trum")
+	clean = _dict(c, "khong_mat_mang")
+	won_with = _dict(c, "tuong_da_thang")
+	forms = _dict(c, "nhanh_da_xay")
+	deeds = _dict(c, "viec_da_lam")
+	visited = _dict(c, "vung_da_vao")
 
 
 func _dict(c: ConfigFile, key: String) -> Dictionary:
 	var q = c.get_value("tien_trinh", key, {})
 	return q if q is Dictionary else {}
+
+
+## Như trên, nhưng giá trị là số đếm.
+func _counts(c: ConfigFile, key: String) -> Dictionary:
+	var q := _dict(c, key)
+	for k in q:
+		q[k] = maxi(0, _int(q[k]))
+	return q
+
+
+## Tệp bị sửa hỏng thì chỗ đáng lẽ là số có thể là thứ khác.
+static func _int(v) -> int:
+	return int(v) if v is int or v is float else 0
 
 
 func store() -> void:
@@ -102,6 +151,7 @@ func store() -> void:
 	c.set_value("tien_trinh", "man_gan_nhat", Levels.get_level(last_level).id)
 	c.set_value("tien_trinh", "tuong", heroes)
 	c.set_value("tien_trinh", "ky_nang", ranks)
+	c.set_value("tien_trinh", "nang_tru", perks)
 	c.set_value("cai_dat", "am_thanh", sfx_vol)
 	c.set_value("cai_dat", "nhac_nen", music_vol)
 	c.set_value("cai_dat", "tat_tieng", mute)
@@ -112,6 +162,14 @@ func store() -> void:
 	c.set_value("tien_trinh", "muc_kho", hard)
 	c.set_value("tien_trinh", "vo_tan", best)
 	c.set_value("tien_trinh", "da_gap", seen)
+	c.set_value("tien_trinh", "thanh_tuu", feats)
+	c.set_value("tien_trinh", "so_quai", kills)
+	c.set_value("tien_trinh", "so_trum", bosses)
+	c.set_value("tien_trinh", "khong_mat_mang", clean)
+	c.set_value("tien_trinh", "tuong_da_thang", won_with)
+	c.set_value("tien_trinh", "nhanh_da_xay", forms)
+	c.set_value("tien_trinh", "viec_da_lam", deeds)
+	c.set_value("tien_trinh", "vung_da_vao", visited)
 	c.save(path)
 
 
@@ -152,9 +210,12 @@ func hard_won(i: int) -> bool:
 	return hard.has(Levels.get_level(i).id)
 
 
-func win_hard(i: int) -> void:
+## Thắng mức Khó. Lần đầu ở mỗi màn được thêm điểm nâng cấp; trả về số điểm vừa nhận.
+func win_hard(i: int) -> int:
+	var more := 0 if hard_won(i) else HARD_POINT
 	hard[Levels.get_level(i).id] = true
 	store()
+	return more
 
 
 func best_of(i: int) -> int:
@@ -165,6 +226,23 @@ func add_best(i: int, wave: int) -> void:
 	if wave > best_of(i):
 		best[Levels.get_level(i).id] = wave
 		store()
+
+
+## Đếm quái đã giết. Không ghi tệp ngay: hết ván hoặc rời màn mới ghi.
+func slay(kind: String, boss: bool) -> void:
+	kills += 1
+	if boss:
+		bosses[kind] = int(bosses.get(kind, 0)) + 1
+
+
+## Vùng này đã từng vào chưa: đã xem lời mở đầu, hoặc đã thắng màn nào trong vùng.
+func been_to(region: int) -> bool:
+	return visited.has(str(region)) or Levels.regions()[region].levels.any(func(i): return stars_of(i) > 0)
+
+
+func visit(region: int) -> void:
+	visited[str(region)] = true
+	store()
 
 
 ## Gặp loại quái này lần đầu thì ghi vào sổ tay.
@@ -180,9 +258,19 @@ func ranks_of(id: String) -> Array:
 	return ranks.get(id, [1, 0, 0]).duplicate()
 
 
-## Điểm kỹ năng chưa dùng.
+## Tổng điểm nâng cấp đã nhận: mỗi sao một điểm, mỗi màn thắng mức Khó thêm HARD_POINT, và điểm thưởng của thành tựu.
+func earned() -> int:
+	return total_stars() + Feats.bonus(feats) + HARD_POINT * range(Levels.count()).filter(hard_won).size()
+
+
+## Điểm nâng cấp chưa dùng, tướng và trụ dùng chung.
 func points() -> int:
-	return total_stars() - ranks.values().reduce(func(a, r): return a + Heroes.cost(r), 0)
+	var used := 0
+	for r in ranks.values():
+		used += Heroes.cost(r)
+	for k in perks:
+		used += perk_cost(k)
+	return earned() - used
 
 
 func can_raise(id: String, i: int) -> bool:
@@ -204,4 +292,50 @@ func raise_skill(id: String, i: int) -> bool:
 ## Trả lại toàn bộ điểm đã dùng cho một tướng.
 func reset_skills(id: String) -> void:
 	ranks.erase(id)
+	store()
+
+
+# ---------------------------------------------------------------- nâng trụ
+
+func perks_of(kind: String) -> Array:
+	return perks.get(kind, [0, 0, 0]).duplicate()
+
+
+## Số điểm đã dùng cho một loại trụ.
+func perk_cost(kind: String) -> int:
+	return perks_of(kind).reduce(func(a, r): return a + r * (r + 1) / 2, 0)
+
+
+## Phần cộng thêm của trụ, dạng 0.08 = 8%; loại trụ không có thứ đó thì 0.
+func perk(kind: String, id: String) -> float:
+	var i := Data.perks_of(kind).find(id)
+	var r: int = perks_of(kind)[i] if i >= 0 else 0
+	return Data.PERKS[id].val[r - 1] / 100.0 if r > 0 else 0.0
+
+
+## Đã chơi tới màn có loại trụ này chưa.
+func tower_open(kind: String) -> bool:
+	for i in open_count():
+		if Levels.get_level(i).towers.has(kind):
+			return true
+	return false
+
+
+func can_raise_perk(kind: String, i: int) -> bool:
+	var r: int = perks_of(kind)[i]
+	return tower_open(kind) and r < Data.PERK_MAX and points() >= r + 1
+
+
+func raise_perk(kind: String, i: int) -> bool:
+	if not can_raise_perk(kind, i):
+		return false
+	var r := perks_of(kind)
+	r[i] += 1
+	perks[kind] = r
+	store()
+	return true
+
+
+func reset_perks(kind: String) -> void:
+	perks.erase(kind)
 	store()

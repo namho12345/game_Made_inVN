@@ -1,6 +1,6 @@
 extends SceneTree
 ## Đo thời gian mỗi khung hình lúc quái đông nhất (mở cửa sổ, tắt đồng bộ màn hình):
-##   godot --path . --fixed-fps 60 --script res://tests/bench.gd -- [màn 0–31] [số quái=70] [số khung=600] [song|chet] [tệp csv]
+##   godot --path . --fixed-fps 60 --script res://tests/bench.gd -- [màn 0–39] [số quái=70] [số khung=600] [song|chet] [tệp csv]
 ## song: quái không chết. chet: quái gục liên tục đủ kiểu, thỉnh thoảng cả đám nổ một lúc; con mới ra bù cho đủ quân số.
 ## Có --fixed-fps thì lượt nào cũng diễn ra y hệt nhau: chạy vài lượt rồi lấy số NHỎ NHẤT của từng khung là lọc được nhiễu của máy.
 ## Tệp csv: mỗi khung một dòng (ms): cả khung, luật chơi, nhân vật, tháp + đạn + mặt đất, dựng hình phía CPU, GPU.

@@ -13,23 +13,26 @@ const SKILL := 5
 const SPELL := 6
 const UPGRADE := 7
 const TEXT := [
-	"Bấm vào bệ đá cạnh đường, rồi chọn Chòi Nỏ Tre để xây.",
-	"Xây thêm một Trại Lính ở bệ đá khác: lính ra đường chặn quái cho tháp bắn.",
-	"Bấm vào Trại Lính, bấm nút lá cờ, rồi bấm lên đường để dời lính tới đó.",
-	"Bấm chân dung tướng (phím 1), rồi bấm vào chỗ muốn tướng đi tới.",
-	"Sẵn sàng rồi thì bấm nút đầu lâu để gọi quái ra.",
-	"Quái tới gần tướng thì bấm nút chiêu bên cạnh chân dung (phím 2).",
-	"Bấm Mưa thiên thạch (phím 5), rồi bấm vào đám quái. Phím 6 gọi dân quân.",
-	"Đủ vàng thì bấm vào tháp, chọn mũi tên xanh để nâng cấp.",
+	"Bấm ô đá, chọn Chòi Nỏ Tre.",
+	"Xây Trại Lính ở ô khác để chặn quái.",
+	"Bấm Trại Lính, bấm lá cờ, chọn chỗ mới trên đường.",
+	"Chọn tướng [1], bấm chỗ cần tới.",
+	"Bấm đầu lâu để gọi quái.",
+	"Dùng chiêu của tướng [2] khi quái tới gần.",
+	"Thả thiên thạch [5] vào quái, hoặc gọi dân quân [6].",
+	"Bấm trụ, bấm mũi tên xanh để nâng cấp.",
 ]
 const BOX := Rect2(412, 510, 540, 74)
 
 var game
 var done := []
+## Ván này có dạy không: chốt lúc bắt đầu ván, nên bật lại giữa ván thì ván sau mới dạy.
+var _on := false
 var _home := []   # chỗ đứng ban đầu của hai tướng
 
 
 func reset() -> void:
+	_on = not game.save.taught
 	done = []
 	done.resize(TEXT.size())
 	done.fill(false)
@@ -37,7 +40,7 @@ func reset() -> void:
 
 
 func active() -> bool:
-	return game.level == 0 and game.mode == "" and game.screen == "play" and not game.save.taught and not game.over and not game.win
+	return _on and game.level == 0 and game.mode == "" and game.screen == "play" and not game.save.taught and not game.over and not game.win
 
 
 ## Bước đang dạy, -1 nếu đã xong hết.
@@ -50,12 +53,13 @@ func skip_rect() -> Rect2:
 
 
 func finish() -> void:
+	_on = false
 	game.save.taught = true
 	game.save.store()
 
 
 func update() -> void:
-	if game.win and game.level == 0 and not game.save.taught:
+	if _on and game.win and game.level == 0 and not game.save.taught:
 		finish()
 	if not active():
 		return
@@ -81,7 +85,7 @@ func update() -> void:
 			done[i] = true
 	if step() < 0:
 		finish()
-		g.notice = {"text": "Bạn đã biết đủ cách chơi. Giữ vững cổng thành!", "life": 4.0}
+		g.notice = {"text": "Hoàn thành hướng dẫn", "life": 4.0}
 
 
 func _button(icon: String) -> Vector2:

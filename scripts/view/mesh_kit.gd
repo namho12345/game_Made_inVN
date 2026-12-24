@@ -13,6 +13,11 @@ var sheen := PackedVector2Array()
 ## Xương đang gắn cho các đỉnh thêm vào (dùng cho thú có xương).
 var bone := 0
 var b := PackedInt32Array()
+## Tấm lá (textures/leaves.png): thành mặt riêng trong lưới, dùng shaders/leaf.gdshader.
+var leaf_v := PackedVector3Array()
+var leaf_n := PackedVector3Array()
+var leaf_c := PackedColorArray()
+var leaf_uv := PackedVector2Array()
 var xf := Transform3D.IDENTITY
 var _stack: Array[Transform3D] = []
 var rng := RandomNumberGenerator.new()
@@ -63,6 +68,44 @@ func tri(a: Vector3, b: Vector3, d: Vector3, col: Color, inside := Vector3.INF) 
 func quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, col: Color, inside := Vector3.INF) -> void:
 	tri(a, b, d, col, inside)
 	tri(a, d, e, col, inside)
+
+
+func _leaf_put(p: Vector3, nm: Vector3, col: Color, flutter: float, cell: int, uv: Vector2) -> void:
+	leaf_v.append(xf * p)
+	leaf_n.append((xf.basis * nm).normalized())
+	leaf_c.append(Color(col, flutter))
+	# chừa mép ô để ảnh thu nhỏ không lem sang ô bên
+	var q := Vector2(0.012, 0.012) + uv * 0.976
+	leaf_uv.append((Vector2(cell % 4, floorf(cell / 4.0)) + q) / Vector2(4.0, 2.0))
+
+
+## Một tấm lá: root = cuống (giữa mép dưới ô ảnh), up = chiều cao tấm, right = bề ngang.
+## f0, f1: độ rung ở cuống và ở ngọn. low: màu phía cuống, bỏ trống thì như col.
+func leaf(root: Vector3, up: Vector3, right: Vector3, cell: int, nm: Vector3, col: Color, f0 := 0.0, f1 := 1.0, low := Color(0, 0, 0, 0)) -> void:
+	var lo := low if low.a > 0.0 else col
+	for q: Vector2 in [Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(1, 0)]:
+		_leaf_put(root + right * (q.x - 0.5) + up * q.y, nm, col if q.y > 0.0 else lo, f1 if q.y > 0.0 else f0, cell, Vector2(q.x, 1.0 - q.y))
+
+
+## Tàu lá cong qua các điểm pts, hai nửa phiến xệ xuống hai bên sống lá.
+func frond(pts: Array, half: float, cell: int, sag: float, col: Color) -> void:
+	var m := pts.size() - 1
+	var along: Vector3 = pts[m] - pts[0]
+	var side := along.cross(Vector3.UP).normalized()
+	for s in [-1.0, 1.0]:
+		var out: Vector3 = side * s * half - Vector3(0, half * sag, 0)
+		for i in m:
+			var t0 := float(i) / m
+			var t1 := float(i + 1) / m
+			var a: Vector3 = pts[i]
+			var b: Vector3 = pts[i + 1]
+			var up := (b - a).cross(side).normalized()
+			if up.y < 0.0:
+				up = -up
+			var nm: Vector3 = (up + side * s * 0.45 + Vector3(0, 0.3, 0)).normalized()
+			var c := col.darkened(0.16 * (1.0 - t0)) if s > 0.0 else col.darkened(0.08 + 0.16 * (1.0 - t0))
+			for q in [[a, 0.5, t0], [b, 0.5, t1], [b + out, 0.5 + s * 0.5, t1], [a, 0.5, t0], [b + out, 0.5 + s * 0.5, t1], [a + out, 0.5 + s * 0.5, t0]]:
+				_leaf_put(q[0], nm, c, q[2] * (0.4 if q[1] == 0.5 else 1.0), cell, Vector2(q[1], 1.0 - q[2]))
 
 
 ## Hộp vát cạnh. at = tâm.
@@ -203,10 +246,11 @@ func ball(at: Vector3, r: Vector3, col: Color, seg := 10, lump := 0.0, top := Co
 					_put(at + p * r, nm, col.lerp(hi, smoothstep(-0.5, 0.9, p.y)))
 
 
-## Mái dốc bốn phía lợp ngói âm dương, góc mái cong lên. half = nửa cạnh dưới, top = nửa cạnh trên.
-func tile_roof(y0: float, y1: float, half: Vector2, top: Vector2, col: Color, curl := 0.12, pitch := 0.085, trim := Color("#f0c04a")) -> void:
+## Mái dốc lợp ngói âm dương, góc mái cong lên. half = nửa cạnh dưới, top = nửa cạnh trên.
+## sides: các phía có mái (0 trước, 2 sau, 1 và 3 là hai đầu hồi).
+func tile_roof(y0: float, y1: float, half: Vector2, top: Vector2, col: Color, curl := 0.12, pitch := 0.085, trim := Color("#f0c04a"), sides := [0, 1, 2, 3]) -> void:
 	var rows := maxi(3, int((half - top).length() / 0.11))
-	for side in 4:
+	for side: int in sides:
 		var turned := side % 2 == 1
 		var hw := half.y if turned else half.x
 		var tw := top.y if turned else top.x
@@ -360,8 +404,26 @@ func arrays(skinned := false) -> Array:
 	return arr
 
 
-## Chuẩn bị lưới cho viền mực (ink.gdshader): xếp đỉnh cho mặt trước quay đúng hướng pháp tuyến,
-## rồi ghi vào TANGENT pháp tuyến chung của các đỉnh trùng chỗ, để lưới nở ra mà không rách ở cạnh gãy.
+## Lưới chỉ để đổ bóng: đủ thân cành nhưng lá thì lấy một phần ba số tấm, phóng to bù lại. Bóng nhìn vẫn thế mà nhẹ hơn nhiều.
+func shade_mesh(mat: Material, leaf_mat: Material) -> ArrayMesh:
+	var lite := new()
+	lite.v = v
+	lite.n = n
+	lite.c = c
+	lite.b = b
+	lite.sheen = sheen
+	for i in range(0, leaf_v.size(), 18):
+		var mid := (leaf_v[i] + leaf_v[i + 2]) * 0.5
+		for j in 6:
+			lite.leaf_v.append(mid + (leaf_v[i + j] - mid) * 1.5)
+			lite.leaf_n.append(leaf_n[i + j])
+			lite.leaf_c.append(leaf_c[i + j])
+			lite.leaf_uv.append(leaf_uv[i + j])
+	return lite.mesh(mat, false, leaf_mat)
+
+
+## Xếp đỉnh cho mặt trước quay đúng hướng pháp tuyến, rồi ghi vào TANGENT pháp tuyến chung của các đỉnh trùng chỗ.
+## Game đã bỏ viền mực nên hiện chưa chỗ nào dùng TANGENT; giữ lại cho khớp với các mô hình đã đúc.
 static func ink(arr: Array) -> void:
 	var p: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var nm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
@@ -389,9 +451,18 @@ static func ink(arr: Array) -> void:
 	arr[Mesh.ARRAY_INDEX] = idx
 
 
-func mesh(mat: Material, skinned := false) -> ArrayMesh:
-	var arr := arrays(skinned)
+func mesh(mat: Material, skinned := false, leaf_mat: Material = null) -> ArrayMesh:
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	m.surface_set_material(0, mat)
+	if not v.is_empty():
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays(skinned))
+		m.surface_set_material(0, mat)
+	if not leaf_v.is_empty():
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = leaf_v
+		arr[Mesh.ARRAY_NORMAL] = leaf_n
+		arr[Mesh.ARRAY_COLOR] = leaf_c
+		arr[Mesh.ARRAY_TEX_UV] = leaf_uv
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		m.surface_set_material(m.get_surface_count() - 1, leaf_mat)
 	return m

@@ -27,7 +27,9 @@ REGIONS = [
 
 # (tên, mô tả, kiểu đường, tuỳ chọn). "made": k = bản đồ vẽ tay thứ k trong scripts/levels.gd
 # Tuỳ chọn: flip lật ngang · seed đổi nếu dáng chưa đẹp · night đêm · gap giây nghỉ giữa hai đợt · lives số mạng · gold hệ số vàng · towers tháp được dùng
-A, B, M, S = "archer", "barracks", "mage", "artillery"
+# flood (ngả ngập, đổi sang ngả nào, tên ngả ngập, tên ngả thay) · erupt (mấy giây phun một lần, mấy tảng đá)
+# id: số trong mã màn khi khác thứ tự. File lưu ghi sao theo mã, nên màn đã phát hành phải giữ mã cũ (hai màn trùm v4_01, v5_01).
+A, B, M, S, D, P = "archer", "barracks", "mage", "artillery", "drum", "poison"
 LEVELS = [
     [
         ("Đầu Làng", "Một con đường đất chạy quanh ruộng lúa.", "ran", {"towers": [A, B], "waves": 5, "slots": 9}),
@@ -50,7 +52,7 @@ LEVELS = [
         ("Rừng Đêm", "Ba hướng dồn về giữa rừng, tối như mực.", "chu_thap", {"waves": 9, "slots": 13, "night": 1}),
         ("Bến Vắng", "Bến sông vắng người, kho vàng cũng cạn.", "hai_cau", {"waves": 9, "slots": 13, "flip": 1, "gold": 0.6, "seed": 5}),
         ("Khúc Quanh", "Đường vòng một cung lớn, giữa chừng có lối tắt.", "vong_cung", {"waves": 10, "slots": 13, "seed": 3}),
-        ("Đường Thợ Săn", "Không có Máy Bắn Đá, phải trông vào nỏ và phép.", "ba_hang", {"waves": 10, "slots": 14, "towers": [A, B, M]}),
+        ("Đường Thợ Săn", "Không có Máy Bắn Đá, phải trông vào nỏ và phép.", "ba_hang", {"waves": 10, "slots": 14, "towers": [A, B, M, D]}),
         {"made": 1},
     ],
     [
@@ -61,20 +63,31 @@ LEVELS = [
         ("Gọng Kìm Tuyết", "Ba mũi giặc cùng chụm vào cổng nam.", "gong_kim", {"waves": 11, "slots": 14, "flip": 1, "seed": 7}),
         ("Đêm Trắng", "Đêm trên núi, ba lối chạy song song.", "ba_hang", {"waves": 11, "slots": 14, "flip": 1, "night": 1, "seed": 3}),
         ("Sườn Dốc", "Thành sắp vỡ: chỉ còn 8 mạng để giữ.", "bac_thang", {"waves": 11, "slots": 14, "lives": 8, "seed": 5}),
-        ("Khe Lạnh", "Pha lê đóng băng, không dựng được Tháp Pha Lê.", "chu_thap", {"waves": 12, "slots": 14, "flip": 1, "towers": [A, B, S], "seed": 4}),
+        ("Khe Lạnh", "Pha lê đóng băng, không dựng được Tháp Pha Lê.", "chu_thap", {"waves": 12, "slots": 14, "flip": 1, "towers": [A, B, S, D, P], "seed": 4}),
         ("Cửa Đèo", "Trận cuối trước đỉnh núi, trời đã tối.", "nam_len", {"waves": 12, "slots": 14, "flip": 1, "night": 1, "seed": 6}),
         {"made": 2},
     ],
     [
-        {"made": 3},
+        ("Rừng Đước", "Đường tách đôi quanh rừng đước. Nước lên thì mất ngả phía nam.", "kim_cuong", {"id": 11, "waves": 12, "slots": 14, "seed": 2, "flood": (1, 0, "ngả phía nam", "ngả phía bắc")}),
+        ("Kênh Nước Đen", "Kênh rộng, giặc phải qua hai cây cầu.", "hai_cau", {"id": 12, "waves": 12, "slots": 14, "seed": 8}),
+        ("Bãi Sậy", "Ba lối qua bãi sậy, lối giữa hay ngập.", "ba_hang", {"id": 13, "waves": 12, "slots": 15, "seed": 2, "flood": (0, 1, "lối giữa", "ngả phía bắc")}),
+        ("Đêm Nước Nổi", "Nước lên lúc nửa đêm, lối tắt ngập trước.", "vong_cung", {"id": 14, "waves": 13, "slots": 14, "seed": 5, "night": 1, "flood": (2, 0, "lối tắt", "đường vòng")}),
+        {"made": 3, "id": 1},
     ],
     [
-        {"made": 4},
+        ("Đồng Tro", "Hai lối băng qua đồng tro, núi lửa bắt đầu ném đá.", "chu_y", {"id": 11, "waves": 12, "slots": 13, "seed": 4, "erupt": (34, 3)}),
+        ("Khe Đá", "Giặc từ khe núi phía bắc và cửa tây kéo xuống.", "tren_xuong", {"id": 12, "waves": 13, "slots": 14, "seed": 6, "erupt": (32, 3)}),
+        ("Vách Đen", "Đường hẹp giữa vách đá, giặc tới dồn dập.", "nam_len", {"id": 13, "waves": 13, "slots": 14, "seed": 3, "gap": 9, "erupt": (30, 4)}),
+        ("Sườn Lửa", "Ba mũi giặc dồn xuống cổng nam, chỉ có 10 mạng.", "gong_kim", {"id": 14, "waves": 13, "slots": 15, "seed": 3, "lives": 10, "erupt": (28, 4)}),
+        {"made": 4, "id": 1},
     ],
 ]
 
 
 # ---------------------------------------------------------------- hình học
+
+PEAK = (765, 22)   # chân ngọn núi lửa ở hậu cảnh, xem view3d.gd
+
 
 def dist_seg(p, a, b):
     dx, dy = b[0] - a[0], b[1] - a[1]
@@ -250,12 +263,16 @@ def build(name, desc, kind, opt, region, num, glob_no):
         pts.append((xs[-1] + rng.randint(-40, 40), 920))
         water = [[list(a), list(b), 30.0 + 1.5 * i] for i, (a, b) in enumerate(zip(pts, pts[1:]))]
     else:
-        for _ in range(3000):
+        # đầm lầy có nhiều vũng, nơi khác một ao
+        for _ in range(3000 if region != 3 else 9000):
             c = (rng.randint(110, 850), rng.randint(130, 540))
             d, r = (c[0] + rng.randint(28, 62), c[1] + rng.randint(-14, 14)), rng.randint(30, 42)
+            if any(dist_seg(c, a, b) < r + q + 75 for a, b, q in water):
+                continue
             if min(road_dist(q, segs) for q in (c, d, ((c[0] + d[0]) / 2, (c[1] + d[1]) / 2))) > r + 52 and math.dist(c, gate[0]) > 170 and not (c[0] < 260 and c[1] > 480):
-                water = [[list(c), list(d), float(r)]]
-                break
+                water.append([list(c), list(d), float(r)])
+                if len(water) == (3 if region == 3 else 1):
+                    break
 
     def wet(p):
         return min([dist_seg(p, a, b) - r for a, b, r in water] or [1e9])
@@ -271,7 +288,7 @@ def build(name, desc, kind, opt, region, num, glob_no):
             if (x < 290 and y > 520) or (x > 800 and y < 110) or (x < 300 and y < 100):
                 continue
             d = road_dist(p, segs)
-            if not 63 <= d <= 92 or wet(p) < 50 or math.dist(p, gate[0]) < 112 or any(math.dist(p, e) < 82 for e in entries):
+            if not 63 <= d <= 92 or wet(p) < 50 or region == 4 and math.dist(p, PEAK) < 135 or math.dist(p, gate[0]) < 112 or any(math.dist(p, e) < 82 for e in entries):
                 continue
             cand.append(p)
     marks = []
@@ -297,6 +314,15 @@ def build(name, desc, kind, opt, region, num, glob_no):
         for m in marks:
             if math.dist(best, m) < 130:
                 load[m] += 1
+    ford = None
+    if "flood" in opt:
+        # chỗ lội: giữa đoạn thẳng dài nhất chỉ mình ngả đó đi qua
+        lane = opt["flood"][0]
+        rest = segs_of([q for i, q in enumerate(paths) if i != lane])
+        own = [(a, b) for a, b in zip(paths[lane], paths[lane][1:]) if road_dist(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), rest) > 90]
+        a, b = max(own, key=lambda q: math.dist(*q))
+        half = min(65 / math.dist(a, b), 0.35)
+        ford = [[round(a[i] + (b[i] - a[i]) * (0.5 + s * half)) for i in (0, 1)] for s in (-1, 1)]
     # tướng đứng trên ngả chính, hơi quá nửa đường
     q, total = paths[0], 0
     lens = [math.dist(a, b) for a, b in zip(q, q[1:])]
@@ -311,7 +337,13 @@ def build(name, desc, kind, opt, region, num, glob_no):
     gold = 280 + 11 * glob_no if glob_no < 10 else (380 + 12 * (glob_no - 9) if glob_no < 20 else 500 + 4 * (glob_no - 19))
     lv = {"id": f"v{region + 1}_{num:02d}", "name": name, "desc": desc, "paths": paths, "slots": slots, "hero": hero, "water": water,
           "gate": gate, "bridges": bridges, "gold": int(round(gold * opt.get("gold", 1.0) / 10) * 10),
-          "waves": waves(rng, opt["waves"], glob_no, len(paths), opt.get("towers"))}
+          "waves": waves(rng, opt["waves"], glob_no, len(paths), opt.get("towers"), region)}
+    if ford:
+        lane, to, wet_name, dry_name = opt["flood"]
+        lv["ford"] = ford
+        lv["flood"] = {"lane": lane, "to": to, "waves": [w for w in range(3, opt["waves"] + 1) if w % 4 in (3, 0)], "name": wet_name, "alt": dry_name}
+    if "erupt" in opt:
+        lv["erupt"] = {"every": opt["erupt"][0], "n": opt["erupt"][1], "warn": 2.6, "r": 52, "dmg": [70, 9], "ally": 38}
     if "gold" in opt:
         lv["poor"] = 1
     for k in ("night", "gap", "lives", "towers"):
@@ -322,17 +354,32 @@ def build(name, desc, kind, opt, region, num, glob_no):
 
 # ---------------------------------------------------------------- đợt quái
 
-HP = {"goblin": 22, "wolf": 32, "orc": 120, "bat": 28, "shaman": 60, "assassin": 80, "shield": 240, "necro": 200, "ogre": 640}
-GAP = {"goblin": 0.65, "wolf": 0.6, "orc": 1.4, "bat": 0.85, "shaman": 1.5, "assassin": 1.0, "shield": 1.6, "necro": 4.5, "ogre": 6.0}
-FIRST = {"goblin": 0, "wolf": 1, "orc": 2, "bat": 3, "ogre": 4, "shaman": 5, "assassin": 10, "shield": 12, "necro": 14}
-CAP = {"goblin": 26, "wolf": 22, "orc": 16, "bat": 18, "shaman": 9, "assassin": 16, "shield": 12, "necro": 5, "ogre": 5}
+HP = {"goblin": 22, "wolf": 32, "orc": 120, "bat": 28, "shaman": 60, "assassin": 80, "shield": 240, "necro": 200, "ogre": 640,
+      "drowned": 110, "imp": 75, "digger": 110, "witch": 230, "warder": 420, "yeti": 480}
+GAP = {"goblin": 0.65, "wolf": 0.6, "orc": 1.4, "bat": 0.85, "shaman": 1.5, "assassin": 1.0, "shield": 1.6, "necro": 4.5, "ogre": 6.0,
+       "drowned": 1.2, "imp": 0.95, "digger": 1.2, "witch": 5.0, "warder": 4.0, "yeti": 3.2}
+FIRST = {"goblin": 0, "wolf": 1, "orc": 2, "bat": 3, "ogre": 4, "shaman": 5, "assassin": 10, "shield": 12, "necro": 14,
+         "drowned": 30, "imp": 35, "digger": 15, "witch": 20, "warder": 22, "yeti": 24}
+CAP = {"goblin": 26, "wolf": 22, "orc": 16, "bat": 18, "shaman": 9, "assassin": 16, "shield": 12, "necro": 5, "ogre": 5,
+       "drowned": 18, "imp": 18, "digger": 10, "witch": 4, "warder": 4, "yeti": 6}
 MIX = [["goblin"], ["goblin", "wolf"], ["orc", "goblin"], ["bat", "wolf"], ["shaman", "orc"], ["wolf", "goblin", "bat"], ["assassin", "goblin"],
-       ["shield", "shaman"], ["necro", "orc"], ["ogre", "goblin"], ["shield", "bat"], ["assassin", "wolf"], ["orc", "shaman", "bat"], ["ogre", "assassin"], ["necro", "shield"]]
+       ["shield", "shaman"], ["necro", "orc"], ["ogre", "goblin"], ["shield", "bat"], ["assassin", "wolf"], ["orc", "shaman", "bat"], ["ogre", "assassin"], ["necro", "shield"],
+       ["digger", "goblin"], ["digger", "bat"], ["witch", "orc"], ["witch", "wolf", "digger"], ["warder", "assassin"], ["warder", "shaman", "orc"], ["yeti", "wolf"], ["yeti", "witch"]]
+# đợt cuối của vùng núi tuyết thay nhau dùng quái mới
+LAST = [["ogre", "witch", "assassin"], ["ogre", "warder", "assassin"], ["yeti", "warder", "digger"], ["yeti", "witch", "shield"]]
+
+# đầm lầy và núi lửa: quái băng tuyết ở lại vùng tuyết, quái của vùng ra thường xuyên
+AWAY = {"witch", "warder", "yeti"}
+HOME = {3: [["drowned", "goblin"], ["drowned", "wolf"], ["drowned", "bat"], ["shield", "drowned"], ["necro", "drowned"], ["digger", "drowned"], ["ogre", "drowned"]],
+        4: [["imp", "goblin"], ["imp", "orc"], ["imp", "bat"], ["shield", "imp"], ["necro", "imp"], ["digger", "imp"], ["ogre", "imp", "wolf"]]}
+HOME_LAST = {3: [["ogre", "drowned", "assassin"], ["ogre", "shield", "drowned"]], 4: [["ogre", "imp", "assassin"], ["ogre", "shield", "imp"]]}
 
 
-def waves(rng, n, no, n_paths, towers):
+def waves(rng, n, no, n_paths, towers, region):
     new = [k for k, v in FIRST.items() if v == no]
     pool = [m for m in MIX if all(FIRST[k] <= no for k in m)]
+    if region in HOME:
+        pool = [m for m in pool if len(m) > 1 and not AWAY & set(m)] + HOME[region]
     first, last = 150 + 7 * no, 620 + 125 * no
     out, prev = [], None
     for w in range(n):
@@ -349,6 +396,11 @@ def waves(rng, n, no, n_paths, towers):
             mix = rng.choices(cost, [h ** (0.2 + 1.2 * u) for h in hard])[0]
         if w == n - 1 and no >= 4:
             mix = ["ogre", "shield" if no >= 12 else "orc", "goblin" if no < 15 else "assassin"]
+            tuyet = [m for m in LAST if all(FIRST[k] <= no for k in m)]
+            if tuyet:
+                mix = tuyet[no % len(tuyet)]
+            if region in HOME_LAST:
+                mix = HOME_LAST[region][no % 2]
         prev = mix
         share = [1.0, 0.7, 0.55][:len(mix)]
         groups = []
@@ -392,6 +444,8 @@ def check(lv):
     for a, b, r in lv["water"]:
         if not lv["bridges"] and road_dist(a, segs) < r + 40:
             err.append("nước tràn lên đường")
+    if lv["id"][1] == "5" and road_dist(PEAK, segs) < 125:
+        err.append("đường chạy vào chân núi lửa")
     if len({w["t"] for x in lv["waves"] for w in x} & {"bat"}) and "towers" in lv and not {"archer", "mage"} & set(lv["towers"]):
         err.append("có dơi mà không có tháp bắn được")
     return err
@@ -402,7 +456,7 @@ def picture(levels, path):
     w, h = 320, 214
     im = Image.new("RGB", (w * 5, (h + 16) * ((len(levels) + 4) // 5)), "#222")
     for i, lv in enumerate(levels):
-        t = Image.new("RGB", (960, 640), ["#7d8547", "#5b7146", "#dfe6f0"][int(lv["id"][1]) - 1])
+        t = Image.new("RGB", (960, 640), ["#7d8547", "#5b7146", "#dfe6f0", "#5a6a48", "#4a3a38"][int(lv["id"][1]) - 1])
         d = ImageDraw.Draw(t)
         for a, b, r in lv["water"]:
             d.line([tuple(a), tuple(b)], fill="#4a90a0", width=int(r * 2))
@@ -418,6 +472,8 @@ def picture(levels, path):
         d.rectangle([x - 30, y - 30, x + 30, y + 30], fill="#b22")
         x, y = lv["hero"]
         d.ellipse([x - 14, y - 14, x + 14, y + 14], fill="#2a6")
+        for q in ([lv["ford"]] if "ford" in lv else []):
+            d.line([tuple(q[0]), tuple(q[1])], fill="#2f6a80", width=60)
         im.paste(t.resize((w - 6, h - 4)), ((i % 5) * w, (i // 5) * (h + 16) + 14))
         ImageDraw.Draw(im).text(((i % 5) * w + 4, (i // 5) * (h + 16)), f"{lv['id']} {len(lv['paths'])} nga {len(lv['slots'])} o {len(lv['waves'])} dot", fill="#fff")
     im.save(path)
@@ -436,9 +492,9 @@ def main():
     for r, rows in enumerate(LEVELS):
         for n, row in enumerate(rows, 1):
             if isinstance(row, dict):
-                levels.append({"id": f"v{r + 1}_{n:02d}", "region": r, "made": row["made"]})
+                levels.append({"id": f"v{r + 1}_{row.get('id', n):02d}", "region": r, "made": row["made"]})
             else:
-                lv, _ = build(*row, r, n, no)
+                lv, _ = build(*row, r, row[3].get("id", n), no)
                 lv["region"] = r
                 # bot xây tháp giỏi hơn người mới, nên các màn đầu có trần để không quá sức
                 lv["hp"] = min(hp.get(lv["id"], round(0.8 + 0.02 * no, 2)), round(1.3 + 0.07 * no, 2))

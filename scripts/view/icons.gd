@@ -11,6 +11,8 @@ const Heroes = preload("res://scripts/heroes.gd")
 const COLS := 8
 const CELL := 128
 const M := 3.0   # mỗi ô rộng M mét
+## Phóng to hai loại trụ thấp cho đầy ô, theo dáng.
+const AID := {"drum": [1.5, 1.35, 1.12, 1.1, 1.3], "poison": [1.45, 1.25, 1.15, 1.4, 1.3]}
 
 var tex: ImageTexture
 var _at := {}
@@ -78,6 +80,10 @@ func build() -> void:
 			if k.begins_with("artillery"):   # bệ thấp nên phóng to cho đầy ô
 				t.scale *= 1.2
 				t.position += up * 0.22
+			elif AID.has(k.get_slice("_", 0)):
+				var z: float = AID[k.get_slice("_", 0)][int(k.get_slice("_", 1))]
+				t.scale *= z
+				t.position += up * (z - 1.0) * 0.6
 			_people(t, k.get_slice("_", 0), int(k.get_slice("_", 1)))
 			if t.get_meta("parts").has("lamp"):
 				t.get_meta("parts").lamp.visible = false
@@ -88,7 +94,7 @@ func build() -> void:
 			a.setup(look, Vector3.ZERO, 0.45)
 			a._born = 1.0
 			a.yaw = 0.45
-			a.scl = {"wolf": 2.6, "wolfking": 2.6, "bat": 2.3, "chief": 1.06, "ogre": 0.95, "king": 0.95, "golem": 0.92, "serpent": 1.15}.get(k, 1.05)
+			a.scl = {"wolf": 2.6, "wolfking": 2.6, "bat": 2.3, "chief": 1.06, "ogre": 0.95, "king": 0.95, "golem": 0.92, "serpent": 1.15, "yeti": 0.92, "yetling": 0.78, "warder": 0.92, "digger": 1.1}.get(k, 1.05)
 			a.tick(0.02, at - up * (0.1 if k == "bat" else 1.22), 0.0, 0.45)
 	for i in 3:
 		await RenderingServer.frame_post_draw
@@ -109,7 +115,7 @@ func _people(t: Node3D, kind: String, look: int) -> void:
 		P.turn.rotation.y = -r.yaw
 		P.rack.rotation.y = -r.yaw
 	for a in r.crew:
-		a.tick(0.02, a.position, 0.0, a.yaw if kind == "artillery" else 0.8)
+		a.tick(0.02, a.position, 0.0, 0.8 if kind == "archer" or kind == "mage" else a.yaw)
 
 
 ## Vẽ biểu tượng `key` vào ô vuông tâm c, nửa cạnh r.

@@ -10,6 +10,27 @@ const STEEL := Color("#c3ccd6")
 const WOOD := Color("#7d5230")
 const STRAW := Color("#f3cf74")
 const RED := Color("#c5362a")
+const OGRE := Color("#5c6b3a")
+const OGRE_OLD := Color("#4d5c45")
+const IRON := Color("#6a6f7a")
+## Đá núi lửa và ba độ nóng của dung nham (alpha càng nhỏ càng tự sáng).
+const ROCK := Color("#3a3032")
+const ROCK_TOP := Color("#6b5a56")
+const LAVA := Color(1.0, 0.36, 0.05, 0.25)
+## Hướng dùi trống theo trục của xương tay cầm (phải, trái): gần thẳng theo cẳng tay để chĩa tới trước mặt.
+const STICK := [Vector3(0.62, 0.70, 0.35), Vector3(-0.68, 0.60, 0.40)]
+const LAVA_HOT := Color(1.0, 0.62, 0.14, 0.1)
+## Quái núi tuyết: da và vảy tê tê, băng (alpha nhỏ thì tự sáng), da và lông quỷ tuyết.
+const SCALE_SKIN := Color("#c9925a")
+const SCALE := Color("#b0622a")
+const ICE := Color(0.24, 0.62, 0.92, 0.72)
+const ICE_HOT := Color(0.50, 0.86, 1.0, 0.55)
+const FROST_SKIN := Color("#3e5a86")
+const YETI_SKIN := Color("#8fd0ea")
+const YETI_FUR := Color("#7a5cc0")   # lông tím cho nổi trên nền tuyết
+const WARDER_BULK := {"hips": Vector3(1.20, 1.0, 1.25), "spine": Vector3(1.30, 1.0, 1.30), "chest": Vector3(1.35, 1.0, 1.25), "upperarm": Vector3(1.0, 1.55, 1.55), "lowerarm": Vector3(1.0, 1.5, 1.5), "hand": Vector3(1.2, 1.4, 1.4), "upperleg": Vector3(1.3, 1.0, 1.35), "lowerleg": Vector3(1.35, 1.0, 1.35)}
+const WARDER_DYE := [["Arm", 0.0, 1.0, FROST_SKIN], ["Arm", -1, -1, FROST_SKIN], ["", 0.0, 1.0, Color("#2b3450")], ["", -1, -1, Color("#4a556e")]]
+const YETI_DYE := [["Arm", 0.0, 1.0, YETI_SKIN], ["Arm", -1, -1, YETI_SKIN], ["", 0.0, 1.0, Color("#4a3a86")], ["", -1, -1, Color("#4a3a86")]]
 
 ## Dáng người: bộ KayKit gốc đầu to bằng nửa thân, ở đây thu đầu, kéo dài chân tay và thân khi đúc.
 ## Mỗi xương: co giãn theo trục riêng (y = dọc xương). Chiều cao tổng giữ như cũ. Sửa thì phải đúc lại TẤT CẢ, kể cả rig.
@@ -64,6 +85,17 @@ const CAST := {
 		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["", 0.38, 0.58, Color("#8a4a2c")]], "gear": ["hat"]},
 	"gunner": {"base": "Rogue", "scale": 0.40, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg"],
 		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["", 0.38, 0.58, Color("#a02a20")], ["", -1, -1, Color("#c9a050")]], "gear": ["hat_gold", "torch"]},
+	# người đánh trống, đôi giã trống đồng, thầy thuốc và thầy độc
+	"drummer": {"base": "Barbarian", "scale": 0.42, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg"],
+		"dye": [["Head", -1, -1, Color("#2a1d18")], ["", 0.5, 0.7, Color("#c23a2a")], ["", -1, -1, Color("#5d4234")]], "gear": ["topknot", "headband", "drumstick_r", "drumstick_l", "apron:#c23a2a:#f0c04a"]},
+	"drummer_war": {"base": "Barbarian", "scale": 0.45, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg"],
+		"dye": [["Head", -1, -1, Color("#2a1d18")], ["", 0.5, 0.7, Color("#8c1d16")], ["", -1, -1, Color("#6a2a20")]], "gear": ["hat_gold", "drumstick_r", "drumstick_l", "shoulder:r:#b3261c:#f0c04a", "shoulder:l:#b3261c:#f0c04a", "mirror", "apron:#e0b048:#f0c04a"]},
+	"pounder": {"base": "Barbarian", "scale": 0.42, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg"],
+		"dye": [["Head", -1, -1, Color("#231815")], ["", 0.5, 0.7, Color("#3f7f70")], ["", -1, -1, Color("#7a5a34")]], "gear": ["topknot", "feather_crown", "pestle", "skirt:x:#c98a3a:#4f8a76", "bracer:r:#b98a42:#f0c04a", "bracer:l:#b98a42:#f0c04a"]},
+	"herbalist": {"base": "Mage", "scale": 0.42, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg"],
+		"dye": [["Head", -1, -1, Color("#e4e6ea")], ["", 0.62, 0.8, Color("#5f8a3c")], ["", 0.45, 0.62, Color("#d8c48a")]], "gear": ["turban:#6b4322:#c9a050", "beard", "ladle"]},
+	"poisoner": {"base": "Mage", "scale": 0.44, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg", "Mage_Cape"],
+		"dye": [["Cape", 0.0, 1.0, Color("#4c2c5e")], ["Head", -1, -1, Color("#2a2430")], ["", 0.62, 0.8, Color("#5b3a72")], ["", 0.45, 0.62, Color("#8fd23a")]], "gear": ["turban:#3a2148:#9be84a", "veil", "ladle", "shoulder:r:#4c2c5e:#9be84a", "shoulder:l:#4c2c5e:#9be84a"]},
 
 	"goblin": {"base": "Skeleton_Minion", "scale": 0.40, "parts": ["Skeleton_Minion"], "props": [["Skeleton_Blade", "handslot.r"]],
 		"dye": [["Eyes", 0.0, 1.0, Color("#ffc21a")], ["Cloak", 0.0, 1.0, Color("#5f8a4a")], ["", 0.0, 0.055, Color("#4f7a3c")]], "gear": []},
@@ -77,16 +109,39 @@ const CAST := {
 		"dye": [["Eyes", 0.0, 1.0, Color("#d070ff")], ["", 0.88, 1.0, Color("#5a2f8a")], ["", 0.0, 0.055, Color("#3a2450")]], "gear": ["orb_purple", "shoulder:r:#4a2f66:#c9b8e8", "shoulder:l:#4a2f66:#c9b8e8"]},
 	"assassin": {"base": "Skeleton_Rogue", "scale": 0.44, "parts": ["Skeleton_Rogue"], "props": [["Skeleton_Blade", "handslot.r"], ["Skeleton_Blade", "handslot.l"]],
 		"dye": [["Eyes", 0.0, 1.0, Color("#ff3a3a")], ["", 0.88, 1.0, Color("#33304a")]], "gear": []},
-	"ogre": {"base": "Barbarian", "scale": 0.92, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg"],
-		"dye": [["Head", 0.03, 0.16, Color("#4f7a3e")], ["Arm", 0.5, 0.7, Color("#4f7a3e")], ["Arm", -1, -1, Color("#4f7a3e")], ["", 0.5, 0.7, Color("#7a4a2a")], ["Head", -1, -1, Color("#2c2320")], ["", -1, -1, Color("#5f4a3a")]], "gear": ["ogre_face", "club"]},
+	"ogre": {"base": "Barbarian", "scale": 0.92, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Leg"],
+		"bulk": {"hips": Vector3(1.30, 1.0, 1.35), "spine": Vector3(1.45, 1.0, 1.55), "chest": Vector3(1.42, 1.0, 1.40), "upperarm": Vector3(1.0, 1.75, 1.75), "lowerarm": Vector3(1.0, 1.65, 1.65), "wrist": Vector3(1.0, 1.5, 1.5), "hand": Vector3(1.25, 1.45, 1.45), "upperleg": Vector3(1.40, 1.0, 1.45), "lowerleg": Vector3(1.40, 1.0, 1.40), "foot": Vector3(1.35, 1.0, 1.25), "toes": Vector3(1.35, 1.0, 1.15)},
+		"dye": [["Arm", 0.5, 0.7, OGRE], ["Arm", -1, -1, OGRE], ["", 0.5, 0.7, Color("#4a3426")], ["", -1, -1, Color("#4b3d33")]], "gear": ["ogre_head", "belly", "club"]},
+	"chief": {"base": "Barbarian", "scale": 0.92, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Leg"],
+		"bulk": {"hips": Vector3(1.35, 1.0, 1.40), "spine": Vector3(1.50, 1.0, 1.60), "chest": Vector3(1.55, 1.0, 1.45), "upperarm": Vector3(1.0, 1.9, 1.9), "lowerarm": Vector3(1.0, 1.8, 1.8), "wrist": Vector3(1.0, 1.6, 1.6), "hand": Vector3(1.25, 1.5, 1.5), "upperleg": Vector3(1.45, 1.0, 1.5), "lowerleg": Vector3(1.50, 1.0, 1.45), "foot": Vector3(1.4, 1.0, 1.25), "toes": Vector3(1.4, 1.0, 1.15)},
+		"dye": [["Arm", 0.5, 0.7, OGRE_OLD], ["Arm", -1, -1, OGRE_OLD], ["", 0.5, 0.7, Color("#5a2420")], ["", -1, -1, Color("#3b3230")]], "gear": ["chief_head", "belly", "fur_mantle", "spike_pad:r", "spike_pad:l", "iron_club"]},
 	"king": {"base": "Skeleton_Warrior", "scale": 0.92, "parts": ["Skeleton_Warrior_Arm", "Skeleton_Warrior_Body", "Skeleton_Warrior_Head", "Skeleton_Warrior_Jaw", "Skeleton_Warrior_Leg", "Skeleton_Warrior_Eyes", "Skeleton_Warrior_Cloak"],
-		"dye": [["Eyes", 0.0, 1.0, Color("#ff3a6a")], ["", 0.9, 1.0, Color("#5a2f8a")], ["Cloak", 0.0, 1.0, Color("#5a2f8a")]], "gear": ["crown", "greatsword", "king_cape", "shoulder:r:#d9a53c:#5a2f8a", "shoulder:l:#d9a53c:#5a2f8a"]},
+		"bulk": {"chest": Vector3(1.22, 1.0, 1.15), "spine": Vector3(1.10, 1.0, 1.10), "head": Vector3(1.18, 1.18, 1.18), "upperarm": Vector3(1.0, 1.25, 1.25), "lowerarm": Vector3(1.0, 1.2, 1.2), "lowerleg": Vector3(1.15, 1.0, 1.15)},
+		"dye": [["Eyes", 0.0, 1.0, Color("#ff3a6a")], ["", 0.9, 1.0, Color("#3d2166")], ["Cloak", 0.0, 1.0, Color("#3d2166")]], "gear": ["crown", "greatsword", "king_cape", "shoulder:r:#4a4658:#f0c04a", "shoulder:l:#4a4658:#f0c04a", "bracer:r:#4a4658:#f0c04a", "bracer:l:#4a4658:#f0c04a", "skirt:cape:#4a4658:#f0c04a", "apron:#3d2166:#f0c04a"]},
 	"drowned": {"base": "Skeleton_Rogue", "scale": 0.47, "parts": ["Skeleton_Rogue"], "props": [["Skeleton_Axe", "handslot.r"]],
 		"dye": [["Eyes", 0.0, 1.0, Color("#7dffe0")], ["Axe", -1, -1, Color("#5f7a72")], ["", 0.88, 1.0, Color("#2f5f52")], ["", 0.056, 0.2, Color("#86bfa6")], ["", -1, -1, Color("#86bfa6")]], "gear": ["weeds"]},
 	"imp": {"base": "Skeleton_Minion", "scale": 0.43, "parts": ["Skeleton_Minion"],
 		"dye": [["Cloak", 0.0, 1.0, Color("#e0521a")], ["", -1, -1, Color("#40302e")], ["", 0.0, 0.3, Color("#40302e")]], "gear": ["flame_head", "ember_club"]},
-	"golem": {"base": "Barbarian", "scale": 1.0, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg"],
-		"dye": [["", 0.0, 1.0, Color("#3a3133")], ["", -1, -1, Color("#4a4042")]], "gear": ["lava_head", "lava_chest", "lava_fist_r", "lava_fist_l"]},
+	"golem": {"base": "Barbarian", "scale": 1.0, "parts": [], "dye": [],
+		"gear": ["lava_head", "lava_chest", "lava_belly", "lava_hips", "lava_arm:r", "lava_arm:l", "lava_fore:r", "lava_fore:l", "lava_fist_r", "lava_fist_l", "lava_thigh:r", "lava_thigh:l", "lava_shin:r", "lava_shin:l", "lava_foot:r", "lava_foot:l"]},
+	# quái núi tuyết: Tê Tê Tinh đào đất, Ma Tuyết đóng băng trụ, Quỷ Khiên Băng (và lúc khiên đã vỡ), Quỷ Hai Đầu tách đôi
+	"digger": {"base": "Barbarian", "scale": 0.60, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Leg"],
+		"bulk": {"hips": Vector3(1.20, 1.0, 1.25), "spine": Vector3(1.30, 1.0, 1.40), "chest": Vector3(1.25, 1.0, 1.30), "upperarm": Vector3(1.0, 1.45, 1.45), "lowerarm": Vector3(1.0, 1.55, 1.55), "hand": Vector3(1.2, 1.4, 1.4), "upperleg": Vector3(1.25, 1.0, 1.3), "lowerleg": Vector3(1.25, 1.0, 1.25)},
+		"dye": [["Arm", 0.0, 1.0, SCALE_SKIN], ["Arm", -1, -1, SCALE_SKIN], ["", 0.0, 1.0, SCALE_SKIN], ["", -1, -1, Color("#8a5a34")]],
+		"gear": ["tete_head", "tete_back", "tete_tail", "tete_claw_r", "tete_claw_l", "tete_arm:r", "tete_arm:l"]},
+	"witch": {"base": "Rogue", "scale": 0.54, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head"],
+		"dye": [["Head", 0.0, 0.054, Color("#17131f")], ["Head", 0.054, 0.2, Color("#c4e2f4")], ["Head", -1, -1, Color("#17131f")], ["", 0.054, 0.12, Color("#c4e2f4")], ["", 0.0, 1.0, Color("#2b52b8")], ["", -1, -1, Color("#e6f3fb")]],
+		"gear": ["snow_hair", "ice_crown", "snow_gown", "mantle:#e6f3fb:#7fd6ff", "ice_staff"]},
+	"warder": {"base": "Barbarian", "scale": 0.62, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Leg"], "bulk": WARDER_BULK,
+		"dye": WARDER_DYE, "gear": ["frost_head", "frost_fur", "ice_pad:r", "ice_pad:l", "ice_wall", "ice_mace"]},
+	"warder_bare": {"base": "Barbarian", "scale": 0.62, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Leg"], "bulk": WARDER_BULK,
+		"dye": WARDER_DYE, "gear": ["frost_head", "frost_fur", "ice_pad:r", "ice_pad:l", "ice_stub", "ice_mace"]},
+	"yeti": {"base": "Barbarian", "scale": 0.80, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Leg"],
+		"bulk": {"hips": Vector3(1.30, 1.0, 1.35), "spine": Vector3(1.50, 1.0, 1.45), "chest": Vector3(1.60, 1.0, 1.40), "upperarm": Vector3(1.0, 1.9, 1.9), "lowerarm": Vector3(1.0, 2.0, 2.0), "wrist": Vector3(1.0, 1.7, 1.7), "hand": Vector3(1.4, 1.7, 1.7), "upperleg": Vector3(1.45, 1.0, 1.5), "lowerleg": Vector3(1.55, 1.0, 1.5), "foot": Vector3(1.4, 1.0, 1.25), "toes": Vector3(1.4, 1.0, 1.15)},
+		"dye": YETI_DYE, "gear": ["yeti_head_a", "yeti_head_b", "yeti_fur", "yeti_belly", "yeti_arm:r", "yeti_arm:l", "yeti_leg:r", "yeti_leg:l"]},
+	"yetling": {"base": "Barbarian", "scale": 0.52, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Leg"],
+		"bulk": {"hips": Vector3(1.20, 1.0, 1.25), "spine": Vector3(1.25, 1.0, 1.25), "chest": Vector3(1.25, 1.0, 1.20), "upperarm": Vector3(1.0, 1.6, 1.6), "lowerarm": Vector3(1.0, 1.8, 1.8), "hand": Vector3(1.3, 1.6, 1.6), "upperleg": Vector3(1.3, 1.0, 1.35), "lowerleg": Vector3(1.4, 1.0, 1.35)},
+		"dye": YETI_DYE, "gear": ["yeti_head", "yeti_fur", "yeti_belly", "yeti_arm:r", "yeti_arm:l", "yeti_leg:r", "yeti_leg:l"]},
 }
 
 ## Tên động tác trong game → tên gốc của KayKit, có lặp hay không.
@@ -226,6 +281,61 @@ static func gear(k: Kit, name: String) -> String:
 				k.rod(Vector3(cos(a) * 0.05, 1.05, sin(a) * 0.05), Vector3(cos(a) * 0.02, 1.42, sin(a) * 0.02), 0.09, 0.0, Color(1.0, 0.42, 0.06, 0.15), 5)
 			k.rod(Vector3(0, 1.05, 0), Vector3(0, 1.60, 0), 0.10, 0.0, Color(1.0, 0.78, 0.22, 0.1), 6)
 			return "handslot.r"
+		"drumstick_r", "drumstick_l":
+			# dùi trống chĩa tới trước, đầu bọc vải đỏ
+			var d: Vector3 = STICK[0 if name == "drumstick_r" else 1].normalized()
+			k.rod(d * -0.16, d * 0.62, 0.045, 0.055, Color("#d9b27a"), 7)
+			k.ball(d * 0.68, Vector3.ONE * 0.13, RED, 9)
+			k.rod(d * 0.50, d * 0.55, 0.075, 0.075, GOLD, 9)
+			return "handslot.r" if name == "drumstick_r" else "handslot.l"
+		"pestle":
+			# chày giã trống đồng: cây sào dài cầm dọc, đầu dưới bọc da
+			k.rod(Vector3(0, -0.36, 0), Vector3(0, 1.25, 0), 0.055, 0.045, Color("#a8763f"), 8)
+			k.lathe(Vector3(0, -0.44, 0), [[0.0, -0.10, Color("#d8bd8a")], [0.11, -0.07, Color("#d8bd8a")], [0.12, 0.08, Color("#d8bd8a")], [0.07, 0.13, RED], [0.05, 0.16, RED]], 10)
+			for i in 6:   # túm lông ở đầu trên
+				var a := TAU * i / 6.0
+				k.tube([Vector3(0, 1.22, 0), Vector3(cos(a) * 0.12, 1.16, sin(a) * 0.12), Vector3(cos(a) * 0.13, 0.92, sin(a) * 0.13)], 0.05, 0.012, RED if i % 2 else Color("#f3ead2"), 4, 0.55)
+			return "handslot.r"
+		"ladle":
+			# muôi khuấy, cầm tay trái, chúc xuống nồi
+			k.rod(Vector3(0, -0.95, 0), Vector3(0, 0.45, 0), 0.04, 0.04, WOOD, 7)
+			k.ball(Vector3(0, -1.0, 0), Vector3(0.13, 0.09, 0.13), WOOD.darkened(0.15), 9)
+			k.ball(Vector3(0, 0.47, 0), Vector3.ONE * 0.06, GOLD, 7)
+			return "handslot.l"
+		"feather_crown":
+			# mũ lông chim của người Đông Sơn
+			k.lathe(Vector3(0, 0.62, 0.0), [[0.555, -0.10, Color("#b98a42")], [0.60, -0.06, GOLD], [0.60, 0.06, GOLD], [0.555, 0.10, Color("#b98a42")]], 18)
+			for i in 15:
+				var a := -2.05 + i * 4.1 / 14.0   # chừa phía trước mặt
+				var d := Vector3(sin(a + PI), 0, cos(a + PI))
+				var up := 0.92 + 0.42 * cos(a * 0.75)
+				var c: Color = [Color("#f6efdc"), Color("#4f8a76"), Color("#c8402c")][i % 3]
+				var b := d * 0.52 + Vector3(0, 0.66, 0)
+				var t := d * 0.86 + Vector3(0, 0.66 + up, 0)
+				var o := Vector3(d.z, 0, -d.x) * 0.10
+				var m := b.lerp(t, 0.62)
+				for s in [1.0, -1.0]:
+					k.quad(b - o * 0.35, m - o, m + o, b + o * 0.35, c, b + d * s)
+					k.tri(m - o, t, m + o, c.lightened(0.12), b + d * s)
+				k.rod(b, t, 0.018, 0.008, c.darkened(0.35), 4)
+			k.ball(Vector3(0, 0.64, 0.59), Vector3(0.11, 0.11, 0.05), RED, 9)
+			return "head"
+		"turban":
+			# khăn đóng quấn nhiều vòng
+			k.ball(Vector3(0, 0.80, -0.06), Vector3(0.50, 0.30, 0.50), c1.darkened(0.25), 14)
+			for i in 4:
+				var y := 0.62 + i * 0.105
+				var r := 0.60 - 0.030 * i * i
+				k.push(Vector3(0, y, -0.03), Vector3(-0.12, 0, 0.05 * (1 if i % 2 else -1)))
+				k.lathe(Vector3.ZERO, [[r - 0.07, -0.06, c1.darkened(0.2)], [r, -0.03, c1], [r + 0.01, 0.02, c1.lightened(0.05)], [r - 0.06, 0.07, c1.darkened(0.12)]], 18)
+				k.pop()
+			k.ball(Vector3(0, 0.74, 0.55), Vector3(0.10, 0.12, 0.06), c2, 9)
+			return "head"
+		"veil":
+			# khăn bịt mũi miệng cho khỏi hít khói độc
+			var d := Color("#3a2148")
+			k.lathe(Vector3(0, 0.24, 0.0), [[0.46, -0.20, d], [0.565, -0.02, d], [0.56, 0.10, d.lightened(0.10)], [0.52, 0.13, Color("#9be84a")]], 18)
+			return "head"
 		"mask":
 			var d := Color("#1d1920")
 			k.ball(Vector3(0, 0.78, -0.08), Vector3(0.55, 0.36, 0.54), d, 14)
@@ -263,33 +373,80 @@ static func gear(k: Kit, name: String) -> String:
 			k.ball(Vector3(0, 0.74, 0), Vector3(0.16, 0.22, 0.16), Color(1.0, 0.45, 0.08, 0.15), 8, 0.1)
 			return "handslot.r"
 		"lava_head":
-			var st := Color("#352d30")
-			k.boulder(Vector3(0, 0.42, -0.05), Vector3(0.62, 0.74, 0.58), st, Color("#5d4d4b"), 9)
+			# đầu tảng đá nhỏ thụt giữa hai vai; khe miệng là lõi lửa lộ ra giữa sọ và hàm, răng đá chìa xuống
+			k.push(Vector3(0, -0.22, 0.14), Vector3(0.08, 0, 0), Vector3.ONE * 1.12)
+			k.ball(Vector3(0, 0.35, 0.06), Vector3(0.36, 0.10, 0.37), LAVA, 10)
+			k.boulder(Vector3(0, 0.40, -0.04), Vector3(0.52, 0.50, 0.50), ROCK, ROCK_TOP, 8)
+			k.boulder(Vector3(0, 0.02, 0.08), Vector3(0.46, 0.29, 0.44), ROCK, ROCK_TOP, 8)
+			for i in 5:
+				var a := -0.72 + i * 0.36
+				k.rod(Vector3(sin(a) * 0.42, 0.46, cos(a) * 0.40), Vector3(sin(a) * 0.43, 0.27 - (0.07 if i % 4 == 0 else 0.0), cos(a) * 0.43), 0.075, 0.015, ROCK_TOP, 5)
 			for s in [-1.0, 1.0]:
-				k.ball(Vector3(s * 0.21, 0.52, 0.50), Vector3(0.12, 0.07, 0.07), Color(1.0, 0.75, 0.2, 0.0), 8)
-				k.tube([Vector3(s * 0.42, 0.95, 0.0), Vector3(s * 0.78, 1.15, 0.05), Vector3(s * 0.84, 1.55, 0.12)], 0.17, 0.02, Color("#241d20"), 7)
-			k.box(Vector3(0, 0.22, 0.52), Vector3(0.46, 0.07, 0.08), Color(1.0, 0.5, 0.1, 0.0), 0.02)
-			for i in 9:
-				var a := i * 2.4
-				k.tube([Vector3(cos(a) * 0.2, 1.0, sin(a) * 0.2 - 0.05), Vector3(cos(a) * 0.24, 1.32, sin(a) * 0.24 - 0.12), Vector3(cos(a) * 0.12, 1.62, sin(a) * 0.12 - 0.25)], 0.13, 0.01, Color(1.0, 0.4, 0.05, 0.15) if i % 2 else Color(1.0, 0.72, 0.2, 0.1), 5)
+				k.push(Vector3(s * 0.20, 0.58, 0.43), Vector3(0, 0, s * 0.38))
+				k.box(Vector3(0, 0.0, 0), Vector3(0.20, 0.07, 0.10), LAVA_HOT, 0.02)
+				k.box(Vector3(0, 0.085, 0.02), Vector3(0.30, 0.10, 0.16), ROCK.darkened(0.25), 0.02)
+				k.pop()
+				k.tube([Vector3(s * 0.38, 0.72, -0.04), Vector3(s * 0.70, 0.84, 0.0), Vector3(s * 0.88, 1.10, 0.12), Vector3(s * 0.80, 1.36, 0.28)], 0.16, 0.015, Color("#1f181a"), 7)
+			for i in 5:
+				# bờm lửa chạy từ trán ra gáy
+				var z := 0.18 - i * 0.14
+				k.tube([Vector3(0, 0.84 - i * 0.03, z), Vector3(0, 1.08 - i * 0.04, z - 0.07), Vector3(0.05 * (i % 3 - 1), 1.30 - i * 0.06, z - 0.22)], 0.12, 0.01, LAVA if i % 2 else LAVA_HOT, 6)
+			k.pop()
 			return "head"
 		"lava_chest":
-			var st := Color("#352d30")
-			for q in [[0.0, 0.12, 0.30, 0.34], [-0.30, 0.30, 0.10, 0.30], [0.30, 0.30, 0.10, 0.30], [0.0, 0.28, -0.32, 0.36], [0.0, -0.18, 0.28, 0.24]]:
-				k.boulder(Vector3(q[0], q[1] - q[3] * 0.6, q[2]), Vector3.ONE * q[3], st, Color("#5d4d4b"), 7)
-			for i in 7:
-				var a := TAU * i / 7.0
-				k.rod(Vector3(cos(a) * 0.12, 0.10, 0.50), Vector3(cos(a) * 0.30, 0.10 + sin(a) * 0.26, 0.50), 0.045, 0.012, Color(1.0, 0.5, 0.1, 0.0), 5)
-			k.ball(Vector3(0, 0.10, 0.52), Vector3(0.15, 0.15, 0.10), Color(1.0, 0.8, 0.25, 0.0), 9)
+			k.boulder(Vector3(0, -0.16, 0.02), Vector3(0.47, 0.50, 0.37), ROCK, ROCK_TOP, 10)
+			k.boulder(Vector3(0, 0.02, -0.22), Vector3(0.38, 0.42, 0.28), ROCK, ROCK_TOP, 8)
 			for s in [-1.0, 1.0]:
-				for i in 3:
-					k.rod(Vector3(s * (0.36 + i * 0.09), 0.42 - i * 0.05, -0.05), Vector3(s * (0.52 + i * 0.13), 0.80 - i * 0.12, -0.12), 0.11, 0.0, Color("#241d20"), 6)
+				k.boulder(Vector3(s * 0.36, 0.08, -0.03), Vector3(0.27, 0.33, 0.30), ROCK, ROCK_TOP, 8)
+				k.boulder(Vector3(s * 0.19, -0.05, 0.20), Vector3(0.21, 0.25, 0.19), ROCK, ROCK_TOP, 7)
+				for i in 2:
+					k.rod(Vector3(s * (0.30 + i * 0.16), 0.32 - i * 0.03, -0.10), Vector3(s * (0.40 + i * 0.26), 0.66 - i * 0.12, -0.20), 0.09, 0.0, Color("#1f181a"), 6)
+				# khe nứt: đường gãy khúc chạy từ lõi ra
+				k.tube([Vector3(s * 0.03, 0.06, 0.405), Vector3(s * 0.13, 0.16, 0.42), Vector3(s * 0.20, 0.13, 0.42), Vector3(s * 0.32, 0.22, 0.345)], 0.024, 0.008, LAVA, 5)
+				k.tube([Vector3(s * 0.03, -0.02, 0.40), Vector3(s * 0.12, -0.08, 0.41), Vector3(s * 0.26, -0.05, 0.375)], 0.022, 0.008, LAVA, 5)
+			k.ball(Vector3(0, 0.03, 0.34), Vector3(0.10, 0.14, 0.10), LAVA_HOT, 6, 0.0, Color(0, 0, 0, 0), true)
+			for i in 3:
+				k.rod(Vector3(0, 0.34 - i * 0.16, -0.40), Vector3(0, 0.56 - i * 0.18, -0.66 - i * 0.02), 0.10, 0.0, Color("#1f181a"), 6)
 			return "chest"
+		"lava_belly":
+			k.ball(Vector3(0, 0.12, 0), Vector3(0.25, 0.26, 0.20), LAVA, 10)
+			for i in 6:
+				var a := TAU * i / 6.0 + 0.3
+				k.boulder(Vector3(sin(a) * 0.19, -0.02 + 0.03 * (i % 2), cos(a) * 0.17), Vector3(0.145, 0.23, 0.13), ROCK, ROCK_TOP, 6)
+			return "spine"
+		"lava_hips":
+			k.boulder(Vector3(0, -0.02, 0), Vector3(0.33, 0.24, 0.27), ROCK, ROCK_TOP, 9)
+			for i in 5:
+				var a := -0.8 + i * 0.4
+				k.boulder(Vector3(sin(a) * 0.25, 0.10, cos(a) * 0.21), Vector3(0.09, -0.24, 0.07), ROCK.lightened(0.05), ROCK.darkened(0.2), 5)
+			return "hips"
+		"lava_arm":
+			k.ball(Vector3(0, 0.03, 0), Vector3(0.15, 0.13, 0.15), LAVA, 8)
+			k.boulder(Vector3(0, 0.05, 0), Vector3(0.19, 0.20, 0.19), ROCK, ROCK_TOP, 7)
+			return "upperarm." + word[1]
+		"lava_fore":
+			k.ball(Vector3(0, 0.0, 0), Vector3(0.12, 0.11, 0.12), LAVA_HOT, 8)
+			k.boulder(Vector3(0, 0.05, 0), Vector3(0.23, 0.24, 0.23), ROCK, ROCK_TOP, 8)
+			k.rod(Vector3(0, 0.10, 0.18), Vector3(0, 0.0, 0.40), 0.07, 0.0, Color("#1f181a"), 6)
+			return "lowerarm." + word[1]
+		"lava_thigh":
+			k.ball(Vector3(0, 0.02, 0), Vector3(0.13, 0.09, 0.13), LAVA, 8)
+			k.boulder(Vector3(0, 0.02, 0), Vector3(0.18, 0.18, 0.18), ROCK, ROCK_TOP, 7)
+			return "upperleg." + word[1]
+		"lava_shin":
+			k.ball(Vector3(0, 0.0, 0), Vector3(0.105, 0.035, 0.105), LAVA, 8)
+			k.boulder(Vector3(0, 0.165, 0), Vector3(0.23, -0.16, 0.23), ROCK, ROCK_TOP, 8)
+			return "lowerleg." + word[1]
+		"lava_foot":
+			k.ball(Vector3(0, -0.02, 0.05), Vector3(0.21, 0.22, 0.075), ROCK, 8, 0.05, ROCK_TOP, true)
+			for i in 3:
+				k.ball(Vector3((i - 1) * 0.13, 0.17, 0.035), Vector3(0.07, 0.08, 0.055), ROCK.darkened(0.2), 6, 0.0, ROCK, true)
+			return "toes." + word[1]
 		"lava_fist_r", "lava_fist_l":
-			k.boulder(Vector3(0, -0.24, 0), Vector3(0.30, 0.50, 0.30), Color("#352d30"), Color("#5d4d4b"), 8)
+			k.boulder(Vector3(0, -0.24, 0), Vector3(0.24, 0.46, 0.24), ROCK, ROCK_TOP, 8)
 			for i in 4:
 				var a := TAU * i / 4.0 + 0.5
-				k.ball(Vector3(cos(a) * 0.25, 0.02, sin(a) * 0.25), Vector3(0.07, 0.14, 0.07), Color(1.0, 0.48, 0.08, 0.05), 6)
+				k.tube([Vector3(cos(a) * 0.24, -0.16, sin(a) * 0.24), Vector3(cos(a + 0.25) * 0.245, -0.02, sin(a + 0.25) * 0.245), Vector3(cos(a) * 0.20, 0.12, sin(a) * 0.20)], 0.026, 0.008, LAVA, 5)
 			return "handslot.r" if name == "lava_fist_r" else "handslot.l"
 		"headband":
 			k.lathe(Vector3(0, 0.60, 0.0), [[0.555, -0.07, RED], [0.585, 0.0, RED], [0.555, 0.07, RED]], 18)
@@ -413,38 +570,102 @@ static func gear(k: Kit, name: String) -> String:
 			var c := Color(0.35, 1.0, 0.45, 0.15) if name == "orb_green" else Color(0.75, 0.4, 1.0, 0.15)
 			k.ball(Vector3(0, 1.42, 0), Vector3.ONE * 0.17, c, 9)
 			return "handslot.r"
-		"ogre_face":
-			var ivory := Color("#f0e2bd")
+		"ogre_head", "chief_head":
+			# đầu quỷ: sọ thấp, hàm dưới bạnh, nanh mọc từ hàm dưới lên. Đặt thấp và chồm ra trước cho ra dáng gù.
+			var old := name == "chief_head"
+			var skin := OGRE_OLD if old else OGRE
+			var ivory := Color("#d9c9a0")
+			k.push(Vector3(0, -0.20, 0.16), Vector3(0.10, 0, 0), Vector3.ONE * 1.25)
+			k.ball(Vector3(0, 0.56, -0.04), Vector3(0.46, 0.40, 0.46), skin, 14, 0.03, skin.lightened(0.06))
+			k.ball(Vector3(0, 0.24, 0.12), Vector3(0.52, 0.27, 0.44), skin.darkened(0.06), 14, 0.03, skin)
+			k.ball(Vector3(0, 0.30, 0.40), Vector3(0.36, 0.055, 0.17), Color("#2a1512"), 12)
+			k.ball(Vector3(0, 0.46, 0.44), Vector3(0.13, 0.11, 0.12), skin.lightened(0.05), 9)
 			for s in [-1.0, 1.0]:
-				k.tube([Vector3(s * 0.36, 0.78, 0.06), Vector3(s * 0.68, 0.98, 0.10), Vector3(s * 0.78, 1.30, 0.16), Vector3(s * 0.62, 1.52, 0.22)], 0.14, 0.02, ivory, 8)
-				k.rod(Vector3(s * 0.17, 0.16, 0.50), Vector3(s * 0.21, 0.42, 0.58), 0.055, 0.008, ivory, 6)
-				k.ball(Vector3(s * 0.19, 0.44, 0.475), Vector3(0.075, 0.06, 0.03), Color(1.0, 0.72, 0.15, 0.2), 7)
-			k.box(Vector3(0, 0.55, 0.46), Vector3(0.62, 0.10, 0.12), Color("#2c2320"), 0.03)
-			for i in 9:
-				var a := -0.5 + i * 0.125
-				k.tube([Vector3(a * 0.7, 0.98, 0.1), Vector3(a, 1.18, -0.1), Vector3(a * 1.3, 1.1, -0.42)], 0.08, 0.01, k.jit(Color("#2c2320"), 0.1), 5)
+				k.push(Vector3(s * 0.19, 0.645, 0.39), Vector3(0, 0, s * 0.42))
+				k.ball(Vector3.ZERO, Vector3(0.23, 0.075, 0.13), skin.darkened(0.25), 9)
+				k.pop()
+				k.ball(Vector3(s * 0.19, 0.555, 0.415), Vector3(0.075, 0.05, 0.035), Color(1.0, 0.30, 0.08, 0.2) if old else Color(1.0, 0.62, 0.12, 0.25), 8)
+				k.tube([Vector3(s * 0.27, 0.24, 0.46), Vector3(s * 0.34, 0.38, 0.58), Vector3(s * 0.33, 0.54 if old else 0.48, 0.60)], 0.075 if old else 0.06, 0.012, ivory, 7)
+				k.ball(Vector3(s * 0.10, 0.30, 0.555), Vector3(0.035, 0.05, 0.03), ivory, 6)
+				k.tube([Vector3(s * 0.42, 0.55, -0.02), Vector3(s * 0.62, 0.60, -0.10), Vector3(s * 0.80, 0.70, -0.20)], 0.12, 0.015, skin.darkened(0.08), 7)
+			if old:
+				for s in [-1.0, 1.0]:
+					k.tube([Vector3(s * 0.32, 0.80, 0.02), Vector3(s * 0.62, 0.92, 0.04), Vector3(s * 0.86, 1.14, 0.14), Vector3(s * 0.84, 1.42, 0.30)], 0.15, 0.02, Color("#8a7a5c"), 9)
+					k.rod(Vector3(s * 0.52, 0.86, 0.03), Vector3(s * 0.60, 0.91, 0.04), 0.155, 0.150, GOLD, 9)
+					# vệt sơn đỏ dưới mắt
+					k.box(Vector3(s * 0.27, 0.44, 0.475), Vector3(0.035, 0.16, 0.03), Color("#8f2318"), 0.0)
+				k.lathe(Vector3(0, 0.76, -0.03), [[0.40, -0.03, IRON], [0.45, 0.0, IRON], [0.43, 0.09, IRON], [0.36, 0.10, IRON]], 14)
+			for i in 7:
+				var z := 0.26 - i * 0.12
+				k.tube([Vector3(0, 0.88 - absf(z) * 0.22, z), Vector3(0.03 * (i % 3 - 1), 1.10 - absf(z) * 0.25, z - 0.06), Vector3(0, 1.16 - absf(z) * 0.4, z - 0.20)], 0.085, 0.01, k.jit(Color("#231b19"), 0.1), 5)
+			k.pop()
 			return "head"
-		"club":
-			k.rod(Vector3(0, -0.35, 0), Vector3(0, 0.55, 0), 0.075, 0.11, WOOD, 9)
-			k.ball(Vector3(0, 0.98, 0), Vector3(0.27, 0.52, 0.27), Color("#6b4424"), 11, 0.05)
-			for i in 14:
-				var a := i * 2.4
-				var y := 0.66 + (i % 5) * 0.15
-				var d := Vector3(cos(a), 0, sin(a))
-				k.rod(Vector3(0, y, 0) + d * 0.22, Vector3(0, y, 0) + d * 0.42, 0.06, 0.0, Color("#b9bcc4"), 5)
-			k.lathe(Vector3(0, 0.55, 0), [[0.17, -0.03, Color("#6a6f7a")], [0.21, 0.0, Color("#6a6f7a")], [0.21, 0.07, Color("#6a6f7a")], [0.17, 0.1, Color("#6a6f7a")]], 10)
+		"belly":
+			k.ball(Vector3(0, 0.12, 0.10), Vector3(0.34, 0.25, 0.27), Color("#66543f"), 14, 0.02)
+			k.lathe(Vector3(0, -0.10, 0.02), [[0.30, -0.05, Color("#2c1d16")], [0.345, -0.04, Color("#2c1d16")], [0.345, 0.06, Color("#2c1d16")], [0.30, 0.07, Color("#2c1d16")]], 16)
+			k.ball(Vector3(0, -0.09, 0.36), Vector3(0.10, 0.09, 0.05), IRON, 9)
+			return "spine"
+		"fur_mantle":
+			var fur := Color("#4a3a30")
+			for r in 3:
+				for i in 18:
+					var a := TAU * (i + 0.5 * (r % 2)) / 18.0
+					var d := Vector3(sin(a), 0, cos(a) * 0.85)
+					var f := k.jit(fur.lightened(0.05 * (2 - r)), 0.10)
+					k.tube([d * (0.17 + r * 0.055) + Vector3(0, 0.27 - r * 0.045, 0), d * (0.30 + r * 0.055) + Vector3(0, 0.23 - r * 0.07, 0), d * (0.36 + r * 0.045) + Vector3(0, 0.06 - r * 0.07, 0)], 0.075, 0.008, f, 5)
+			# dây chuyền nanh thú
+			for i in 7:
+				var a := -0.75 + i * 0.25
+				var o := Vector3(sin(a) * 0.36, 0.02 - cos(a) * 0.16, cos(a) * 0.38)
+				k.rod(o, o + Vector3(0, -0.12, 0.02), 0.028, 0.0, Color("#d9c9a0"), 5)
+			return "chest"
+		"spike_pad":
+			k.lathe(Vector3(0, 0.02, 0.02), [[0.13, 0.16, IRON.darkened(0.3)], [0.165, 0.14, IRON], [0.16, 0.0, IRON], [0.11, -0.10, IRON], [0.0, -0.14, IRON.lightened(0.1)]], 14)
+			k.lathe(Vector3(0, 0.02, 0.02), [[0.165, 0.10, GOLD], [0.18, 0.11, GOLD], [0.18, 0.15, GOLD], [0.165, 0.16, GOLD]], 14)
+			for q in [[0.0, -0.10, 0.03], [0.02, -0.02, 0.13], [0.0, 0.07, 0.155]]:
+				k.rod(Vector3(0, q[1] * 0.8 + 0.02, q[2] * 0.8 + 0.02), Vector3(0, q[1] * 2.0 + 0.02, q[2] * 1.9 + 0.03), 0.045, 0.0, Color("#d9c9a0"), 6)
+			return "upperarm." + word[1]
+		"club", "iron_club":
+			# chuỳ gỗ thon dần về cán, đai sắt, gai xếp hàng
+			var big := name == "iron_club"
+			var wood := Color("#4c3324")
+			k.lathe(Vector3.ZERO, [[0.0, -0.38, wood], [0.085, -0.36, wood], [0.075, -0.28, wood], [0.07, 0.10, wood], [0.10, 0.45, wood.lightened(0.04)], [0.20, 0.85, wood.lightened(0.06)], [0.245, 1.15, wood.lightened(0.08)], [0.20, 1.34, wood.lightened(0.04)], [0.0, 1.40, wood.lightened(0.1)]], 9, true)
+			for y in [0.58, 0.88, 1.20]:
+				var r := lerpf(0.10, 0.25, clampf((y - 0.45) / 0.72, 0.0, 1.0)) + 0.012
+				k.lathe(Vector3(0, y, 0), [[r - 0.03, -0.045, IRON], [r + 0.012, -0.04, IRON], [r + 0.018, 0.04, IRON], [r - 0.03, 0.045, IRON]], 12)
+				for i in (6 if y > 0.6 else 0):
+					var a := TAU * (i + (0.5 if y > 1.0 else 0.0)) / 6.0
+					var d := Vector3(cos(a), 0, sin(a))
+					k.rod(Vector3(0, y, 0) + d * (r - 0.02), Vector3(0, y + 0.02, 0) + d * (r + (0.19 if big else 0.12)), 0.05, 0.0, STEEL if big else IRON, 6)
+			if big:
+				k.lathe(Vector3(0, 1.24, 0), [[0.27, 0.0, IRON], [0.25, 0.14, IRON], [0.12, 0.22, IRON], [0.0, 0.24, IRON]], 12)
+				k.rod(Vector3(0, 1.44, 0), Vector3(0, 1.72, 0), 0.07, 0.0, STEEL, 6)
+			for i in 5:
+				k.lathe(Vector3(0, -0.22 + i * 0.07, 0), [[0.07, -0.02, Color("#2c1d16")], [0.088, 0.0, Color("#2c1d16")], [0.07, 0.02, Color("#2c1d16")]], 8)
 			return "handslot.r"
 		"crown":
-			k.lathe(Vector3(0, 0.74, 0), [[0.46, 0.0, GOLD.darkened(0.3)], [0.50, 0.0, GOLD], [0.53, 0.20, GOLD], [0.47, 0.20, GOLD.darkened(0.3)], [0.44, 0.0, GOLD.darkened(0.4)]], 18)
-			k.lathe(Vector3(0, 0.80, 0), [[0.49, 0.0, Color("#5a2f8a")], [0.47, 0.14, Color("#6a3a9e")], [0.30, 0.27, Color("#6a3a9e")], [0.0, 0.32, Color("#7a48b0")]], 16)
-			for i in 8:
-				var a := TAU * i / 8.0
-				var d := Vector3(cos(a), 0, sin(a)) * 0.51 + Vector3(0, 0.92, 0)
-				k.rod(d, d * Vector3(1.12, 1, 1.12) + Vector3(0, 0.30 if i % 2 else 0.44, 0), 0.09, 0.0, GOLD, 5)
-				k.ball(d + Vector3(cos(a), 0, sin(a)) * 0.02 - Vector3(0, 0.07, 0), Vector3.ONE * 0.06, Color(0.8, 0.35, 1.0, 0.3) if i % 2 else Color(1.0, 0.3, 0.25, 0.4), 6)
+			k.lathe(Vector3(0, 0.72, 0), [[0.44, 0.0, GOLD.darkened(0.4)], [0.49, 0.0, GOLD], [0.47, 0.05, GOLD], [0.50, 0.17, GOLD], [0.52, 0.20, GOLD], [0.47, 0.20, GOLD.darkened(0.3)], [0.43, 0.03, GOLD.darkened(0.4)]], 20)
+			# vòm nhung và hai nẹp vàng bắt chéo: nhìn từ trên xuống không thành cái lỗ
+			k.ball(Vector3(0, 0.84, 0), Vector3(0.455, 0.27, 0.455), Color("#6b2f9e"), 16, 0.0, Color("#8a48c0"))
+			for q in [Vector3(1, 0, 0.4), Vector3(-0.4, 0, 1)]:
+				var e: Vector3 = q.normalized() * 0.47
+				k.tube([e + Vector3(0, 0.88, 0), e * 0.72 + Vector3(0, 1.06, 0), Vector3(0, 1.13, 0), -e * 0.72 + Vector3(0, 1.06, 0), -e + Vector3(0, 0.88, 0)], 0.035, 0.035, GOLD, 6)
+			k.ball(Vector3(0, 1.18, 0), Vector3.ONE * 0.075, GOLD, 8)
+			for i in 7:
+				# mũi nhọn dẹt, mũi giữa trán cao nhất
+				var a := TAU * i / 7.0
+				var d := Vector3(sin(a), 0, cos(a))
+				var h := 0.52 if i == 0 else (0.34 if i % 2 else 0.26)
+				var side := Vector3(cos(a), 0, -sin(a)) * 0.12
+				var foot := d * 0.505 + Vector3(0, 0.90, 0)
+				var tip := d * 0.60 + Vector3(0, 0.90 + h, 0)
+				k.rod(foot - side, tip, 0.045, 0.012, GOLD, 5)
+				k.rod(foot + side, tip, 0.045, 0.012, GOLD, 5)
+				k.rod(foot, tip, 0.075, 0.012, GOLD, 5)
+				k.ball(d * 0.48 + Vector3(0, 0.815, 0), Vector3.ONE * (0.075 if i == 0 else 0.05), Color(0.95, 0.12, 0.25, 0.35) if i % 2 == 0 else Color(0.55, 0.25, 0.95, 0.35), 7)
 			return "head"
 		"king_cape":
-			var c := Color("#4a2378")
+			var c := Color("#351a5c")
 			for i in 5:
 				var x0 := -0.42 + i * 0.168
 				var x1 := x0 + 0.168
@@ -453,18 +674,287 @@ static func gear(k: Kit, name: String) -> String:
 				for q in [[0.30, -0.45, 1.0, 1.25, 0.0, 0.22], [-0.45, -0.88, 1.25, 1.5, 0.22, 0.32]]:
 					k.quad(Vector3(x0 * q[2], q[0], z0 - q[4]), Vector3(x1 * q[2], q[0], z1 - q[4]), Vector3(x1 * q[3], q[1], z1 - q[5]), Vector3(x0 * q[3], q[1], z0 - q[5]), c.lightened(0.08 * (i % 2)), Vector3(0, 0, 0.5))
 			k.hang(0, 0.30, -0.88)
-			k.lathe(Vector3(0, 0.36, 0), [[0.40, -0.06, Color("#efe6d2")], [0.50, 0.0, Color("#efe6d2")], [0.42, 0.10, Color("#efe6d2")], [0.28, 0.10, Color("#d8ccb0")]], 14)
+			# cổ lông rủ trên hai vai, hở trước ngực cho thấy mặt, cài hai khuy vàng
+			for r in 2:
+				for i in 17:
+					var a := 0.62 + (TAU - 1.24) * (i + 0.5 * r) / 17.0
+					var d := Vector3(sin(a), 0, cos(a) * 0.9)
+					var f := Color("#2b2430") if (i + r) % 5 == 2 else Color("#cfc6b8")
+					k.tube([d * (0.20 + r * 0.06) + Vector3(0, 0.21 - r * 0.03, 0), d * (0.31 + r * 0.07) + Vector3(0, 0.19 - r * 0.05, 0), d * (0.37 + r * 0.06) + Vector3(0, 0.07 - r * 0.06, 0)], 0.075, 0.02, f, 5)
+			for s in [-1.0, 1.0]:
+				k.ball(Vector3(s * 0.20, 0.10, 0.31), Vector3(0.07, 0.07, 0.04), GOLD, 8)
+			k.tube([Vector3(-0.20, 0.09, 0.33), Vector3(0, 0.02, 0.37), Vector3(0.20, 0.09, 0.33)], 0.018, 0.018, GOLD, 5)
 			return "chest"
 		"greatsword":
-			k.rod(Vector3(0, -0.4, 0), Vector3(0, 0.25, 0), 0.06, 0.06, Color("#2a1836"), 7)
-			k.box(Vector3(0, 0.28, 0), Vector3(0.62, 0.11, 0.13), GOLD, 0.03)
-			k.ball(Vector3(0, -0.45, 0), Vector3.ONE * 0.10, Color(0.75, 0.4, 1.0, 0.2), 7)
+			k.rod(Vector3(0, -0.4, 0), Vector3(0, 0.25, 0), 0.05, 0.05, Color("#1f1428"), 7)
+			for i in 6:
+				k.lathe(Vector3(0, -0.32 + i * 0.1, 0), [[0.05, -0.02, GOLD.darkened(0.35)], [0.064, 0.0, GOLD.darkened(0.35)], [0.05, 0.02, GOLD.darkened(0.35)]], 7)
+			for x in [-1.0, 1.0]:
+				k.tube([Vector3(0, 0.27, 0), Vector3(x * 0.20, 0.28, 0), Vector3(x * 0.36, 0.42, 0)], 0.07, 0.02, GOLD, 7)
+			k.ball(Vector3(0, 0.30, 0), Vector3(0.11, 0.11, 0.09), Color(0.95, 0.12, 0.25, 0.35), 8)
+			k.ball(Vector3(0, -0.45, 0), Vector3.ONE * 0.085, GOLD, 8)
 			for s in [-1.0, 1.0]:
 				for x in [-1.0, 1.0]:
-					var blade := Color("#8f8aa8")
-					k.quad(Vector3(0, 0.32, s * 0.045), Vector3(x * 0.17, 0.32, 0), Vector3(x * 0.20, 1.65, 0), Vector3(0, 1.65, s * 0.045), blade, Vector3(0, 1, 0))
-					k.tri(Vector3(0, 1.65, s * 0.045), Vector3(x * 0.20, 1.65, 0), Vector3(0, 2.1, 0), blade.lightened(0.2), Vector3(0, 1, 0))
-				k.box(Vector3(0, 0.95, s * 0.04), Vector3(0.05, 1.1, 0.02), Color(0.75, 0.4, 1.0, 0.2), 0.0)
+					# lưỡi có gờ giữa, thắt nhẹ rồi loe ra trước khi nhọn
+					var steel := Color("#7d8494") if x * s > 0.0 else Color("#9aa2b2")
+					var rows := [[0.36, 0.13], [0.70, 0.115], [1.45, 0.155], [1.95, 0.0]]
+					for i in 3:
+						var a: Array = rows[i]
+						var b: Array = rows[i + 1]
+						k.quad(Vector3(0, a[0], s * 0.045), Vector3(x * a[1], a[0], 0), Vector3(x * maxf(b[1], 0.002), b[0], 0), Vector3(0, b[0], s * (0.045 if i < 2 else 0.002)), steel, Vector3(0, 1, 0))
+				k.box(Vector3(0, 0.88, s * 0.046), Vector3(0.028, 0.85, 0.014), Color(0.55, 0.25, 0.95, 0.35), 0.0)
 			return "handslot.r"
+		"tete_head":
+			# đầu tê tê: thuôn dài về trước, chúc xuống, vảy xếp từ trán ra gáy
+			k.push(Vector3(0, -0.16, 0.16), Vector3(0.30, 0, 0), Vector3.ONE * 1.25)
+			k.ball(Vector3(0, 0.42, 0.0), Vector3(0.38, 0.36, 0.44), SCALE_SKIN, 12)
+			k.tube([Vector3(0, 0.40, 0.20), Vector3(0, 0.30, 0.55), Vector3(0, 0.17, 0.92)], 0.30, 0.10, SCALE_SKIN, 10)
+			k.ball(Vector3(0, 0.17, 0.95), Vector3(0.115, 0.09, 0.09), Color("#4a2c22"), 8)
+			for s in [-1.0, 1.0]:
+				k.ball(Vector3(s * 0.235, 0.46, 0.40), Vector3(0.075, 0.085, 0.07), Color(1.0, 0.80, 0.15, 0.15), 8)
+				k.ball(Vector3(s * 0.38, 0.40, 0.02), Vector3(0.06, 0.13, 0.12), SCALE_SKIN.darkened(0.2), 7)
+			for r in 5:
+				for i in range(-2, 3):
+					if r == 0 and absi(i) == 2:
+						continue
+					var z := 0.42 - r * 0.20
+					var a := i * 0.52 + (0.26 if r % 2 else 0.0)
+					var up := Vector3(sin(a), cos(a), 0)
+					var y := 0.46 + (0.0 if r else -0.02)
+					_plate(k, Vector3(0, y, z) + up * Vector3(0.32, 0.33, 0).length() * (0.78 if r == 0 else 0.86), (Vector3(0, 0, -1) + up * 0.35).normalized(), up, 0.17, 0.30, SCALE)
+			for r in 3:   # gáy
+				for i in range(-2, 3):
+					var a := i * 0.55
+					var d := Vector3(sin(a), 0.0, -cos(a))
+					_plate(k, Vector3(0, 0.62 - r * 0.20, 0.0) + d * Vector3(0.38, 0, 0.44).length() * 0.80, (Vector3(0, -1, 0) + d * 0.3).normalized(), d, 0.17, 0.30, SCALE)
+			k.pop()
+			return "head"
+		"tete_back":
+			# mai vảy phủ lưng, vai: hàng trên đè hàng dưới
+			for r in 6:
+				var n := 7 - (r % 2)
+				for i in n:
+					var a := PI + (i - (n - 1) / 2.0) * 0.40
+					var out := Vector3(sin(a), 0.0, cos(a))
+					var y := 0.36 - r * 0.125
+					var w := 0.36 + 0.05 * sin(r / 5.0 * PI)
+					_plate(k, Vector3(out.x * w * 1.08, y, out.z * w), (Vector3(0, -1, 0) + out * 0.42).normalized(), out, 0.155, 0.31, SCALE)
+			k.ball(Vector3(0, -0.02, 0.17), Vector3(0.27, 0.32, 0.18), SCALE_SKIN.lightened(0.18), 12)
+			return "chest"
+		"tete_tail":
+			# đuôi to, bè, chấm gần đất
+			var pts := [Vector3(0, 0.02, -0.20), Vector3(0, -0.12, -0.48), Vector3(0, -0.30, -0.78), Vector3(0, -0.40, -1.10), Vector3(0, -0.38, -1.42)]
+			k.push(Vector3.ZERO, Vector3.ZERO, Vector3(1.35, 1.0, 1.0))
+			k.tube(pts, 0.24, 0.05, SCALE_SKIN.darkened(0.1), 9)
+			k.pop()
+			for r in 9:
+				var u := r / 9.0 * 4.0
+				var o: Vector3 = pts[int(u)].lerp(pts[int(u) + 1], u - int(u))
+				var go: Vector3 = (pts[int(u) + 1] - pts[int(u)]).normalized()
+				var rr := lerpf(0.25, 0.07, r / 9.0)
+				for i in range(-1, 2):
+					var a := i * 0.95 + (0.0 if r % 2 else 0.0)
+					var up := Vector3(sin(a) * 1.3, cos(a), 0).normalized()
+					_plate(k, o + Vector3(sin(a) * rr * 1.35, cos(a) * rr, 0), (go + up * 0.25).normalized(), up, 0.16 * (1.0 - r * 0.06), 0.27, SCALE)
+			return "hips"
+		"tete_claw_r", "tete_claw_l":
+			for i in 3:
+				var x := (i - 1) * 0.11
+				k.tube([Vector3(x, 0.02, 0.05), Vector3(x * 1.5, 0.26, 0.13), Vector3(x * 1.7, 0.50, 0.05), Vector3(x * 1.6, 0.66, -0.12)], 0.075, 0.012, Color("#efe2c4"), 7)
+			return "handslot.r" if name == "tete_claw_r" else "handslot.l"
+		"tete_arm":
+			for r in 3:
+				for i in 3:
+					var a := (i - 1) * 0.75
+					var out := Vector3(sin(a), 0, cos(a))
+					_plate(k, Vector3(0, 0.02 + r * 0.10, 0) + out * 0.125, (Vector3(0, 1, 0) + out * 0.4).normalized(), out, 0.115, 0.20, SCALE)
+			return "upperarm." + word[1]
+		"snow_hair":
+			# tóc đen xoã dài tới hông, hai lọn trước ngực
+			var hair := Color("#17131f")
+			k.ball(Vector3(0, 0.66, -0.10), Vector3(0.56, 0.44, 0.52), hair, 14)
+			for i in 9:
+				var a := PI + (i - 4) * 0.30
+				var d := Vector3(sin(a), 0, cos(a))
+				k.tube([d * 0.42 + Vector3(0, 0.72, -0.06), d * 0.60 + Vector3(0, 0.25, -0.04), d * 0.66 + Vector3(0, -0.45, -0.06), d * 0.60 + Vector3(0, -1.25 - 0.12 * (i % 2), -0.12)], 0.17, 0.03, k.jit(hair, 0.05), 6, 0.85, 0.15)
+			for s in [-1.0, 1.0]:
+				k.tube([Vector3(s * 0.44, 0.74, 0.20), Vector3(s * 0.52, 0.30, 0.30), Vector3(s * 0.46, -0.45, 0.34)], 0.10, 0.02, hair, 6, 0.4)
+			return "head"
+		"ice_crown":
+			k.lathe(Vector3(0, 0.90, -0.04), [[0.44, -0.06, ICE], [0.52, 0.0, ICE_HOT], [0.47, 0.08, ICE]], 16)
+			for i in 9:
+				var a := TAU * i / 9.0
+				var d := Vector3(sin(a), 0, cos(a))
+				var h := [0.95, 0.60, 0.42, 0.62, 0.42, 0.42, 0.62, 0.42, 0.60][i] as float
+				k.rod(d * 0.46 + Vector3(0, 0.90, -0.04), d * 0.62 + Vector3(0, 0.95 + h, -0.04), 0.105, 0.0, ICE_HOT if i % 2 else ICE, 5)
+			for s in [-1.0, 1.0]:
+				k.ball(Vector3(s * 0.19, 0.44, 0.475), Vector3(0.075, 0.06, 0.04), Color(0.45, 0.95, 1.0, 0.0), 8)
+			return "head"
+		"snow_gown":
+			# váy dài phủ đất, không thấy chân: lướt đi như ma
+			var blue := Color("#2b52b8")
+			k.lathe(Vector3.ZERO, [[0.27, 0.20, Color("#7fd6ff")], [0.30, 0.08, Color("#e6f3fb")], [0.34, -0.08, blue], [0.40, -0.34, blue], [0.49, -0.62, blue.darkened(0.08)], [0.60, -0.83, blue.darkened(0.12)], [0.64, -0.90, Color("#e6f3fb")], [0.62, -0.95, Color("#e6f3fb")], [0.20, -0.90, blue.darkened(0.4)]], 22)
+			for i in 11:   # nếp váy và băng nhọn quanh gấu
+				var a := TAU * i / 11.0
+				var d := Vector3(sin(a), 0, cos(a))
+				k.tube([d * 0.31 + Vector3(0, -0.02, 0), d * 0.42 + Vector3(0, -0.36, 0), d * 0.62 + Vector3(0, -0.86, 0)], 0.03, 0.055, Color("#5f8fe8") if i % 2 else Color("#dff0fb"), 5)
+				k.rod(d * 0.60 + Vector3(0, -0.92, 0), d * 0.74 + Vector3(0, -0.70, 0), 0.05, 0.0, ICE_HOT, 5)
+			var from := k.v.size()
+			k.box(Vector3(0, -0.24, 0.40), Vector3(0.15, 0.62, 0.03), Color("#7fd6ff"), 0.0)
+			k.hang(from, 0.05, -0.55, 0.2)
+			return "hips"
+		"ice_staff":
+			k.rod(Vector3(0, -0.75, 0), Vector3(0, 1.15, 0), 0.04, 0.05, Color("#dbeaf6"), 7)
+			for i in 6:
+				var a := TAU * i / 6.0
+				var d := Vector3(cos(a), 0, sin(a))
+				k.rod(Vector3(0, 1.22, 0) + d * 0.03, Vector3(0, 1.42 + 0.12 * (i % 2), 0) + d * 0.34, 0.07, 0.0, ICE if i % 2 else ICE_HOT, 5)
+			k.rod(Vector3(0, 1.10, 0), Vector3(0, 1.85, 0), 0.13, 0.0, ICE_HOT, 6)
+			k.ball(Vector3(0, 1.22, 0), Vector3.ONE * 0.13, ICE_HOT, 8)
+			return "handslot.r"
+		"frost_head":
+			# đầu quỷ băng: mặt xanh sẫm, sừng và bờm là băng
+			k.push(Vector3(0, -0.14, 0.10), Vector3(0.06, 0, 0), Vector3.ONE * 1.18)
+			k.ball(Vector3(0, 0.50, -0.02), Vector3(0.44, 0.44, 0.46), FROST_SKIN, 14, 0.03, FROST_SKIN.lightened(0.08))
+			k.ball(Vector3(0, 0.20, 0.10), Vector3(0.44, 0.24, 0.40), FROST_SKIN.darkened(0.10), 12, 0.03)
+			k.ball(Vector3(0, 0.40, 0.44), Vector3(0.11, 0.10, 0.10), FROST_SKIN.lightened(0.06), 8)
+			k.ball(Vector3(0, 0.22, 0.40), Vector3(0.30, 0.045, 0.13), Color("#141c30"), 10)
+			for s in [-1.0, 1.0]:
+				k.push(Vector3(s * 0.18, 0.60, 0.40), Vector3(0, 0, s * 0.40))
+				k.ball(Vector3.ZERO, Vector3(0.21, 0.07, 0.12), FROST_SKIN.darkened(0.3), 8)
+				k.pop()
+				k.ball(Vector3(s * 0.18, 0.50, 0.42), Vector3(0.08, 0.055, 0.04), Color(0.55, 1.0, 1.0, 0.0), 8)
+				k.tube([Vector3(s * 0.22, 0.18, 0.44), Vector3(s * 0.28, 0.30, 0.54), Vector3(s * 0.27, 0.42, 0.54)], 0.055, 0.01, Color("#e8f4fb"), 6)
+				k.tube([Vector3(s * 0.34, 0.74, 0.0), Vector3(s * 0.68, 0.84, 0.02), Vector3(s * 0.86, 1.14, 0.06)], 0.14, 0.01, ICE, 6)
+			for i in 6:
+				var z := 0.30 - i * 0.15
+				k.rod(Vector3(0, 0.86 - absf(z) * 0.3, z), Vector3(0.05 * (i % 3 - 1), 1.34 - absf(z) * 0.5, z - 0.16), 0.11, 0.0, ICE if i % 2 else ICE_HOT, 5)
+			k.pop()
+			return "head"
+		"frost_fur":
+			var fur := Color("#6d7690")
+			for r in 3:
+				for i in 16:
+					var a := TAU * (i + 0.5 * (r % 2)) / 16.0
+					var d := Vector3(sin(a), 0, cos(a) * 0.85)
+					k.tube([d * (0.18 + r * 0.055) + Vector3(0, 0.27 - r * 0.045, 0), d * (0.31 + r * 0.055) + Vector3(0, 0.23 - r * 0.07, 0), d * (0.37 + r * 0.045) + Vector3(0, 0.05 - r * 0.07, 0)], 0.08, 0.008, k.jit(fur.lightened(0.10 * (2 - r)), 0.10), 5)
+			return "chest"
+		"ice_pad":
+			for q in [[0.0, 0.02, 0.10, 0.34], [0.05, -0.05, 0.06, 0.28], [-0.05, 0.09, 0.06, 0.26]]:
+				k.rod(Vector3(q[0], q[1], q[2] * 0.4), Vector3(q[0] * 2.2, q[1] - 0.08, q[2] + q[3]), 0.10, 0.0, ICE, 5)
+			return "upperarm." + word[1]
+		"ice_wall":
+			# tảng băng cao gần bằng người, dựng thẳng trước ngực (gắn vào ngực chứ không vào tay, kẻo vung chuỳ là khiên nằm ngang)
+			k.push(Vector3(0.14, -0.10, 0.62))
+			for q in [[-0.42, 0.28, 1.30, 0.14], [-0.14, 0.32, 1.66, 0.18], [0.17, 0.32, 1.50, 0.18], [0.45, 0.28, 1.16, 0.13]]:
+				var h: float = q[2]
+				k.push(Vector3(q[0], -0.92, -absf(q[0]) * 0.30), Vector3(0, q[0] * 0.75, 0))
+				k.box(Vector3(0, h * 0.42, 0), Vector3(q[1], h * 0.84, q[3]), ICE, 0.05)
+				k.rod(Vector3(0, h * 0.80, 0), Vector3(q[0] * 0.18, h * 1.12, 0), q[1] * 0.52, 0.0, ICE_HOT, 4)
+				k.box(Vector3(q[1] * 0.10, h * 0.46, q[3] * 0.5), Vector3(0.05, h * 0.50, 0.03), Color(0.92, 0.99, 1.0, 0.45), 0.0)
+				k.pop()
+			for i in 4:
+				k.rod(Vector3(-0.36 + i * 0.24, -0.70 + 0.35 * (i % 2), 0.06), Vector3(-0.42 + i * 0.28, -0.52 + 0.35 * (i % 2), 0.26), 0.09, 0.0, ICE_HOT, 5)
+			k.pop()
+			return "chest"
+		"ice_stub":
+			# khiên đã vỡ: còn cái đai và ít mảnh băng
+			k.box(Vector3(-0.05, 0.05, 0.10), Vector3(0.42, 0.10, 0.08), Color("#4a556e"), 0.02)
+			for i in 3:
+				k.rod(Vector3(-0.18 + i * 0.13, 0.05, 0.12), Vector3(-0.24 + i * 0.18, 0.30 - 0.08 * (i % 2), 0.16), 0.08, 0.0, ICE, 4)
+			return "handslot.l"
+		"ice_mace":
+			k.rod(Vector3(0, -0.30, 0), Vector3(0, 0.66, 0), 0.05, 0.05, Color("#2b3450"), 7)
+			k.ball(Vector3(0, 0.78, 0), Vector3(0.18, 0.20, 0.18), ICE, 7, 0.08, ICE_HOT, true)
+			for i in 6:
+				var a := TAU * i / 6.0
+				k.rod(Vector3(cos(a) * 0.12, 0.78, sin(a) * 0.12), Vector3(cos(a) * 0.34, 0.80 + 0.05 * (i % 2), sin(a) * 0.34), 0.06, 0.0, ICE_HOT, 5)
+			return "handslot.r"
+		"yeti_head", "yeti_head_a", "yeti_head_b":
+			# con hai đầu: đầu phải theo xương đầu, đầu trái gắn vào ngực nên hai đầu lắc lư khác nhau
+			match name:
+				"yeti_head":
+					_yeti_head(k, Transform3D(Basis.from_euler(Vector3(0.08, 0, 0)).scaled(Vector3.ONE * 1.35), Vector3(0, -0.16, 0.12)), 1.0)
+				"yeti_head_a":
+					_yeti_head(k, Transform3D(Basis.from_euler(Vector3(0.06, -0.24, 0.24)).scaled(Vector3.ONE * 1.18), Vector3(-0.62, -0.16, 0.14)), 1.0)
+				_:
+					_yeti_head(k, Transform3D(Basis.from_scale(Vector3(0.70, 0.90, 0.78)) * Basis.from_euler(Vector3(0.14, 0.26, -0.28)).scaled(Vector3.ONE * 0.66), Vector3(0.25, 0.20, 0.08)), -1.0)   # bù phần ngực đã đắp to
+			return "chest" if name == "yeti_head_b" else "head"
+		"yeti_fur":
+			for r in 4:
+				for i in 18:
+					var a := TAU * (i + 0.5 * (r % 2)) / 18.0
+					var d := Vector3(sin(a), 0, cos(a) * 0.85)
+					var front := d.z > 0.35 and r > 1
+					if front:
+						continue
+					k.tube([d * (0.16 + r * 0.06) + Vector3(0, 0.30 - r * 0.07, 0), d * (0.34 + r * 0.045) + Vector3(0, 0.25 - r * 0.11, 0), d * (0.41 + r * 0.035) + Vector3(0, 0.02 - r * 0.12, 0)], 0.10, 0.008, k.jit(YETI_FUR.darkened(0.06 * (3 - r)), 0.06), 3)
+			return "chest"
+		"yeti_belly":
+			k.ball(Vector3(0, 0.14, 0.07), Vector3(0.29, 0.26, 0.24), YETI_SKIN.lightened(0.14), 12, 0.02)
+			for r in 2:
+				for i in 16:
+					var a := TAU * (i + 0.5 * r) / 16.0
+					var d := Vector3(sin(a), 0, cos(a))
+					k.tube([d * 0.26 + Vector3(0, 0.02 - r * 0.08, 0), d * 0.36 + Vector3(0, -0.06 - r * 0.09, 0), d * 0.38 + Vector3(0, -0.24 - r * 0.10, 0)], 0.085, 0.008, k.jit(YETI_FUR.darkened(0.08 * (1 - r)), 0.07), 3)
+			return "spine"
+		"yeti_arm":
+			# lông tua tủa quanh cẳng tay, để hở bàn tay xanh có vuốt
+			for r in 3:
+				for i in 8:
+					var a := TAU * (i + 0.5 * (r % 2)) / 8.0
+					var d := Vector3(sin(a), 0, cos(a))
+					k.tube([d * 0.10 + Vector3(0, -0.04 + r * 0.08, 0), d * 0.19 + Vector3(0, 0.04 + r * 0.08, 0), d * 0.21 + Vector3(0, 0.17 + r * 0.08, 0)], 0.065, 0.006, k.jit(YETI_FUR.darkened(0.05 * r), 0.07), 3)
+			return "lowerarm." + word[1]
+		"yeti_leg":
+			for r in 2:
+				for i in 8:
+					var a := TAU * (i + 0.5 * r) / 8.0
+					var d := Vector3(sin(a), 0, cos(a))
+					k.tube([d * 0.11 + Vector3(0, 0.02 + r * 0.07, 0), d * 0.17 + Vector3(0, 0.07 + r * 0.07, 0), d * 0.19 + Vector3(0, 0.15 + r * 0.06, 0)], 0.06, 0.006, k.jit(YETI_FUR, 0.07), 3)
+			return "lowerleg." + word[1]
 	push_error("Chưa có món đồ: " + name)
 	return "head"
+
+
+## Một phiến vảy hình thoi có gờ giữa. go: hướng mũi vảy chĩa tới, out: hướng ra ngoài thân.
+static func _plate(k: Kit, at: Vector3, go: Vector3, out: Vector3, half: float, l: float, col: Color) -> void:
+	var side := go.cross(out).normalized() * half
+	var c := k.jit(col, 0.12)
+	var up := out.normalized() * half * 0.34
+	var top := at - go * l * 0.35
+	var tip := at + go * l * 0.65
+	var mid := at + up
+	var under := at - out
+	k.tri(top, at + side, mid, c.lightened(0.10), under)
+	k.tri(top, at - side, mid, c.lightened(0.04), under)
+	k.tri(tip, at + side, mid, c, under)
+	k.tri(tip, at - side, mid, c.darkened(0.14), under)
+
+
+## Đầu quỷ tuyết: mặt xanh, lông trắng tua quanh, sừng cong, miệng có nanh. s đổi bên lệch của mái lông.
+static func _yeti_head(k: Kit, x: Transform3D, s: float) -> void:
+	k._stack.push_back(k.xf)
+	k.xf = k.xf * x
+	k.ball(Vector3(0, 0.44, -0.06), Vector3(0.44, 0.44, 0.42), YETI_FUR, 12, 0.04)
+	k.ball(Vector3(0, 0.40, 0.14), Vector3(0.36, 0.36, 0.32), YETI_SKIN, 12)
+	k.ball(Vector3(0, 0.22, 0.24), Vector3(0.30, 0.18, 0.25), YETI_SKIN.lightened(0.10), 10)
+	k.ball(Vector3(0, 0.21, 0.42), Vector3(0.21, 0.07, 0.10), Color("#10182c"), 9)
+	k.ball(Vector3(0, 0.39, 0.46), Vector3(0.09, 0.07, 0.06), Color("#1b3a72"), 7)
+	for q in [-1.0, 1.0]:
+		k.ball(Vector3(q * 0.155, 0.50, 0.405), Vector3(0.085, 0.085, 0.06), Color(1.0, 0.86, 0.25, 0.1), 8)
+		k.ball(Vector3(q * 0.155, 0.49, 0.462), Vector3(0.03, 0.045, 0.02), Color("#10182c"), 6)
+		k.rod(Vector3(q * 0.10, 0.17, 0.48), Vector3(q * 0.11, 0.31, 0.51), 0.035, 0.0, Color.WHITE, 5)
+		k.tube([Vector3(q * 0.28, 0.72, 0.0), Vector3(q * 0.52, 0.88, 0.04), Vector3(q * 0.56, 1.12, 0.16)], 0.10, 0.012, Color("#f3e6c4"), 7)
+	for i in 14:
+		var a := TAU * i / 14.0
+		var d := Vector3(sin(a), cos(a), 0)
+		k.tube([d * 0.33 + Vector3(0, 0.42, 0.18), d * 0.47 + Vector3(0, 0.42, 0.14), d * 0.60 + Vector3(0.04 * s, 0.40, -0.02)], 0.085, 0.006, k.jit(YETI_FUR, 0.06), 3)
+	for i in 12:   # lông gáy
+		var a := (i % 4 - 1.5) * 0.55
+		var y := 0.72 - (i / 4) * 0.22
+		var d := Vector3(sin(a), 0, -cos(a))
+		k.tube([d * 0.34 + Vector3(0, y, -0.06), d * 0.50 + Vector3(0, y - 0.06, -0.06), d * 0.50 + Vector3(0, y - 0.26, -0.06)], 0.13, 0.008, k.jit(YETI_FUR, 0.06), 3)
+	for i in 6:
+		k.tube([Vector3((i - 2.5) * 0.09, 0.80, 0.22), Vector3((i - 2.5) * 0.10 + 0.05 * s, 0.92, 0.30), Vector3((i - 2.5) * 0.11 + 0.10 * s, 0.76, 0.42)], 0.07, 0.008, k.jit(YETI_FUR, 0.05), 3)
+	k.xf = k._stack.pop_back()

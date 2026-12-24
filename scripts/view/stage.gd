@@ -7,6 +7,7 @@ const Towers = preload("res://scripts/view/towers3d.gd")
 const Data = preload("res://scripts/data.gd")
 const Moves = preload("res://scripts/view/moves.gd")
 const Crew = preload("res://scripts/view/crew.gd")
+const Aid = preload("res://scripts/view/aid_towers3d.gd")
 
 const DECALS := 24
 ## Vệt chém hiện sớm hơn lúc chạm từng này giây, để lưỡi vừa quét tới nơi thì chớp trắng.
@@ -54,6 +55,17 @@ class Rec:
 	## Lúc bắt đầu ăn mừng / trêu ngươi: -1 chưa hẹn, INF đã làm.
 	var mood := -1.0
 	var frame := 0
+	## Đã lút xuống đất tới đâu (0 → 1) và ụ đất chạy trên đầu nó.
+	var sunk := 0.0
+	var mound: Node3D
+	## Con vỡ đôi lúc gục: xác tan thành vụn tuyết chứ không nằm lại.
+	var bursts := false
+	var rage := 0
+
+	func free_all() -> void:
+		a.queue_free()
+		if mound != null:
+			mound.queue_free()
 
 var game
 var trails: Array = []
@@ -68,6 +80,7 @@ var _stop_t := -1.0
 ## Chiêu giậm đất của tướng vừa ra: chỗ đứng và lúc hết hiệu lực, để phân biệt với đạn nổ.
 var _skill_from := Vector2.INF
 var _skill_end := -1.0
+var _shells := {}     # id tháp đang bị đóng băng → lớp băng bọc ngoài
 var _towers := {}     # id tháp → {n, look, parts, crew, atk, born}
 var _shots := {}      # đạn → nút 3D
 var _lost := {}       # tên bay tới con quái đã chết từ khung trước (sẽ cắm đất) → k01 lúc mất đích
@@ -80,9 +93,12 @@ var heads := {}
 
 func clear() -> void:
 	for id in _actors:
-		_actors[id].a.queue_free()
+		_actors[id].free_all()
 	for r in _dying + lingering:
-		r.a.queue_free()
+		r.free_all()
+	for id in _shells:
+		_shells[id].queue_free()
+	_shells.clear()
 	for id in _towers:
 		_towers[id].n.queue_free()
 	for k in _shots:
@@ -122,7 +138,9 @@ func sync(dt: float) -> void:
 	Actor.thrift = _actors.size() > 40
 	_sync_actors(dt)
 	_sync_towers(dt)
+	_sync_shells(dt)
 	_sync_shots(dt)
+	_sync_clouds(dt)
 	_sync_ground()
 
 
@@ -155,7 +173,7 @@ func _spawn(id: int, o, at: Vector2, face: float, size: float, how: String) -> R
 
 
 func _spawn_enemy(id: int, e) -> Rec:
-	var how := "rise" if e.d > SUMMONED_D and not e.flying and e.snd != "wolf" else "run"
+	var how := "land" if e.kind == "yetling" else "rise" if e.d > SUMMONED_D and not e.flying and e.snd != "wolf" else "run"
 	var r := _spawn(id, e, e.position, yaw_of(e.path.dir_at(e.d)), e.def.get("size", 1.0), how)
 	r.enemy = true
 	r.big = e.def.get("big", false)
@@ -165,6 +183,7 @@ func _spawn_enemy(id: int, e) -> Rec:
 	r.stomper = e.snd == "ogre"
 	r.up = e.up()
 	r.name = e.def.name
+	r.bursts = e.def.has("split")
 	return r
 
 
@@ -187,22 +206,30 @@ func _sync_actors(dt: float) -> void:
 		if r.mood >= 0.0:
 			face = TO_CAMERA
 		r.a.look_at_yaw(face if fights and (r.major or not Actor.thrift) else NAN)
+		if r.a.key != e.look():
+			r.a.change(e.look())
+		if e.under or r.sunk > 0.0:
+			_burrow(r, e, dt)
 		var iced: bool = e.stun_t > 0.0 and e.slow_t > 0.0
 		if iced and r.a._come == "":
 			r.a.freeze(dt)
 		# thua rồi thì luật chơi đứng yên, đừng để quái giậm chân tại chỗ
-		_move(r, e, dt, face, 1.15 + sin(_t * 3.4 + e.off) * 0.10 if e.flying else 0.0, 0.0 if e.stopped or game.over else e.speed())
+		_move(r, e, dt, face, 1.15 + sin(_t * 3.4 + e.off) * 0.10 if e.flying else -1.3 * r.sunk * r.sunk, 0.0 if e.stopped or game.over else e.speed())
 		if r.skill != e.skill_n:
 			r.skill = e.skill_n
 			if e.def.has("dodge"):
 				r.a.dodge()
 			else:
 				r.a.act(Moves.STOMP[0] if e.def.has("stomp") else "cast", Moves.STOMP[2])
-		var tint := Color.WHITE
+		if e.rage != null and e.rage.on:
+			_furious(r, e, dt)
+		var tint := Color.WHITE if e.rage == null or not e.rage.on else Color(1.25, 0.86, 0.80).lerp(e.rage.color(), 0.15 + 0.12 * sin(_t * 5.0))
 		if iced:
 			tint = Color(0.8, 1.15, 1.75)   # đông cứng: xanh băng, không phải vàng choáng
 		elif e.stun_t > 0.0:
 			tint = Color(1.25, 1.2, 0.8)
+		elif e.poison_t > 0.0:
+			tint = Color(0.70, 1.18, 0.46)
 		elif e.slow_t > 0.0:
 			tint = Color(0.62, 0.85, 1.5)
 		elif e.burn_t > 0.0:
@@ -212,6 +239,8 @@ func _sync_actors(dt: float) -> void:
 				game.fx._add("glow", game.view.at(e.position, rng.randf_range(0.2, e.up() * 1.6)), Vector3(0, 0.9, 0), 0.17, 0.35, Color("#ff9a3a"), 0.0, -0.4)
 		elif e.haste_t > 0.0:
 			tint = Color(1.45, 0.75, 0.75)
+		if e.poison_t > 0.0 and game.fx.rng.randf() < dt * (7.0 if not Actor.thrift else 3.0):
+			game.fx.venom_bubble(e.position, e.up(), r.a.scl)
 		if r.tint != tint:
 			r.tint = tint
 			r.a.body.set_instance_shader_parameter("tint", tint)
@@ -291,6 +320,66 @@ func _sync_actors(dt: float) -> void:
 		if r.a.tick_dying(dt):
 			r.a.queue_free()
 			_dying.remove_at(i)
+
+
+## Chui xuống, chạy dưới đất, trồi lên. Người khuất hẳn thì giấu đi, chỉ còn ụ đất vừa chạy vừa hất vụn.
+func _burrow(r: Rec, e, dt: float) -> void:
+	r.sunk = move_toward(r.sunk, 1.0 if e.under else 0.0, dt * 3.4)
+	r.a.visible = r.sunk < 0.95
+	if r.sunk <= 0.0:
+		if r.mound != null:
+			r.mound.queue_free()
+			r.mound = null
+		return
+	if r.mound == null:
+		r.mound = MeshInstance3D.new()
+		r.mound.mesh = _mound_mesh(game.map.theme)
+		add_child(r.mound)
+	var up := smoothstep(0.0, 0.6, r.sunk)
+	r.mound.position = game.view.at(e.position, 0.03 * sin(_t * 23.0) * up)
+	r.mound.rotation.y = yaw_of(e.path.dir_at(e.d))
+	r.mound.scale = Vector3(1.0 + 0.05 * sin(_t * 17.0), up * (1.0 + 0.10 * sin(_t * 21.0)), 1.0)
+	if e.speed() > 0.0 and game.fx.rng.randf() < dt * 22.0:
+		var back: Vector2 = e.position - e.path.dir_at(e.d) * 12.0
+		game.fx.dust(back, 1, 7.0)
+		game.fx.burst(back, _soil(game.map.theme), 2, 95.0, 0.12)
+
+
+static func _soil(theme: int) -> Color:
+	return Color("#8a6a50") if theme == 2 else (Color("#5a4c4a") if theme == 4 else Color("#9a6f45"))
+
+
+## Ụ đất: đất đùn lên thành gò, nứt làm nhiều tảng, vệt đất xới kéo ra sau.
+func _mound_mesh(theme: int) -> Mesh:
+	var c := _soil(theme)
+	var dark := c.darkened(0.35)
+	var tip := Color("#e2ebf7") if theme == 2 else c.lightened(0.15)   # núi tuyết: đất nâu còn dính tuyết
+	return V.model("mound_%d" % theme, func(m):
+		m.ball(Vector3(0, 0.0, 0.05), Vector3(0.42, 0.30, 0.46), dark, 10, 0.06, c)
+		for i in 9:
+			var a := TAU * i / 9.0
+			m.boulder(Vector3(sin(a) * 0.36, 0.02, 0.05 + cos(a) * 0.38), Vector3(0.15, 0.20, 0.15), m.jit(c, 0.12), tip, 5)
+		for i in 4:
+			m.boulder(Vector3(0.10 * (i % 2) - 0.05, 0.20 - 0.02 * i, 0.22 - i * 0.14), Vector3(0.13, 0.17, 0.13), m.jit(c, 0.12), tip, 5)
+		for i in 7:
+			m.boulder(Vector3((0.13 if i % 2 else -0.13), 0.0, -0.45 - i * 0.13), Vector3(0.12, 0.13 - i * 0.012, 0.12), m.jit(dark.lightened(0.1), 0.12), c, 5))
+
+
+## Trùm đã nổi giận: gầm lúc đổi giai đoạn, diễn chiêu, người luôn bốc tàn lửa / khí màu riêng.
+func _furious(r: Rec, e, dt: float) -> void:
+	if r.rage != e.rage.n:
+		var first := r.rage == 0
+		r.rage = e.rage.n
+		if first:
+			r.a.act("taunt", 1.2, 1.2)
+		elif e.rage.q.k == "melt":
+			r.a.act("chop2", Moves.CONTACT.chop2 / e.rage.q.warn)   # giơ tay chậm, nện xuống đúng lúc hết giờ báo trước
+		else:
+			r.a.act("throw", 1.0)
+	var f = game.fx
+	if f.rng.randf() < dt * 16.0:
+		var o: Vector2 = Vector2(f.rng.randf_range(-1, 1), f.rng.randf_range(-1, 1)) * e.r * 0.9
+		f._add("glow", game.view.at(e.position + o, f.rng.randf_range(0.1, e.up() * 1.7)), Vector3(0, f.rng.randf_range(0.7, 1.5), 0), f.rng.randf_range(0.10, 0.20), 0.6, e.rage.color(), 0.0, -0.5)
 
 
 func _move(r: Rec, o, dt: float, face: float, up: float, spd: float) -> void:
@@ -410,6 +499,10 @@ func _hit_stop(r: Rec, q: Dictionary) -> void:
 
 ## Thực thể vừa rời ván. Tới cổng, hết giờ, bán trại thì biến luôn; bị hạ thì diễn cảnh gục.
 func _leave(r: Rec, ent) -> void:
+	if r.mound != null:
+		r.mound.queue_free()
+		r.mound = null
+	r.a.visible = true
 	if ent == null and r.enemy:
 		_fall(r)
 	elif ent == null or ent.get("expired") == true or ent.get("escaped") == true:
@@ -423,7 +516,7 @@ func _linger(r: Rec, o) -> void:
 	for q in r.wait:   # thanh máu giữ mức người chơi đang thấy, đòn nào chạm mới trừ đòn đó
 		r.hp += q.amt
 	r.end = o.end
-	if r.end.get("cause", "") != "burn":
+	if not r.end.get("cause", "") in ["burn", "poison"]:
 		_collect(r, o)
 	r.lingering = true
 	r.a.look_at_yaw(NAN)
@@ -437,7 +530,7 @@ func _fall(r: Rec) -> void:
 	if r.hero:
 		r.a.tick_fainted(0.0)
 		return
-	var frozen: bool = r.end.get("frozen", false)
+	var frozen: bool = r.end.get("frozen", false) or r.bursts
 	var cause: String = r.end.get("cause", "")
 	var yaw := _push(r, r.end)
 	r.a.die(cause, yaw, r.end.get("heavy", false), frozen)
@@ -490,11 +583,75 @@ func _sync_towers(dt: float) -> void:
 		if tw.kind == "mage":
 			s -= _sway(game.t - tw.shot_at) * 0.11
 		r.n.scale = Vector3(lerpf(1.0, 2.0 - s, 0.4), s, lerpf(1.0, 2.0 - s, 0.4)) * 1.0
-		_animate(tw, r, dt)
+		if tw.frozen_t <= 0.0:
+			_animate(tw, r, dt)
 	for id in _towers.keys():
 		if not seen.has(id):
 			_towers[id].n.queue_free()
 			_towers.erase(id)
+
+
+## Trụ bị đóng băng thì bọc trong khối băng, bị tro nóng phủ thì có đá cháy bám quanh; hết giờ thì vỡ ra.
+func _sync_shells(dt: float) -> void:
+	for tw in game.towers:
+		var id: int = tw.get_instance_id()
+		var n = _shells.get(id)
+		if tw.frozen_t > 0.0:
+			if n == null:
+				n = _make_shell(tw.frozen_by)
+				n.position = game.view.at(tw.position, 0.02)
+				n.scale = Vector3(1.0, 0.05, 1.0)
+				_shells[id] = n
+			n.scale.y = minf(1.0, n.scale.y + dt * 5.0)
+			var left: float = tw.frozen_t
+			n.position.x = game.view.at(tw.position).x + (sin(_t * 60.0) * 0.02 if left < 0.6 else 0.0)   # sắp vỡ thì rung
+		elif n != null:
+			_shells.erase(id)
+			n.queue_free()
+			if tw.frozen_by == "ice":
+				game.fx.shatter(game.view.at(tw.position, 0.8), 2.6)
+			else:
+				game.fx.debris(tw.position, false, 14)
+			game.sfx.play("ice" if tw.frozen_by == "ice" else "boom", 0.1, 0.1, -6.0)
+	for id in _shells.keys():
+		if not is_instance_id_valid(id) or not game.towers.has(instance_from_id(id)):
+			_shells[id].queue_free()
+			_shells.erase(id)
+
+
+func _make_shell(by: String) -> Node3D:
+	var n := MeshInstance3D.new()
+	add_child(n)
+	if by != "ice":
+		n.mesh = V.model("shell_ash", func(m):
+			for i in 11:
+				var a := TAU * i / 11.0
+				var d := Vector3(sin(a), 0, cos(a)) * 0.92
+				m.boulder(d, Vector3(0.26, 0.34 + 0.22 * (i % 3), 0.26), Color("#3a3032"), Color("#6b5a56"), 6)
+				m.rod(d * 0.96 + Vector3(0, 0.10, 0), d * 1.02 + Vector3(0, 0.55 + 0.2 * (i % 3), 0), 0.07, 0.0, Color(1.0, 0.45, 0.08, 0.1), 5))
+		return n
+	n.mesh = V.model("shell_ice", func(m):
+		for i in 13:
+			var a := TAU * i / 13.0
+			var d := Vector3(sin(a), 0, cos(a)) * (0.88 + 0.08 * (i % 2))
+			var h: float = [0.75, 1.15, 0.55, 0.95][i % 4]
+			m.rod(d, d * 1.12 + Vector3(0, h, 0), 0.17, 0.0, Color(0.55, 0.85, 1.0, 0.75) if i % 2 else Color(0.80, 0.95, 1.0, 0.8), 5))
+	# khối băng trong: vẫn nhìn thấy trụ đứng im bên trong
+	var clear := MeshInstance3D.new()
+	clear.mesh = V.model("shell_clear", func(m):
+		m.lathe(Vector3.ZERO, [[0.98, 0.0, Color.WHITE], [0.95, 1.1, Color.WHITE], [0.72, 1.95, Color.WHITE], [0.30, 2.45, Color.WHITE], [0.0, 2.6, Color.WHITE]], 8, true))
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.45, 0.78, 1.0, 0.42)
+	mat.emission_enabled = true
+	mat.emission = Color(0.25, 0.55, 0.85)
+	mat.emission_energy_multiplier = 0.35
+	mat.roughness = 0.15
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	clear.material_override = mat
+	clear.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(clear)
+	return n
 
 
 ## Đầu gậy của pháp sư trong tháp: [toạ độ logic, độ cao so với mặt đất].
@@ -584,6 +741,19 @@ func _animate(tw, r: Dictionary, dt: float) -> void:
 				var kick := maxf(0.0, 1.0 - since * 2.2)
 				P.gun.position.x = -0.24 * kick
 				P.gun.rotation.z = 0.10 + kick * 0.18
+		"drum":
+			# mặt trống nảy theo từng dùi, cả bệ rung nhẹ ở hồi lớn
+			var s := Crew.drum(tw, r, dt, since)
+			P.drum.scale = Vector3(1.0 + s * 0.05, 1.0 - s * 0.10, 1.0 + s * 0.05)
+			P.drum.rotation.z = _sway(since) * (0.05 if r.look < 4 else 0.02)
+			if fired and dt > 0.0:
+				game.fx.drum_top(P.drum.global_transform * Vector3(0, Aid.BODY[r.look] + 0.03, 0), Aid.SKIN[r.look], r.look == 4)
+		"poison":
+			var s := Crew.brew(tw, r, dt, fired, since)
+			P.soup.scale.y = 1.0 + sin(_t * 7.0 + tw.position.x) * 0.35 + s * 1.5
+			P.soup.rotation.y = _t * 0.9
+			if dt > 0.0 and game.fx.rng.randf() < dt * [4.0, 5.0, 6.0, 11.0, 6.0][r.look]:
+				game.fx.boil(P.soup.global_position, Aid.SOUP_R[r.look], r.look)
 
 
 # ---------------------------------------------------------------- đạn
@@ -611,15 +781,21 @@ func _shot_mesh(k: String) -> Mesh:
 			return V.model("shot_shell", func(m): m.ball(Vector3.ZERO, Vector3.ONE * 0.15, Color("#77726a"), 9, 0.09, Color("#b3ada2"), true))
 		"ball":
 			return V.model("shot_ball", func(m): m.ball(Vector3.ZERO, Vector3.ONE * 0.13, Color("#2c2a30"), 10))
+		"jar", "pot":
+			return Crew.jar_mesh(k == "pot")
 		"fire":
 			return V.model("shot_fire", func(m): m.ball(Vector3.ZERO, Vector3.ONE * 0.17, Color(1.0, 0.45, 0.1, 0.1), 9, 0.1, Color(1.0, 0.85, 0.35, 0.05), true))
+		"rock":
+			return V.model("shot_rock", func(m): m.boulder(Vector3(0, -0.25, 0), Vector3(0.34, 0.5, 0.34), Color("#6f675c"), Color("#a59c8c"), 7))
+		"venom":
+			return V.model("shot_venom", func(m): m.ball(Vector3.ZERO, Vector3.ONE * 0.24, Color(0.45, 0.85, 0.20, 0.3), 9, 0.12, Color(0.80, 1.0, 0.45, 0.15), true))
 	return V.model("shot_meteor", func(m): m.ball(Vector3.ZERO, Vector3.ONE * 0.36, Color(0.55, 0.16, 0.05, 0.45), 10, 0.12, Color(1.0, 0.6, 0.2, 0.1), true))
 
 
 func _sync_shots(dt: float) -> void:
 	trails.clear()
 	for p in game.projectiles:
-		if (p.k == "meteor" or p.k == "rain" or p.k == "lava") and p.t <= 0.0:
+		if (p.k == "meteor" or p.k == "rain" or p.k == "lava" or p.k == "rock" or p.k == "venom") and p.t <= 0.0:
 			continue
 		var n = p.get("node")
 		var fresh: bool = n == null
@@ -631,7 +807,7 @@ func _sync_shots(dt: float) -> void:
 			_shots[n.get_instance_id()] = n
 		var at: Vector3
 		if p.has("tgt"):
-			var arc: float = sin(p.k01 * PI) * (0.35 if p.k == "arrow" else 0.0)
+			var arc: float = sin(p.k01 * PI) * float({"arrow": 0.35, "jar": 0.75}.get(p.k, 0.0))
 			at = game.view.at(p.p, 0.0)
 			var a0: float = game.view.ground(p.p)
 			var h1: float = p.h1
@@ -654,9 +830,14 @@ func _sync_shots(dt: float) -> void:
 			continue
 		else:
 			at = game.shell_at(p)
+			if p.has("lift"):
+				at += p.lift * pow(1.0 - clampf(p.t / p.T, 0.0, 1.0), 2.0)
 		var mv: Vector3 = at - n.position
 		n.position = at
-		if p.has("tgt"):
+		if p.k == "jar" or p.k == "pot":
+			n.rotation += Vector3(9.0, 2.0, 4.0) * dt
+			game.fx.drip(at)
+		elif p.has("tgt"):
 			if fresh:
 				var to: Vector3 = game.view.at(p.lp, p.h1)
 				mv = to - at
@@ -668,7 +849,23 @@ func _sync_shots(dt: float) -> void:
 			n.rotation += Vector3(5.0, 1.5, 3.0) * dt
 
 
+## Khói độc còn đọng trên đường: cứ một lúc lại nhả thêm một cụm trong vùng khói.
+func _sync_clouds(dt: float) -> void:
+	if dt <= 0.0:
+		return
+	for q in game.clouds:
+		if game.fx.rng.randf() < dt * (15.0 if game.clouds.size() < 4 else 8.0) and q.t > 0.5:
+			game.fx.fume(q.p, q.R)
+
+
 # ---------------------------------------------------------------- vòng tròn trên đất
+
+## Khoanh các trụ nghe được trống.
+func _mark_heard(add: Callable, p: Vector2, R: float) -> void:
+	for q in game.towers:
+		if q.kind != "drum" and q.position.distance_to(p) <= R:
+			add.call(q.position, 37.0, 0.0, Color(1.0, 0.72, 0.2, 1.0))
+
 
 ## Gửi các vòng cho shader địa hình: seg = (x, y, bán kính, kiểu) — 0 viền + nền nhạt, 1 vết cháy, 2 viền đứt chạy vòng.
 func _sync_ground() -> void:
@@ -692,6 +889,8 @@ func _sync_ground() -> void:
 					flag_at = m.tw.rally
 				else:
 					add.call(m.tw.position, m.tw.range_r(), 0.0, warm)
+					if m.tw.kind == "drum":
+						_mark_heard(add, m.tw.position, m.tw.range_r())
 			elif m.kind == "build":
 				add.call(m.p, 27.0, 2.0, warm)
 			var hb = game.hovered_button(game.mouse)
@@ -701,7 +900,9 @@ func _sync_ground() -> void:
 						add.call(game.near_path(m.p).pos, 65.0, 0.0, blue)
 				else:
 					var d: Dictionary = Data.TOWERS[hb.icon]
-					var R: float = d.range[0] if hb.look < 3 else d.branch[hb.look - 3].range
+					var R: float = (d.range[0] if hb.look < 3 else d.branch[hb.look - 3].range) * (1.0 + game.save.perk(hb.icon, Data.perks_of(hb.icon)[1]))
+					if hb.icon == "drum":
+						_mark_heard(add, m.p, R)
 					add.call(m.p, R, 0.0, Color(0.6, 1.0, 0.65, 0.95))
 		var rt = game.rally_tower
 		if rt != null and is_instance_valid(rt):
@@ -722,7 +923,26 @@ func _sync_ground() -> void:
 			var s = game.slot_at(game.mouse)
 			if s != null:
 				add.call(s.p, 29.0, 0.0, warm)
+	for w in game.pools:
+		add.call(w.p, w.R, 1.0, Color(0.16, 0.42, 0.05, 0.85 * minf(1.0, w.life)))
+		add.call(w.p, w.R, 0.0, Color(0.55, 1.0, 0.25, 0.8 * minf(1.0, w.life)))
+		if game.fx.rng.randf() < 0.12:
+			var o: Vector2 = Vector2.from_angle(game.fx.rng.randf() * TAU) * w.R * game.fx.rng.randf()
+			game.fx._add("glow", game.view.at(w.p + o, 0.05), Vector3(0, 0.5, 0), 0.12, 0.5, Color("#a8f060"), 0.0, -0.4)
+	for e in game.enemies:
+		if e.rage == null or e.dead:
+			continue
+		if e.rage.aura() > 0.0:
+			add.call(e.position, e.rage.aura(), 2.0, Color(e.rage.color(), 0.75))
+		for q in e.rage.warnings():
+			add.call(q[0], q[1], 1.0, Color(0.75, 0.06, 0.02, 0.45))
+			add.call(q[0], q[1], 0.0, Color(1.0, 0.22, 0.1, 0.65 + 0.35 * sin(_t * 10.0)))
+	for q in game.clouds:
+		add.call(q.p, q.R * 1.05, 1.0, Color(0.20, 0.42, 0.05, 0.75 * clampf(q.t, 0.0, 1.0)))
 	for q in game.projectiles:
+		if q.k == "rock" or q.k == "venom":
+			add.call(q.to, q.R, 1.0, Color(0.75, 0.06, 0.02, 0.45))
+			add.call(q.to, q.R, 0.0, Color(1.0, 0.22, 0.1, 0.65 + 0.35 * sin(_t * 10.0)))
 		if q.k == "lava" and q.t <= 0.0:
 			add.call(q.to, q.R, 0.0, Color(1.0, 0.22, 0.1, 0.65 + 0.35 * sin(_t * 10.0)))
 		if (q.k == "meteor" or q.k == "lava") and q.t > 0.0:

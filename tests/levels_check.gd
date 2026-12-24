@@ -40,6 +40,7 @@ func _process(_d: float) -> bool:
 	frame += 1
 	if frame == 1:
 		if lv == Levels.count():
+			_unlocks()
 			_screens()
 			_check(errors.n == 0, "có %d lỗi script" % errors.n)
 			print("LEVELS_DONE so_man=%d fails=%d" % [lv, fails])
@@ -81,6 +82,8 @@ func _level() -> void:
 		for c in g.wave_buttons():
 			_check(Rect2(30, 60, 900, 480).has_point(c), who + "nút gọi đợt lọt ra ngoài")
 	g.wave = 0
+	var note: Rect2 = g.toast.place(Vector2(330, 30))
+	_check(g.toast.overlap(note) == 0.0 and Rect2(0, 0, 960, 640).encloses(note), who + "thông báo thành tựu che ô xây hoặc nút (%s)" % note)
 	for i in g.slots.size():
 		var p: Vector2 = g.slots[i].p
 		_check(g.near_path(p).dist > 58.0, who + "ô %d nằm sát đường" % i)
@@ -98,10 +101,29 @@ func _level() -> void:
 		_check((g.slots[0].tower != null) == m.towers.has(k), who + "tháp bị cấm phải không xây được, tháp được phép phải xây được (%s)" % k)
 		if g.slots[0].tower != null:
 			g.sell(g.slots[0].tower)
+	g.menu = {"kind": "build", "slot": g.slots[0], "p": g.slots[0].p}
+	for b in g.menu_buttons():
+		_check((b.lock != "") == b.banned, who + "tháp khoá phải ghi rõ lý do (%s)" % b.icon)
+	g.menu = {}
+
+
+## Trụ nào mở từ màn nào; chữ "Khóa ..." chỉ kể trụ bị cấm riêng ở màn đó, trụ chưa tới lượt mở thì không kể.
+func _unlocks() -> void:
+	_check(Levels.opens_at("drum") == 10 and Levels.opens_at("poison") == 20, "Trống Trận mở ở màn 11, Lò Thuốc Độc ở màn 21: %d %d" % [Levels.opens_at("drum"), Levels.opens_at("poison")])
+	_check(Levels.get_level(0).towers.size() < 4 and Levels.get_level(12).towers.size() == 5 and Levels.get_level(22).towers.size() == 6, "màn không ghi trụ thì được dùng mọi trụ đã mở tới vùng đó")
+	for i in Levels.count():
+		var m: Dictionary = Levels.get_level(i)
+		var said: Array = Levels.rules(m).filter(func(s): return s.begins_with("Khóa "))
+		var want: Array = Data.TOWERS.keys().filter(func(k): return not m.towers.has(k) and Levels.opens_at(k) < i)
+		_check(said.size() == mini(want.size(), 1) and want.all(func(k): return said[0].contains(Data.TOWERS[k].name)), "màn %d: chữ khóa trụ sai: %s" % [i + 1, said])
 
 
 ## Mở từng vùng ở màn chọn, với đủ kiểu tiến trình.
 func _screens() -> void:
+	game.save.stars = {}
+	_check(game.lock_text("mage") == "Chưa mở khóa" and game.lock_text("artillery") == "Chưa mở khóa", "người mới: tháp chưa tới màn phải báo chưa mở khóa")
+	game.save.stars = {Levels.get_level(3).id: 1}
+	_check(game.lock_text("mage") == "Bị khóa ở màn này" and game.lock_text("artillery") == "Bị khóa ở màn này", "đã tới màn mở rồi thì không được báo chưa mở khoá")
 	for n in [0, 9, Levels.count()]:
 		game.save.stars = {}
 		for i in n:
@@ -111,13 +133,13 @@ func _screens() -> void:
 			game.go_screen("levels")
 			for i in Levels.regions()[r].levels:
 				game.menus._describe(i)
-		game.menus._pick_heroes(0)
+		game.go_screen("heroes")
 	_check(game.save.open_count() == Levels.count(), "thắng hết thì mở hết")
 	game.start_level(0)
 
 
 func _saves() -> void:
-	_check(Levels.count() == 32 and Levels.regions().size() == 5, "phải có 32 màn, 5 vùng")
+	_check(Levels.count() == 40 and Levels.regions().size() == 5, "phải có 40 màn, 5 vùng")
 	var ids := {}
 	for i in Levels.count():
 		ids[Levels.get_level(i).id] = true

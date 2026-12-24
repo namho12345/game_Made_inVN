@@ -1,6 +1,6 @@
 extends SceneTree
 ## Chụp phim một cảnh đánh nhau trong trận thật, ghép thành một ảnh nhiều khung. Phải có --fixed-fps 60 để giờ chạy đều.
-##   godot --path . --fixed-fps 60 --script res://tests/battle_strip.gd -- anh.png <màn 0–31> <cảnh> [số khung=12] [cách nhau mấy khung hình=6] [bắt đầu từ khung=30] [tốc độ=1]
+##   godot --path . --fixed-fps 60 --script res://tests/battle_strip.gd -- anh.png <màn 0–39> <cảnh> [số khung=12] [cách nhau mấy khung hình=6] [bắt đầu từ khung=30] [tốc độ=1]
 ## Cảnh: danh sách cách nhau dấu phẩy
 ##   <loại quái>[*số] cho quái ra giữa đường · hero=phong/nguyet · barracks / archer / mage / artillery [=cấp 0–4] dựng tháp cạnh đó
 ##   reinf · meteor · skill (tướng thứ nhất ra chiêu) · hp=<máu quái> · win · lose · zoom=<1–2.2> · rao (quái đứng yên không đi)

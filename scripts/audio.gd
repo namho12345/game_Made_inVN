@@ -6,7 +6,11 @@ extends Node
 const Data = preload("res://scripts/data.gd")
 
 const SFX_DIR := "res://audio/sfx/"
-const MUSIC := {"menu": "res://audio/music/menu.ogg", "battle": "res://audio/music/battle.ogg"}
+## r1..r4: nhạc riêng của vùng (số thứ tự từ 0). Vùng đầu dùng "battle".
+const MUSIC := {
+	"menu": "res://audio/music/menu.ogg", "battle": "res://audio/music/battle.ogg", "boss": "res://audio/music/boss.ogg",
+	"r1": "res://audio/music/r1.ogg", "r2": "res://audio/music/r2.ogg", "r3": "res://audio/music/r3.ogg", "r4": "res://audio/music/r4.ogg",
+}
 const MUSIC_DB := -17.0
 const DUCK_DB := -28.0
 const OFF_DB := -60.0
@@ -107,8 +111,10 @@ func play(name: String, gap := 0.04, pitch_var := 0.06, vol_db := 0.0) -> void:
 		_duck_t = p.stream.get_length()
 
 
-## Chuyển bài nhạc nền ("menu" / "battle"); đang phát đúng bài đó thì thôi.
+## Chuyển bài nhạc nền (xem MUSIC); đang phát đúng bài đó thì thôi, chưa có bài đó thì phát bài đánh chung.
 func play_music(name: String) -> void:
+	if not music_players.has(name):
+		name = "battle"
 	if name == _track:
 		return
 	_track = name

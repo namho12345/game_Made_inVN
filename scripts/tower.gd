@@ -4,7 +4,7 @@ extends Node2D
 const Data = preload("res://scripts/data.gd")
 
 ## Ưu tiên bắn: [mã, tên]. Máy bắn đá không với tới quái bay nên không có kiểu cuối.
-const AIMS := [["first", "con gần thành nhất"], ["strong", "con trâu nhất"], ["weak", "con yếu nhất"], ["air", "quái bay trước"]]
+const AIMS := [["first", "quái gần thành"], ["strong", "quái máu cao"], ["weak", "quái máu thấp"], ["air", "quái bay"]]
 
 var game
 var kind := ""
@@ -21,6 +21,16 @@ var angle := PI / 2
 var shot_at := -10.0
 var rally := Vector2.ZERO
 var soldiers: Array = []
+## Hệ số nhờ nâng trụ ngoài trận.
+var boost := 1.0
+var _more := {}
+## > 0: đang không hoạt động được. frozen_by: "ice" bị đóng băng, "ash" bị tro nóng phủ. thaw_t: chưa bị lại được.
+var frozen_t := 0.0
+var frozen_full := 1.0
+var frozen_by := ""
+var thaw_t := 0.0
+## Thoát ra rồi thì ít nhất từng này giây sau mới bị lại.
+const THAW := 7.0
 
 
 func setup(g, k: String, s: Dictionary) -> void:
@@ -29,14 +39,50 @@ func setup(g, k: String, s: Dictionary) -> void:
 	def = Data.TOWERS[k]
 	slot = s
 	position = s.p
-	spent = def.cost[0]
+	spent = g.price(k, def.cost[0])
+	var up: Array = Data.perks_of(k)
+	boost = 1.0 + g.save.perk(k, up[0])
+	_more = {"hp" if k == "barracks" else "range": 1.0 + g.save.perk(k, up[1])}
 
 
 ## Chỉ số hiện tại theo cấp hoặc theo nhánh.
 func stat(key: String, fallback = 0.0):
+	var x = fallback
 	if branch >= 0:
-		return def.branch[branch].get(key, fallback)
-	return def[key][level] if def.has(key) else fallback
+		x = def.branch[branch].get(key, fallback)
+	elif def.has(key):
+		x = def[key][level]
+	return x * _more[key] if _more.has(key) else x
+
+
+## Sát thương một phát, đã tính phần nâng trụ và Trống Thúc Quân.
+func roll() -> float:
+	var d: Array = stat("dmg")
+	return randi_range(d[0], d[1]) * boost * (1.0 + game.might_at(position))
+
+
+## Độc mất máu mỗi giây.
+func venom() -> float:
+	return stat("dps") * boost * (1.0 + game.might_at(position))
+
+
+## Trống: trụ trong tầm bắn nhanh hơn bao nhiêu phần, và (Trống Thúc Quân) trụ, quân trong tầm đánh mạnh hơn bao nhiêu phần.
+func haste() -> float:
+	return stat("haste") * boost
+
+
+func might() -> float:
+	return stat("might") * boost
+
+
+## Giây giữa hai phát, đã tính trống thúc.
+func pace() -> float:
+	return stat("rate") / (1.0 + game.haste_of(self))
+
+
+## Sát thương để ghi lên bảng.
+func shown_dmg() -> Array:
+	return stat("dmg").map(func(x): return roundi(x * boost))
 
 
 ## Ngoại hình: 0–2 theo cấp, 3–4 theo nhánh.
@@ -56,8 +102,15 @@ func next_aim() -> int:
 	return (aim + 1) % (AIMS.size() - (1 if kind == "artillery" else 0))
 
 
+## Còn đủ độc của trụ này hoặc trụ mạnh hơn thì để dành bình cho con khác.
+func _sick(e) -> bool:
+	return e.poison_t > 1.0 and e.poison_dps >= stat("dps") * 0.9
+
+
 ## a có đáng bắn trước b không, theo kiểu ưu tiên đang chọn; ngang nhau thì con sắp tới thành trước.
 func _before(a, b) -> bool:
+	if kind == "poison" and branch != 0 and _sick(a) != _sick(b):
+		return _sick(b)
 	match AIMS[aim][0]:
 		"strong":
 			if a.hp != b.hp:
@@ -76,7 +129,7 @@ func targets(n: int) -> Array:
 	var R := range_r()
 	var out := []
 	for e in game.enemies:
-		if e.dead or e.d < 0.0 or (kind == "artillery" and e.flying):
+		if e.dead or e.d < 0.0 or e.under or (kind == "artillery" and e.flying):
 			continue
 		if position.distance_to(e.position) <= R:
 			out.append(e)
@@ -90,16 +143,35 @@ func targets(n: int) -> Array:
 	return out.slice(0, n)
 
 
+func can_freeze() -> bool:
+	return thaw_t <= 0.0
+
+
+## Ngừng hoạt động sec giây. false: vừa bị xong, chưa bị lại được.
+func freeze(sec: float, by: String) -> bool:
+	if not can_freeze():
+		return false
+	frozen_t = sec
+	frozen_full = sec
+	frozen_by = by
+	thaw_t = sec + THAW
+	return true
+
+
 func update(dt: float) -> void:
+	thaw_t -= dt
+	if frozen_t > 0.0:   # chỗ kiểm tra duy nhất: loại trụ nào cũng dừng ở đây
+		frozen_t -= dt
+		return
 	if kind == "barracks":
 		return
 	cd -= dt
 	if cd > 0.0:
 		return
-	var tg := targets(int(stat("shots", 1)))
+	var tg := targets(int(stat("shots", 1)) if kind != "drum" else 999)
 	if tg.is_empty():
 		cd = 0.06
 		return
-	cd = stat("rate")
+	cd = pace()
 	shot_at = game.t
 	game.fire(self, tg)

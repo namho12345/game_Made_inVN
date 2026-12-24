@@ -55,7 +55,7 @@ void fragment() {
 		c = mix(c, kc, clamp(line * 0.9 + fill, 0.0, 1.0) * k.a);
 		em += kc * line * k.a * 0.55;
 	}
-	EMISSION = em;
+	EMISSION = em + c * vec3(0.30, 0.24, 0.16) * smoothstep(0.92, 0.45, n.y) * smoothstep(0.40, 0.12, dot(c, vec3(0.3, 0.6, 0.1))) * shade;   // vách khuất nắng vẫn nhận ánh hắt từ đất, không đen kịt
 	ALBEDO = c * vec3(shade, shade, mix(1.0, shade, 0.7));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ROUGHNESS = 1.0;

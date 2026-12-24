@@ -279,6 +279,94 @@ func explosion(p: Vector2, R: float, hot: bool) -> void:
 		scorches.pop_front()
 
 
+## Sóng trống lan ra khắp tầm. big: Trống Đồng, sóng dày và bốc bụi.
+func drum_wave(p: Vector2, R: float, big: bool) -> void:
+	var col := Color("#ffc65a") if not big else Color("#7fe8c4")
+	ring(p, R, Color(col, 0.85), 0.55)
+	if big:
+		after(0.12, func(): ring(p, R * 0.96, Color("#f0c04a"), 0.55))
+		blast_wave(p, R * 0.45)
+		var c := _dust_col()
+		for i in 14:
+			var d := Vector2.from_angle(TAU * i / 14.0)
+			_put("soft", true, game.view.at(p + d * 34.0, 0.06), Vector3(d.x * 3.4, 0.25, d.y * 3.4), 0.13, 0.6, Color(c, 0.5), 0.0, 1.0, 0.0)
+	# trụ nào nghe được trống thì chóp trụ loé lên
+	if _layers.is_empty():
+		return
+	for tw in game.towers:
+		if tw.kind != "drum" and tw.position.distance_to(p) <= R:
+			for i in 5:
+				var d := Vector2.from_angle(TAU * i / 5.0 + rng.randf())
+				_put("glow", true, game.view.at(tw.position + d * 26.0, 0.25), Vector3(0, rng.randf_range(1.6, 2.4), 0), 0.07, 0.5, Color("#ffd268"), 0.0, -0.3, 0.0)
+
+
+## Bụi và đốm sáng nảy khỏi mặt trống. at: toạ độ cảnh 3D, r: bán kính mặt trống.
+func drum_top(at: Vector3, r: float, bronze: bool) -> void:
+	var col := Color("#ffe2a0") if not bronze else Color("#a8ffdc")
+	_add("glow", at, Vector3.ZERO, r * 1.1, 0.16, Color(col, 0.55), 0.0, 0.5)
+	for i in 8:
+		var d := Vector2.from_angle(TAU * i / 8.0 + rng.randf() * 0.5)
+		_put("glow", true, at + Vector3(d.x, 0, d.y) * r * 0.7, Vector3(d.x * 1.3, rng.randf_range(0.9, 1.7), d.y * 1.3), 0.045, 0.34, col, 4.0, -0.3, 0.0)
+
+
+## Bình thuốc độc vỡ.
+func poison_splash(p: Vector2, up: float, size: float) -> void:
+	var o: Vector3 = game.view.at(p, up)
+	for i in int(7 * size):
+		var d := _dir()
+		_add("soft", o + d * 0.10 * size, d * rng.randf_range(0.4, 1.3) * size, rng.randf_range(0.13, 0.24) * size, rng.randf_range(0.45, 0.8), Color(0.50, 0.80, 0.20, 0.60))
+	for i in int(9 * size):
+		var d := _dir()
+		_add("chip", o, Vector3(d.x * 1.9, absf(d.y) * 2.6 + 0.6, d.z * 1.9), rng.randf_range(0.03, 0.055), rng.randf_range(0.35, 0.6), Color("#b5683f") if i % 3 == 0 else Color("#a6ee3e"), 9.0)
+	_add("glow", o, Vector3.ZERO, 0.42 * size, 0.18, Color(0.62, 1.0, 0.30, 0.6), 0.0, 0.5)
+
+
+## Khói độc lượn sát mặt đường.
+func fume(p: Vector2, R: float) -> void:
+	var d := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 0.85
+	var col := Color(0.46, 0.74, 0.16, 0.50) if rng.randf() < 0.7 else Color(0.66, 0.90, 0.28, 0.45)
+	_add("soft", game.view.at(p + d * R, rng.randf_range(0.10, 0.28)), Vector3(d.y * 0.35, rng.randf_range(0.10, 0.32), -d.x * 0.35), rng.randf_range(0.22, 0.36), rng.randf_range(0.9, 1.5), col, 0.0, 0.9)
+	if rng.randf() < 0.45:
+		_put("glow", true, game.view.at(p + d * R, 0.08), Vector3(0, rng.randf_range(0.5, 1.0), 0), 0.05, 0.6, Color("#c8ff5a"), 0.0, -0.2, 0.0)
+
+
+## Hơi và bong bóng trên mặt nồi thuốc. o: toạ độ cảnh 3D.
+func boil(o: Vector3, r: float, look: int) -> void:
+	var d := Vector2.from_angle(rng.randf() * TAU) * rng.randf() * r * 0.7
+	var at := o + Vector3(d.x, 0.03, d.y)
+	var c := Color(0.52, 0.80, 0.22, 0.55) if look < 4 else Color(0.62, 0.42, 0.85, 0.5)
+	if look == 3 or rng.randf() < 0.6:
+		_put("soft", true, at, Vector3(d.x * 0.4, rng.randf_range(0.45, 0.8), d.y * 0.4), rng.randf_range(0.07, 0.12) * (1.5 if look == 3 else 1.0), rng.randf_range(0.7, 1.1), c, 0.0, 1.0, 0.0)
+	_put("glow", true, at, Vector3(0, rng.randf_range(0.5, 1.1), 0), 0.04, 0.4, Color("#c8ff5a") if look < 4 else Color("#d79aff"), 1.5, -0.2, 0.0)
+
+
+## Bong bóng độc sủi lên từ con đang trúng độc.
+func venom_bubble(p: Vector2, up: float, scl: float) -> void:
+	var at: Vector3 = game.view.at(p, up * rng.randf_range(0.7, 1.9)) + Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * 0.45 * scl
+	_put("glow", true, at, Vector3(0, rng.randf_range(0.5, 0.9), 0), 0.085, 0.5, Color("#a8f03a"), 0.0, -0.3, 0.0)
+	if rng.randf() < 0.4:
+		_put("soft", true, at, Vector3(0, 0.5, 0), 0.10, 0.6, Color(0.50, 0.78, 0.20, 0.55), 0.0, 0.8, 0.0)
+
+
+## Giọt thuốc rơi sau bình đang bay.
+func drip(at: Vector3) -> void:
+	_put("glow", true, at, Vector3(0, -0.2, 0), 0.075, 0.26, Color("#a8f03a"), 0.0, -0.5, 0.0)
+
+
+## Độc nhảy từ con vừa gục sang con đứng gần.
+func infect(a: Vector2, ha: float, b: Vector2, hb: float) -> void:
+	if _layers.is_empty():
+		return
+	var pa: Vector3 = game.view.at(a, ha)
+	var pb: Vector3 = game.view.at(b, hb)
+	for i in 9:   # chuỗi giọt độc bắn theo cầu vồng, giọt sau trễ hơn giọt trước
+		var u := (i + 0.5) / 9.0
+		var at := pa.lerp(pb, u) + Vector3(0, sin(u * PI) * 0.55, 0)
+		after(u * 0.22, func(): _add("glow", at, _dir() * 0.25, 0.13, 0.34, Color("#a8f03a"), 0.0, -0.4))
+	for i in 5:
+		_add("soft", pa, _dir() * 0.7, 0.17, 0.6, Color(0.50, 0.80, 0.20, 0.7))
+
+
 func ring(p: Vector2, R: float, col: Color, ttl := 0.45) -> void:
 	rings.append({"p": p, "R": R, "life": ttl, "ttl": ttl, "col": col})
 

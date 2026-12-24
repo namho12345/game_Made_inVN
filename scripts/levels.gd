@@ -6,7 +6,7 @@ const Data = preload("res://scripts/data.gd")
 const Waves = preload("res://scripts/waves.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const FILE := "res://data/levels.json"
-const ALL_TOWERS := ["archer", "barracks", "mage", "artillery"]
+const ALL_TOWERS := ["archer", "barracks", "mage", "artillery", "drum", "poison"]
 
 static var _list: Array = []
 static var _regions: Array = []
@@ -41,20 +41,40 @@ static func index_of(id: String) -> int:
 static func rules(m: Dictionary) -> Array:
 	var out := []
 	if m.night:
-		out.append("Đánh đêm")
+		out.append("Ban đêm")
 	if m.has("flood"):
-		out.append("Nước dâng ngập %s ở vài đợt" % m.flood.name)
+		out.append("Nước ngập %s" % m.flood.name)
 	if m.has("erupt"):
-		out.append("Núi lửa phun đá xuống đường")
+		out.append("Núi lửa phun")
 	if m.gap < Data.WAVE_GAP:
-		out.append("Quái tới dồn dập, chỉ nghỉ %d giây" % int(m.gap))
+		out.append("Nghỉ %d giây giữa các đợt" % int(m.gap))
 	if m.lives < Data.START_LIVES:
-		out.append("Chỉ có %d mạng" % m.lives)
+		out.append("%d mạng" % m.lives)
 	if m.poor:
-		out.append("Ít vàng khởi đầu")
-	if m.towers.size() < ALL_TOWERS.size():
-		out.append("Chỉ dùng " + ", ".join(m.towers.map(func(k): return Data.TOWERS[k].name)))
+		out.append("Ít vàng")
+	var off := banned(m)
+	if not off.is_empty():
+		out.append("Khóa " + ", ".join(off.map(func(k): return Data.TOWERS[k].name)))
 	return out
+
+
+## Trụ bị cấm riêng ở màn này: màn trước đó đã cho dùng rồi mà màn này lại không.
+static func banned(m: Dictionary) -> Array:
+	return ALL_TOWERS.filter(func(k): return not m.towers.has(k) and opens_at(k) < m.num - 1)
+
+
+## Màn đầu tiên (từ 0) cho dùng loại trụ này.
+static func opens_at(kind: String) -> int:
+	_read()
+	for i in _list.size():
+		if _list[i].towers.has(kind):
+			return i
+	return _list.size()
+
+
+## Các loại trụ có tới vùng r (từ 0): màn không ghi "towers" thì được dùng chừng này.
+static func towers_in(r: int) -> Array:
+	return ALL_TOWERS.filter(func(k): return Data.TOWERS[k].get("from", 0) <= r)
 
 
 static func _v(q) -> Vector2:
@@ -76,7 +96,8 @@ static func _read() -> void:
 			m.merge({"made": k, "waves": Waves.WAVES[k], "gold": Waves.START_GOLD[k], "hp": Waves.HP_MUL[k], "hp_step": Waves.HP_STEP[k]})
 		else:
 			m = _from_json(q)
-		m.merge({"night": false, "gap": Data.WAVE_GAP, "lives": Data.START_LIVES, "towers": ALL_TOWERS, "poor": false})
+		m.merge({"night": false, "gap": Data.WAVE_GAP, "lives": Data.START_LIVES, "towers": towers_in(r), "poor": false})
+		m.boss = m.waves.any(func(w): return w.any(func(g): return Data.ENEMIES[g.t].get("boss", false)))
 		m.xp = clampf(Heroes.XP_GOAL / _loot(m), 1.0, Heroes.XP_MUL_MAX)
 		m.id = q.id
 		m.region = r
@@ -116,6 +137,12 @@ static func _from_json(q: Dictionary) -> Dictionary:
 		m.towers = q.towers
 	if q.has("poor"):
 		m.poor = true
+	if q.has("flood"):
+		m.ford = q.ford.map(_v)
+		m.flood = {"lane": int(q.flood.lane), "to": int(q.flood.to), "waves": q.flood.waves.map(func(w): return int(w)), "name": q.flood.name, "alt": q.flood.alt}
+	if q.has("erupt"):
+		m.erupt = q.erupt.duplicate()
+		m.erupt.n = int(m.erupt.n)
 	return m
 
 

@@ -23,58 +23,58 @@ const ORDER := ["phong", "nguyet", "son", "van", "hac"]
 ## Mỗi dãy số có SKILL_MAX giá trị, mỗi bậc một giá trị. show: các dãy điền lần lượt vào info (không ghi thì chỉ val).
 const HEROES := {
 	"phong": {
-		"name": "Vân Phong", "role": "Đại đao", "desc": "Cân bằng, chém được cả đám.",
+		"name": "Vân Phong", "role": "Đại đao", "desc": "Cận chiến, đánh lan",
 		"look": "hero", "voice": "hero", "col": "#7fe6de", "stars": 0,
 		"hp": [140.0, 25.0], "armor": [0.1, 0.03], "dmg": [9, 15], "dmg_up": [3, 4], "dtype": "phys",
 		"spd": 110.0, "rate": 0.8, "range": 0.0, "hold": 3, "reach": 75.0,
 		"skills": [
-			{"id": "whirl", "name": "Xoay Đao", "cd": 18.0, "aim": 0.0, "r": 72.0, "val": [40, 56, 76, 98, 124], "info": "Chém mọi quái đứng quanh, %d sát thương"},
-			{"id": "cleave", "name": "Đao Phong", "val": [50, 68, 88, 110, 135], "info": "Nhát thứ tư quét cả đám, mạnh %d%%"},
-			{"id": "vigor", "name": "Giáp Rồng", "val": [40, 65, 95, 125, 160], "armor": [3, 6, 9, 12, 15], "show": ["val", "armor"], "info": "Thêm %s máu và %s%% giáp"},
+			{"id": "whirl", "name": "Xoay Đao", "cd": 18.0, "aim": 0.0, "r": 72.0, "val": [40, 56, 76, 98, 124], "info": "%d sát thương xung quanh"},
+			{"id": "cleave", "name": "Đao Phong", "val": [50, 68, 88, 110, 135], "info": "Đòn thứ 4 đánh lan %d%% sát thương"},
+			{"id": "vigor", "name": "Giáp Rồng", "val": [40, 65, 95, 125, 160], "armor": [3, 6, 9, 12, 15], "show": ["val", "armor"], "info": "+%s máu, +%s%% giáp"},
 		],
 	},
 	"nguyet": {
-		"name": "Thu Nguyệt", "role": "Nỏ thủ", "desc": "Bắn xa, trúng cả quái bay. Ít máu.",
+		"name": "Thu Nguyệt", "role": "Nỏ thủ", "desc": "Đánh xa, bắn được quái bay, ít máu",
 		"look": "hero_nguyet", "voice": "nguyet", "col": "#b9c4ff", "stars": 0,
 		"hp": [85.0, 14.0], "armor": [0.0, 0.02], "dmg": [8, 13], "dmg_up": [2, 4], "dtype": "phys",
 		"spd": 115.0, "rate": 0.9, "range": 165.0, "hold": 1, "reach": 0.0,
 		"skills": [
-			{"id": "rain", "name": "Mưa Tên", "cd": 20.0, "aim": 62.0, "val": [13, 17, 21, 26, 32], "info": "Trút 20 mũi tên xuống một vùng, mỗi mũi %d sát thương"},
-			{"id": "pierce", "name": "Tên Phá Giáp", "val": [30, 47, 63, 78, 92], "info": "Tên bỏ qua %d%% giáp của quái"},
-			{"id": "eagle", "name": "Mắt Ưng", "val": [14, 20, 27, 34, 42], "reach": [10, 18, 26, 34, 42], "show": ["val", "reach"], "info": "%s%% cơ hội gây gấp đôi, tầm bắn xa thêm %s"},
+			{"id": "rain", "name": "Mưa Tên", "cd": 20.0, "aim": 62.0, "val": [13, 17, 21, 26, 32], "info": "20 mũi tên, mỗi mũi %d sát thương"},
+			{"id": "pierce", "name": "Tên Phá Giáp", "val": [30, 47, 63, 78, 92], "info": "Xuyên %d%% giáp"},
+			{"id": "eagle", "name": "Mắt Ưng", "val": [14, 20, 27, 34, 42], "reach": [10, 18, 26, 34, 42], "show": ["val", "reach"], "info": "%s%% chí mạng x2, +%s tầm bắn"},
 		],
 	},
 	"son": {
-		"name": "Thạch Sơn", "role": "Hộ vệ", "desc": "Rất trâu, giữ chân nhiều quái.",
+		"name": "Thạch Sơn", "role": "Hộ vệ", "desc": "Nhiều máu, chặn nhiều quái",
 		"look": "hero_son", "voice": "son", "col": "#ffc978", "stars": 6,
 		"hp": [220.0, 36.0], "armor": [0.22, 0.03], "dmg": [8, 12], "dmg_up": [2, 3], "dtype": "phys",
 		"spd": 88.0, "rate": 1.1, "range": 0.0, "hold": 4, "reach": 70.0,
 		"skills": [
-			{"id": "quake", "name": "Nện Đất", "cd": 20.0, "aim": 0.0, "r": 85.0, "val": [25, 36, 48, 62, 80], "stun": [1.2, 1.5, 1.8, 2.1, 2.5], "show": ["val", "stun"], "info": "%s sát thương và làm choáng quái xung quanh %s giây"},
-			{"id": "thorns", "name": "Khiên Gai", "val": [5, 8, 11, 14, 18], "armor": [3, 5, 7, 9, 11], "show": ["val", "armor"], "info": "Quái đánh vào bị dội lại %s sát thương, thêm %s%% giáp"},
-			{"id": "wall", "name": "Thành Đồng", "val": [4, 5.5, 7, 9, 12], "hold": [1, 1, 2, 2, 3], "show": ["hold", "val"], "info": "Giữ chân thêm %s quái, đang đánh vẫn hồi %s máu mỗi giây"},
+			{"id": "quake", "name": "Nện Đất", "cd": 20.0, "aim": 0.0, "r": 85.0, "val": [25, 36, 48, 62, 80], "stun": [1.2, 1.5, 1.8, 2.1, 2.5], "show": ["val", "stun"], "info": "%s sát thương xung quanh, choáng %s giây"},
+			{"id": "thorns", "name": "Khiên Gai", "val": [5, 8, 11, 14, 18], "armor": [3, 5, 7, 9, 11], "show": ["val", "armor"], "info": "Phản %s sát thương, +%s%% giáp"},
+			{"id": "wall", "name": "Thành Đồng", "val": [4, 5.5, 7, 9, 12], "hold": [1, 1, 2, 2, 3], "show": ["hold", "val"], "info": "Chặn thêm %s quái, hồi %s máu mỗi giây"},
 		],
 	},
 	"van": {
-		"name": "Bạch Vân", "role": "Pháp sư", "desc": "Phép xuyên giáp, đỡ đần đồng đội.",
+		"name": "Bạch Vân", "role": "Pháp sư", "desc": "Sát thương phép, hồi máu đồng đội",
 		"look": "hero_van", "voice": "van", "col": "#cfefff", "stars": 15,
 		"hp": [90.0, 15.0], "armor": [0.0, 0.02], "dmg": [10, 16], "dmg_up": [3, 5], "dtype": "magic",
 		"spd": 98.0, "rate": 1.25, "range": 145.0, "hold": 1, "reach": 0.0,
 		"skills": [
-			{"id": "frost", "name": "Băng Phong", "cd": 22.0, "aim": 75.0, "val": [25, 37, 51, 66, 85], "stun": [1.0, 1.2, 1.5, 1.8, 2.1], "show": ["stun", "val"], "info": "Đóng băng một vùng %s giây, %s sát thương rồi làm chậm"},
-			{"id": "spring", "name": "Suối Lành", "val": [10, 14, 19, 24, 31], "info": "Cứ 3 giây hồi %d máu cho lính và tướng ở gần"},
-			{"id": "arc", "name": "Tia Lan", "val": [1, 1, 2, 2, 3], "keep": [50, 70, 70, 85, 85], "show": ["val", "keep"], "info": "Tia phép nảy thêm sang %s con quái, giữ %s%% sức mạnh"},
+			{"id": "frost", "name": "Băng Phong", "cd": 22.0, "aim": 75.0, "val": [25, 37, 51, 66, 85], "stun": [1.0, 1.2, 1.5, 1.8, 2.1], "show": ["stun", "val"], "info": "Đóng băng %s giây, %s sát thương, làm chậm"},
+			{"id": "spring", "name": "Suối Lành", "val": [10, 14, 19, 24, 31], "info": "Hồi %d máu mỗi 3 giây cho đồng đội ở gần"},
+			{"id": "arc", "name": "Tia Lan", "val": [1, 1, 2, 2, 3], "keep": [50, 70, 70, 85, 85], "show": ["val", "keep"], "info": "Nảy thêm %s mục tiêu, %s%% sát thương"},
 		],
 	},
 	"hac": {
-		"name": "Hắc Phong", "role": "Thích khách", "desc": "Rất nhanh, đòn chí mạng. Mỏng máu.",
+		"name": "Hắc Phong", "role": "Thích khách", "desc": "Nhanh, chí mạng cao, ít máu",
 		"look": "hero_hac", "voice": "hac", "col": "#ff9a8a", "stars": 30,
 		"hp": [105.0, 16.0], "armor": [0.0, 0.02], "dmg": [7, 11], "dmg_up": [2, 3], "dtype": "phys",
 		"spd": 150.0, "rate": 0.45, "range": 0.0, "hold": 1, "reach": 100.0,
 		"skills": [
-			{"id": "dash", "name": "Lướt Bóng", "cd": 16.0, "aim": 0.0, "r": 170.0, "val": [40, 51, 64, 78, 95], "hits": [4, 5, 6, 7, 8], "show": ["hits", "val"], "info": "Lướt chém %s con quái gần đó, mỗi con %s sát thương"},
-			{"id": "evade", "name": "Thân Pháp", "val": [18, 26, 34, 42, 50], "info": "Né %d%% đòn đánh"},
-			{"id": "crit", "name": "Tử Huyệt", "val": [14, 20, 26, 32, 39], "info": "%d%% cơ hội gây gấp 2,5 lần"},
+			{"id": "dash", "name": "Lướt Bóng", "cd": 16.0, "aim": 0.0, "r": 170.0, "val": [40, 51, 64, 78, 95], "hits": [4, 5, 6, 7, 8], "show": ["hits", "val"], "info": "Chém %s mục tiêu, mỗi mục tiêu %s sát thương"},
+			{"id": "evade", "name": "Thân Pháp", "val": [18, 26, 34, 42, 50], "info": "Né %d%%"},
+			{"id": "crit", "name": "Tử Huyệt", "val": [14, 20, 26, 32, 39], "info": "%d%% chí mạng x2,5"},
 		],
 	},
 }
@@ -88,6 +88,28 @@ static func info(s: Dictionary, r: int) -> String:
 		var x = s[key][i]
 		out.append(str(x).replace(".", ",") if x is float and x != floorf(x) else str(int(x)))
 	return s.info.replace("%d", "%s") % out
+
+
+## Giá trị của chiêu `skill` theo bậc đã nâng, 0 nếu chưa học hoặc tướng không có.
+static func value(id: String, ranks: Array, skill: String, key := "val") -> float:
+	var sk: Array = HEROES[id].skills
+	for i in 3:
+		if sk[i].id == skill and ranks[i] > 0:
+			return sk[i][key][ranks[i] - 1]
+	return 0.0
+
+
+## Chỉ số của tướng ở một cấp trong trận, đã tính chiêu bị động.
+static func stats(id: String, ranks: Array, level: int) -> Dictionary:
+	var d: Dictionary = HEROES[id]
+	var L := level - 1
+	return {
+		"hp": d.hp[0] + L * d.hp[1] + value(id, ranks, "vigor"),
+		"dmg": [d.dmg[0] + L * d.dmg_up[0], d.dmg[1] + L * d.dmg_up[1]],
+		"armor": d.armor[0] + L * d.armor[1] + (value(id, ranks, "vigor", "armor") + value(id, ranks, "thorns", "armor")) / 100.0,
+		"rate": d.rate,
+		"range": d.range + value(id, ranks, "eagle", "reach"),
+	}
 
 
 ## Lên bậc r tốn r điểm. Kỹ năng chủ động có sẵn bậc 1 nên không mất điểm cho bậc đó.

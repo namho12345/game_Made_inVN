@@ -1,10 +1,11 @@
 extends RefCounted
-## Người vận hành trong tháp: pháp sư niệm phép trên đài sen, thợ nạp đá và thợ kéo tời của máy bắn đá, pháo thủ châm ngòi thần công.
+## Người vận hành trong tháp: người đánh trống, thầy thuốc canh nồi độc, pháp sư niệm phép trên đài sen, thợ nạp đá và thợ kéo tời của máy bắn đá, pháo thủ châm ngòi thần công.
 ## Chỉ là phần hình: đọc giờ hồi của tháp để lấy đà trước, không đổi lúc bắn hay sát thương.
 
 const Actor = preload("res://scripts/view/actor.gd")
 const Towers = preload("res://scripts/view/towers3d.gd")
 const V = preload("res://scripts/view/view3d.gd")
+const Aid = preload("res://scripts/view/aid_towers3d.gd")
 
 ## Chỗ đứng của lính nỏ trên sàn chòi, theo dạng tháp.
 const BOW := [[Vector2(0, 0)], [Vector2(-0.2, 0.05), Vector2(0.2, -0.05)], [Vector2(-0.2, 0.06), Vector2(0.2, -0.06)],
@@ -12,6 +13,12 @@ const BOW := [[Vector2(0, 0)], [Vector2(-0.2, 0.05), Vector2(0.2, -0.05)], [Vect
 ## Lấy đà trước lúc tháp bắn bấy nhiêu giây.
 const WIND_MAGE := 0.45
 const WIND_GUN := 0.38
+const WIND_DRUM := 0.36
+const WIND_JAR := 0.46
+## Giữa hai hồi trống lớn, gõ nhẹ vào những lúc này (phần của một nhịp): tay phải, tay trái.
+const TAPS := [[0.26, 0.50, 0.70], [0.38, 0.60]]
+const DRUMMER := ["drummer", "drummer", "drummer_war", "drummer_war", "pounder"]
+const BREWER := ["herbalist", "herbalist", "herbalist", "poisoner", "poisoner"]
 ## Máy xoay nhanh nhất bao nhiêu radian mỗi giây; người đi vòng theo máy nên không được xoay giật.
 const TURN := 2.4
 ## Người trong tháp to hơn lính dưới đất một chút cho dễ nhìn.
@@ -55,6 +62,31 @@ static func make(kind: String, look: int, n: Node3D, r: Dictionary) -> void:
 	r.ph = 99.0
 	if kind == "mage":
 		r.crew.append(_man(n, Towers.WIZARD[look], Vector3(0, Towers.mage_top(look) + 0.03, 0), 0.0))
+		return
+	if kind == "drum":
+		r.high = Vector2(0.75, 0.2)
+		for p in Aid.BEATER[look]:
+			var a = _man(n, DRUMMER[look], p + Vector3(0, Aid.FLOOR[look] + 0.015, 0), atan2(-p.x, Aid.DRUM_AT.z - p.z))
+			if look == 4:
+				a.pound = 0.4
+				a.upright = 0
+			else:
+				a.beat = r.high
+			a._hold = 1.0
+			r.crew.append(a)
+		return
+	if kind == "poison":
+		var p: Vector3 = Aid.BREWER[look] + Vector3(0, Aid.HEARTH[look] + 0.015, 0)
+		var a = _man(n, BREWER[look], p, atan2(Aid.POT_AT.x - p.x, Aid.POT_AT.z - p.z))
+		a.crank = 0.0
+		a.upright = 1
+		a._hold = 1.0
+		r.crew.append(a)
+		r.stir = 0.0
+		r.jar = MeshInstance3D.new()
+		r.jar.mesh = jar_mesh(look == 3)
+		r.jar.visible = false
+		n.add_child(r.jar)
 		return
 	r.loader = Man.new()
 	r.mate = Man.new()
@@ -127,6 +159,90 @@ static func mage(tw, r: Dictionary, dt: float, fired: bool) -> float:
 	return clampf(1.0 - tw.cd / WIND_MAGE, 0.0, 1.0)
 
 
+static func jar_mesh(pot: bool) -> Mesh:
+	return V.model("shot_pot" if pot else "shot_jar", Aid.pot_shot if pot else Aid.jar_shot)
+
+
+## Dùi đang cao bao nhiêu ở phần `u` của nhịp, gõ nhẹ vào các lúc `taps`.
+static func _tap(u: float, taps: Array, sec: float) -> float:
+	var h := 0.45
+	for t in taps:
+		h = minf(h, 0.45 * smoothstep(0.0, 0.10, absf(u - t) * sec))
+	return h
+
+
+## Người đánh trống: nện cả hai dùi đúng lúc hồi trống vang, giữa chừng gõ nhịp nhẹ. Trả về độ rung của mặt trống 0–1.
+static func drum(tw, r: Dictionary, dt: float, since: float) -> float:
+	var ready := _scan(tw, r, dt)
+	var sec: float = tw.pace()
+	var u := since / sec
+	var to := Vector2(0.12, 0.12)   # không có quái thì hạ dùi chờ
+	var shake := pow(maxf(0.0, 1.0 - since / 0.35), 2.0)
+	if ready and tw.cd <= WIND_DRUM and since > 0.3:
+		var h := smoothstep(0.0, 0.09, tw.cd) if tw.cd < 0.09 else lerpf(0.45, 1.0, smoothstep(WIND_DRUM, 0.12, tw.cd))
+		to = Vector2(h, h)
+	elif since < 0.18:
+		to = Vector2.ONE * 0.5 * smoothstep(0.03, 0.18, since)
+	elif r.foe != null and u < 1.0:
+		to = Vector2(_tap(u, TAPS[0], sec), _tap(u, TAPS[1], sec))
+		for q in TAPS[0] + TAPS[1]:
+			var late: float = (u - q) * sec
+			if late >= 0.0 and late < 0.12:
+				shake = maxf(shake, 0.3 * (1.0 - late / 0.12))
+	r.high = r.high.lerp(to, 1.0 - exp(-dt * (45.0 if to.x < r.high.x else 22.0)))
+	for i in r.crew.size():
+		var a = r.crew[i]
+		a._rest_t = 2.0   # đang bận tay: không đổi dáng nghỉ, không ngó quanh
+		if a.pound >= 0.0:
+			a.pound = r.high.x if i == 0 else r.high.y
+		else:
+			a.beat = r.high
+		a.tick(dt, a.position, 0.0, atan2(-a.position.x, Aid.DRUM_AT.z - a.position.z))
+	return shake
+
+
+## Thầy thuốc: khuấy nồi, tới lúc thì quay ra ném bình. Trả về độ sôi 0–1.
+static func brew(tw, r: Dictionary, dt: float, fired: bool, since: float) -> float:
+	var g = tw.game
+	var a = r.crew[0]
+	var ready := _scan(tw, r, dt)
+	if fired:
+		r.aim = tw.angle
+		if not r.wind:
+			a.yaw = lerp_angle(a.yaw, PI / 2.0 - r.aim, 0.7)
+			a.swing(0, 0.0)
+		r.wind = false
+		_from_hand(tw, a)
+	elif ready and not r.wind and dt > 0.0 and tw.cd <= WIND_JAR:
+		a.swing(0, tw.cd)
+		r.wind = true
+	elif not ready and tw.cd <= 0.0:
+		r.wind = false
+	var stirs: bool = not r.wind and since > 0.45
+	if stirs:
+		r.stir = fposmod(r.stir + dt * (5.0 if r.foe != null else 3.0), TAU)
+	a.crank = r.stir if stirs else -1.0
+	a._rest_t = 2.0
+	a._fight = 0.0
+	var pot := atan2(Aid.POT_AT.x - a.position.x, Aid.POT_AT.z - a.position.z)
+	a.tick(dt, a.position, 0.0, pot if stirs else PI / 2.0 - r.aim)
+	r.jar.visible = r.wind
+	if r.wind:
+		r.jar.position = r.n.global_transform.affine_inverse() * a.slot_at(Vector3(0, 0.12, 0))
+	return maxf(0.0, 1.0 - since / 0.5)
+
+
+## Bình bay ra từ tay thầy thuốc: lệch hình lúc đầu rồi nhập dần vào đường bay của luật chơi.
+static func _from_hand(tw, a) -> void:
+	var g = tw.game
+	var hand: Vector3 = a.slot_at(Vector3(0, 0.12, 0))
+	for i in range(g.projectiles.size() - 1, -1, -1):
+		var p: Dictionary = g.projectiles[i]
+		if (p.k == "jar" or p.k == "pot") and p.by == tw and not p.has("node"):
+			p.lift = hand - (g.view.at(tw.position, p.h0) if p.k == "jar" else g.shell_at(p))
+			return
+
+
 ## Phép bay ra từ đầu gậy chứ không từ giữa tháp: lệch hình lúc đầu rồi nhập dần vào đường bay của luật chơi.
 static func _from_staff(tw, a) -> void:
 	var g = tw.game
@@ -150,7 +266,7 @@ static func gun(tw, r: Dictionary, dt: float, fired: bool, since: float) -> floa
 	var miss := angle_difference(r.yaw, r.aim)
 	var top: float = TURN * (4.0 if since < 0.25 and since >= 0.0 else 1.0)   # vừa bắn mà nòng chưa tới hướng thì xoay gấp
 	r.yaw += clampf(miss * (1.0 - exp(-dt * 7.0)), -top * dt, top * dt)
-	var k: float = CYCLE / float(tw.stat("rate"))
+	var k: float = CYCLE / float(tw.pace())
 	var s := since * k
 	var is_gun: bool = r.parts.has("gun")
 	var P: Dictionary = Towers.SPOT[is_gun]

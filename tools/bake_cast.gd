@@ -113,6 +113,7 @@ var _old: Array[Transform3D] = []    # thế nghỉ gốc của từng xương, 
 var _new: Array[Transform3D] = []    # thế nghỉ sau khi nắn
 var _rest: Array[Transform3D] = []   # như _new nhưng so với xương cha
 var _warp: Array[Transform3D] = []   # đưa đỉnh từ dáng gốc sang dáng mới
+var _fat: Array[Transform3D] = []    # đắp to thêm từng xương cho riêng một nhân vật (Cast.CAST[...].bulk)
 var _man: Array                      # [xương, điểm] trên da người mẫu, để dò chỗ thấp nhất của một dáng
 var _bones: Array                    # như trên nhưng của bộ xương: mảnh hơn nên phải nằm thấp hơn
 var _probe: Array
@@ -165,6 +166,17 @@ func _build(skel: Skeleton3D, i: int) -> Vector3:
 	return Cast.BUILD.get(String(skel.get_bone_name(i)), Vector3.ONE)
 
 
+## Đắp to quanh gốc xương, trục ngang-cao-sâu của người đứng dang tay. Xương không đổi nên động tác vẫn dùng chung.
+## Tên không ghi bên thì áp cho cả hai bên.
+func _fatten(skel: Skeleton3D, bulk: Dictionary) -> void:
+	_fat.clear()
+	for i in skel.get_bone_count():
+		var n := String(skel.get_bone_name(i))
+		var by: Vector3 = bulk.get(n, bulk.get(n.get_slice(".", 0), Vector3.ONE))
+		var o := _new[i].origin
+		_fat.append(Transform3D(Basis.IDENTITY, o) * Transform3D(Basis.from_scale(by), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -o))
+
+
 ## Nắn lưới vừa gom (V, N) sang dáng mới, hoà theo trọng số xương.
 func _reshape() -> void:
 	for i in V.size():
@@ -173,7 +185,7 @@ func _reshape() -> void:
 		for j in 4:
 			var w := W[i * 4 + j]
 			if w > 0.0:
-				var t := _warp[B[i * 4 + j]]
+				var t := _fat[B[i * 4 + j]] * _warp[B[i * 4 + j]]
 				p += t * V[i] * w
 				n += t.basis.inverse().transposed() * N[i] * w
 		V[i] = p
@@ -363,6 +375,7 @@ func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin) -> void:
 		for i in k.v.size():
 			_vert(to * k.v[i], (to.basis * k.n[i]).normalized(), k.c[i], [bone, 0, 0, 0], [1.0, 0.0, 0.0, 0.0], k.sheen[i])
 			I.append(base + i)
+	_fatten(skel, spec.get("bulk", {}))
 	_reshape()
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
