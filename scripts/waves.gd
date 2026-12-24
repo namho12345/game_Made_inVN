@@ -1,10 +1,12 @@
 extends RefCounted
+const Data = preload("res://scripts/data.gd")
+
 ## Đợt quái của ba màn trùm vẽ tay (các màn khác nằm trong data/levels.json, cùng cách viết). Mỗi đợt gồm nhiều nhóm:
 ## t = loại quái, n = số lượng, i = giãn cách (giây), d = trễ bắt đầu, p = ngả đường (mặc định 0; mảng = chia đều các ngả đó; -1 = chia đều mọi ngả).
 
 const START_GOLD := [400, 500, 540, 560, 700]
 ## Máu quái nhân thêm theo bản đồ, và mỗi đợt sau trâu thêm bao nhiêu.
-const HP_MUL := [1.0, 1.1, 1.2, 1.32, 1.22]
+const HP_MUL := [1.35, 1.2, 2.0, 1.6, 1.6]
 const HP_STEP := [0.055, 0.06, 0.06, 0.06, 0.06]
 ## Thưởng vàng khi gọi mỗi đợt mới (từ đợt 2): gốc + bước × số đợt.
 const BONUS := [48, 10]
@@ -86,6 +88,25 @@ const WAVES := [
 		[{"t": "imp", "n": 18, "i": 0.7, "d": 0.0, "p": -1}, {"t": "golem", "n": 1, "i": 1.0, "d": 6.0}, {"t": "ogre", "n": 2, "i": 8.0, "d": 14.0, "p": [1, 2]}, {"t": "assassin", "n": 12, "i": 1.0, "d": 12.0, "p": [1, 3]}],
 	],
 ]
+
+
+## Chế độ Vô tận: hết các đợt có sẵn thì dùng lại nửa sau của màn, mỗi đợt một đông hơn, cứ 5 đợt lại có trùm.
+const ENDLESS_BOSS := ["chief", "wolfking", "king", "serpent", "golem"]
+const ENDLESS_CAP := 30   # một nhóm không đông hơn số này, kẻo giật hình
+
+## Đợt thêm thứ k (từ 0) của chế độ Vô tận; base là các đợt có sẵn của màn.
+static func more(base: Array, k: int) -> Array:
+	var half: int = base.size() / 2
+	var out := []
+	for g in base[half + k % (base.size() - half)]:
+		if Data.ENEMIES[g.t].get("boss", false):
+			continue
+		var q: Dictionary = g.duplicate()
+		q.n = maxi(g.n, mini(ceili(g.n * (1.0 + 0.06 * (k + 1))), ENDLESS_CAP))
+		out.append(q)
+	if k % 5 == 4:
+		out.append({"t": ENDLESS_BOSS[(k / 5) % ENDLESS_BOSS.size()], "n": 1 + k / 25, "i": 8.0, "d": 6.0})
+	return out
 
 
 ## Tổng hợp một đợt thành [[loại, số lượng], ...] để xem trước.

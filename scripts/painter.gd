@@ -377,6 +377,18 @@ func hp_bar(p: Vector2, w: float, f: float, col: Color) -> void:
 	ci.draw_rect(Rect2(p.x - w / 2, p.y, w * f, 1.1), c.lightened(0.45))
 
 
+## Cắt chữ thành nhiều dòng cho vừa bề ngang w.
+static func wrap(f: Font, s: String, size: int, w: float) -> Array:
+	var out := [""]
+	for word in s.split(" "):
+		var t: String = word if out[-1] == "" else out[-1] + " " + word
+		if out[-1] != "" and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > w:
+			out.append(word)
+		else:
+			out[-1] = t
+	return out
+
+
 ## Chữ có viền. p.y là tâm dọc của dòng chữ.
 func text(font: Font, s: String, p: Vector2, size: int, col: Color, align := "left") -> void:
 	_apply()

@@ -9,23 +9,14 @@ const DT := 1.0 / 60.0
 const TOO_LONG := 100000   # quá ngần này khung hình là có chỗ treo
 
 
-## Lỗi script không làm Godot thoát, nên phải tự đếm.
-class Errors extends Logger:
-	var n := 0
-	func _log_error(_fn: String, file: String, line: int, code: String, why: String, _ed: bool, type: int, _bt: Array[ScriptBacktrace]) -> void:
-		if type != Logger.ERROR_TYPE_WARNING:
-			n += 1
-			if n <= 8:
-				print("HỎNG: lỗi %s:%d %s %s" % [file, line, code, why])
-	func _log_message(_m: String, _e: bool) -> void:
-		pass
+const ErrorCount = preload("res://tests/error_count.gd")
 
 var game
 var fails := 0
 var frame := 0
 var lv := 0
 var soak := 20.0
-var errors := Errors.new()
+var errors := ErrorCount.new()
 
 
 func _initialize() -> void:

@@ -83,6 +83,13 @@ Thời gian hoãn = (mốc chạm − giây bắt đầu) ÷ tốc độ.
 - [x] **6.3 Khe tối.** Lúc đúc, tính chỗ bị che rồi tô sẫm vào màu đỉnh; lúc chơi không tốn máy.
 - [x] **6.4 Trang phục.** Giáp vai, bao tay, giáp váy, hộ tâm kính, vân kiên, ống tên cho năm tướng; sửa màu da, tóc bị nhuộm nhầm; quái xương mắt phát sáng.
 
+## Gói 7: Hoàn thiện game
+- [x] **7.1 Độ khó.** Chỉnh lại máu quái các màn 5–9 của vùng 2, 3 và năm màn trùm để không màn nào dễ hoặc khó đột ngột.
+- [x] **7.2 Tiện lợi.** Hỏi lại trước khi bỏ ván, Esc lùi từng trang, tự dừng khi chuyển cửa sổ, toàn màn hình (F11).
+- [x] **7.3 Chơi lâu hơn.** Mức Khó, chế độ Vô tận có kỷ lục, chọn mục tiêu cho tháp, hướng dẫn ở màn 1, sổ tay quái.
+- [x] **7.4 Test.** Có lỗi script là báo hỏng; thiếu tài nguyên thì dừng sớm thay vì treo.
+- [ ] **7.5 Tự phát hành.** GitHub chạy test mỗi lần đẩy code, vào `main` thì đóng gói bản Windows. Đóng gói đã thử trên máy; bản trên GitHub chờ lần gộp đầu tiên.
+
 ## Cách làm
 1. Tạo nhánh mới từ `main`, làm lần lượt Gói 1 → 2 → 3.
 2. Xong mỗi gói thì mở game lên xem, chỉnh rồi mới qua gói sau.

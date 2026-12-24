@@ -58,7 +58,7 @@ func _draw() -> void:
 	_coin(P, Vector2(98, 30), 8.0)
 	P.text(f, str(int(_shown_gold)), Vector2(112, 30), 17, Color("#ffe07a"))
 	_skull(P, Vector2(184, 30), 0.9)
-	P.text(f, "Đợt %d/%d" % [g.wave, g.total_waves()], Vector2(198, 30), 17, Color.WHITE)
+	P.text(f, "Đợt %d ∞" % g.wave if g.mode == "endless" else "Đợt %d/%d" % [g.wave, g.total_waves()], Vector2(198, 30), 17, Color.WHITE)
 
 	_round_btn(P, Data.BTN_SOUND, 20.0, false)
 	_speaker(P, Data.BTN_SOUND, not g.save.mute)
@@ -69,6 +69,11 @@ func _draw() -> void:
 	P.rect(Rect2(bp.x - 6, bp.y - 7, 4, 14), Color.WHITE)
 	P.rect(Rect2(bp.x + 2, bp.y - 7, 4, 14), Color.WHITE)
 
+	if g.mode != "":
+		var s: String = "Mức Khó" if g.mode == "hard" else "Vô tận · kỷ lục: đợt %d" % g.save.best_of(g.level)
+		var r := Rect2(10, 55, f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 24.0, 24)
+		P.box(panel_sb, r)
+		P.text(f, s, r.get_center(), 13, Color("#ffb08a"), "center")
 	_boss_bar(P, f)
 	_abilities(P, f)
 	if not g.over and not g.win and not g.paused:
@@ -77,7 +82,9 @@ func _draw() -> void:
 		for sp in g.speech:
 			var at: Vector2 = sp.who.position
 			_bubble(P, f, g.scr(at, sp.up), sp.text, clampf(sp.life / 0.3, 0.0, 1.0))
+		_guide(P, f)
 		_menu(P, f)
+		_guide_ring(P, now)
 		_hint(P, f)
 	P.reset()
 
@@ -205,7 +212,9 @@ func _wave_buttons(P, f: Font, now: float) -> void:
 		P.pop()
 		if g.mouse.distance_to(c) < 26.0:
 			over = c
-	if over != null or (g.wave == 0 and not list.is_empty() and g.menu.is_empty()):
+	# đang dạy bước khác thì chưa bày bảng xem trước ra cho rối
+	var early: bool = g.guide.active() and g.guide.step() < g.guide.WAVE
+	if over != null or (g.wave == 0 and not list.is_empty() and g.menu.is_empty() and not early):
 		_wave_preview(P, f, over if over != null else list[0])
 
 
@@ -312,13 +321,43 @@ func _hint(P, f: Font) -> void:
 		s = "Bấm vào nơi gọi dân quân · chuột phải để huỷ"
 	elif g.rally_tower != null:
 		s = "Bấm lên đường gần trại để dời lính tới đó"
-	elif g.wave == 0 and g.towers.is_empty() and g.menu.is_empty():
+	elif g.wave == 0 and g.towers.is_empty() and g.menu.is_empty() and not g.guide.active():
 		s = "Bấm vào bệ đá để xây tháp, rồi bấm nút đầu lâu để gọi quái"
 	if s != "":
 		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 28.0
 		var r := Rect2(clampf(600 - w / 2, 388.0, Data.W - w - 8.0), 592, w, 32)
 		P.box(panel_sb, r)
 		P.text(f, s, r.get_center(), 14, YELLOW, "center")
+
+
+## Vòng sáng quanh chỗ cần bấm ở bước đang dạy, nằm trên cả vòng nút tháp.
+func _guide_ring(P, now: float) -> void:
+	var q = game.guide
+	if not q.active() or q.step() < 0:
+		return
+	var at: Vector2 = q.target()
+	if at.is_finite():
+		var k := fmod(now, 1.1) / 1.1
+		P.ring(at, 30.0 + 14.0 * k, Color(1.0, 0.92, 0.45, 1.0 - k), 4.0)
+		P.ring(at, 30.0, Color("#ffe96a"), 3.0)
+
+
+## Khung dạy từng bước ở màn 1.
+func _guide(P, f: Font) -> void:
+	var q = game.guide
+	if not q.active() or q.step() < 0:
+		return
+	var r: Rect2 = q.BOX
+	P.box(panel_sb, r)
+	P.text(f, "Hướng dẫn · bước %d/%d" % [q.step() + 1, q.TEXT.size()], r.position + Vector2(14, 20), 13, Color("#9fe0ff"))
+	var sk: Rect2 = q.skip_rect()
+	var hot := sk.has_point(game.mouse)
+	P.rect(sk, Color("#4a3722") if hot else Color("#2c1f12"))
+	P.rect_line(sk, GOLD, 1.0)
+	P.text(f, "Bỏ qua", sk.get_center(), 13, Color.WHITE if hot else CREAM, "center")
+	var lines := Painter.wrap(f, q.TEXT[q.step()], 14, r.size.x - 28.0)
+	for i in lines.size():
+		P.text(f, lines[i], r.position + Vector2(14, 45 + i * 20), 14, YELLOW)
 
 
 func _menu(P, f: Font) -> void:
@@ -348,6 +387,8 @@ func _menu(P, f: Font) -> void:
 		elif icon == "rally":
 			P.line(c + Vector2(-6, 12), c + Vector2(-6, -12), Color("#d9c7a0"), 2.0)
 			P.tri(c + Vector2(-6, -12), c + Vector2(10, -6), c + Vector2(-6, 0), Color("#4f9aff"))
+		elif icon == "aim":
+			_aim_icon(P, c, b.aim)
 		if b.get("banned", false):
 			P.line(c + Vector2(-13, -16), c + Vector2(13, 8), Color("#d8402f"), 3.5)
 		elif b.cost >= 0:
@@ -360,6 +401,7 @@ func _menu(P, f: Font) -> void:
 	var title := ""
 	var line1 := ""
 	var line2 := ""
+	var col2 := Color("#ffb0a0")
 	if hb != null:
 		title = hb.title
 		line1 = hb.info
@@ -373,6 +415,8 @@ func _menu(P, f: Font) -> void:
 			line1 = "3 lính · máu %d · đòn %d–%d" % [tw.stat("hp"), dm[0], dm[1]]
 		else:
 			line1 = "Sát thương %d–%d · mỗi %.1f giây" % [dm[0], dm[1], tw.stat("rate")]
+			line2 = "Ưu tiên bắn %s" % tw.AIMS[tw.aim][1]
+			col2 = Color("#9fe0ff")
 	if title == "":
 		return
 	var w := 236.0
@@ -385,7 +429,7 @@ func _menu(P, f: Font) -> void:
 	P.text(f, title, Vector2(x + 12, y + 16), 15, YELLOW)
 	P.text(f, line1, Vector2(x + 12, y + 35), 12, CREAM)
 	if line2 != "":
-		P.text(f, line2, Vector2(x + 12, y + 53), 12, Color("#ffb0a0"))
+		P.text(f, line2, Vector2(x + 12, y + 53), 12, col2)
 
 
 # ---------------------------------------------------------------- icon
@@ -404,6 +448,25 @@ func _bubble(P, f: Font, anchor: Vector2, text: String, a: float) -> void:
 	P.box(bubble_sb, Rect2(x, y, w, h))
 	P.tri(Vector2(tx - 5, y + h - 3), Vector2(tx + 5, y + h - 3), Vector2(tx, y + h + 6), paper)
 	P.text(f, text, Vector2(x + w / 2, y + h / 2), 14, Color(1.0, 0.86, 0.45, a), "center")
+
+
+## Kiểu ưu tiên bắn: tâm ngắm, ở giữa là cổng thành, con to, con nhỏ hoặc đôi cánh.
+func _aim_icon(P, c: Vector2, kind: String) -> void:
+	var col := Color("#ffcf5a")
+	P.ring(c, 13.0, col, 2.2)
+	for i in 4:
+		var d := Vector2.from_angle(i * PI / 2.0)
+		P.line(c + d * 10.0, c + d * 17.0, col, 2.2)
+	match kind:
+		"first":
+			P.rect(Rect2(c.x - 5, c.y - 1, 10, 6), Color("#ff7a5a"))
+			P.tri(c + Vector2(-7, -1), c + Vector2(0, -7), c + Vector2(7, -1), Color("#ff7a5a"))
+		"strong":
+			P.circle(c, 7.5, Color("#ff7a5a"))
+		"weak":
+			P.circle(c, 3.2, Color("#ff7a5a"))
+		"air":
+			P.poly(PackedVector2Array([c + Vector2(-9, -4), c + Vector2(-3, -3), c + Vector2(0, 0), c + Vector2(3, -3), c + Vector2(9, -4), c + Vector2(4, 4), c + Vector2(0, 3), c + Vector2(-4, 4)]), Color("#ff7a5a"))
 
 
 ## Cái loa: đang bật thì có hai vòng sóng, đang tắt thì có dấu gạch đỏ.

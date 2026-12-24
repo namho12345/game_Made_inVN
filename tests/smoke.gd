@@ -11,9 +11,11 @@ var game
 var frame := 0
 var lv := 0
 var fails := 0
+var errors := preload("res://tests/error_count.gd").new()
 
 
 func _initialize() -> void:
+	OS.add_logger(errors)
 	load("res://scripts/save.gd").enabled = false
 	var a := OS.get_cmdline_user_args()
 	lv = int(a[0]) if a.size() > 0 else 0
@@ -29,6 +31,11 @@ func _check(ok: bool, what: String) -> void:
 
 func _process(_delta: float) -> bool:
 	if game.menus == null or game.loading:
+		# lỗi ngay lúc dựng thì game không bao giờ sẵn sàng: báo hỏng luôn, đừng treo
+		if frame == 0 and Time.get_ticks_msec() > (10000 if errors.n > 0 else 60000):
+			print("HỎNG: game không dựng xong, có %d lỗi" % errors.n)
+			quit(1)
+			return true
 		return false
 	frame += 1
 	match frame:
@@ -54,6 +61,9 @@ func _process(_delta: float) -> bool:
 			_hero_points()
 			_hero_skills()
 			_terrain()
+			_aims()
+			_modes()
+			_guide()
 		16:
 			var vols := [game.save.sfx_vol, game.save.music_vol]
 			game.click(Data.BTN_SOUND)
@@ -64,18 +74,36 @@ func _process(_delta: float) -> bool:
 			_check(game.paused, "tạm dừng")
 		18:
 			game.menus._settings()
+			_check(game.menus.page == "settings" and game.menus.back() and game.menus.page == "pause" and game.paused, "Esc trong cài đặt phải về bảng tạm dừng, không chơi tiếp")
+			game.wave = 1
+			game.menus._ask("Chơi lại từ đầu?", "Chơi lại", func(): _check(false, "chưa đồng ý mà đã chơi lại"))
+			_check(game.menus.page == "confirm", "đang chơi dở thì phải hỏi lại")
+			_check(game.menus.back() and game.menus.page == "pause" and game.paused, "Esc ở bảng hỏi lại phải về bảng tạm dừng")
+			_check(not game.menus.back(), "ở bảng tạm dừng thì Esc là chơi tiếp")
 		20:
-			game.menus.show_screen("pause")
 			game.toggle_pause()
 			_check(not game.paused, "chơi tiếp")
+			game.lost_focus()
+			_check(game.paused and game.menus.page == "pause", "chuyển cửa sổ thì phải tự tạm dừng")
+			game.lost_focus()
+			_check(game.paused, "đang tạm dừng mà chuyển cửa sổ thì vẫn tạm dừng")
+			game.toggle_pause()
 		22:
 			game.menus.show_end(true, 3)
 		24:
 			game.menus.show_end(false, 0)
 		26:
-			game.go_screen("menu")
+			game.go_screen("foes")
+			for k in Data.ENEMIES:
+				game.save.seen[k] = true
+				game.menus._foe = k
+				game.menus._foes()
+				_check(game.menus._foe == k, "sổ tay phải mở được trang %s" % k)
+		28:
+			_check(game.menus.back() and game.screen == "menu", "Esc ở sổ tay phải về menu")
 		30:
 			print("HUD_DRAWS=", game.hud.draw_count)
+			_check(errors.n == 0, "có %d lỗi script" % errors.n)
 			print("SMOKE_DONE map=%d fails=%d" % [lv, fails])
 			quit(1 if fails > 0 else 0)
 			return true
@@ -320,6 +348,126 @@ func _hero_points() -> void:
 	g.menus.show_screen("play")
 	g.new_game()
 	print("POINTS ok")
+
+
+## Tháp bắn đúng con theo kiểu ưu tiên đang chọn; nút đổi kiểu không đóng vòng nút.
+func _aims() -> void:
+	var g = game
+	g.new_game()
+	g.gold = 99999
+	g.countdown = -2.0
+	var tw = null
+	for s in g.slots:
+		var q: Dictionary = g.near_path(s.p)
+		if q.dist < 70.0 and q.d > 150.0 and g.paths[q.path].total - q.d > 200.0:
+			g.build(s, "archer")
+			tw = s.tower
+			break
+	var at: Dictionary = g.near_path(tw.position)
+	var foes := {}
+	for q in [["orc", 30.0], ["ogre", 10.0], ["bat", -10.0], ["goblin", -25.0]]:
+		var e = g.spawn_enemy(q[0], 0, at.path)
+		e.d = at.d + q[1]
+		e.off = 0.0
+		e._place()
+		foes[q[0]] = e
+	for want in ["orc", "ogre", "goblin", "bat"]:
+		_check(tw.targets(1) == [foes[want]] and tw.targets(4)[0] == foes[want] and tw.targets(4).size() == 4, "tháp ưu tiên %s phải bắn %s" % [tw.AIMS[tw.aim][1], want])
+		g.menu = {"kind": "tower", "tw": tw, "p": tw.position}
+		_check(_press("aim") and not g.menu.is_empty(), "bấm nút ưu tiên thì vòng nút vẫn mở")
+	_check(tw.aim == 0, "hết vòng thì quay lại kiểu đầu")
+	g.menu = {}
+	tw.kind = "artillery"
+	tw.aim = 2
+	_check(tw.next_aim() == 0, "máy bắn đá không có kiểu quái bay")
+	print("AIMS ok")
+
+
+## Mức Khó và Vô tận: chỉ mở khi đã thắng, đổi đúng máu và vàng, không đụng vào dữ liệu gốc của màn.
+func _modes() -> void:
+	var g = game
+	var m: Dictionary = Levels.get_level(lv)
+	var waves: int = m.waves.size()
+	var kept: Dictionary = g.save.stars.duplicate()
+	g.save.stars.erase(m.id)
+	g.mode = "hard"
+	g.menus._pick_heroes(lv)
+	_check(g.mode == "", "chưa thắng màn thì không được chơi mức Khó")
+	g.save.stars = kept
+	g.save.stars[m.id] = 3
+	var hp := {}
+	for q in ["", "hard"]:
+		g.mode = q
+		g.new_game()
+		hp[q] = [g.spawn_enemy("orc", 0).max_hp, g.gold]
+	_check(absf(hp.hard[0] - hp[""][0] * g.HARD_HP) <= 1.5 and hp.hard[0] > hp[""][0] and hp.hard[1] < hp[""][1], "mức Khó phải khó hơn: %s" % hp)
+	_check(not g.save.hard_won(lv), "chưa thắng mức Khó")
+	g.countdown = -3.0
+	g.spawn_queue.clear()
+	for e in g.enemies:
+		e.dead = true
+	g.step(1.0 / 30.0)
+	_check(g.win and g.save.hard_won(lv), "thắng mức Khó phải được ghi lại")
+	g.menus.show_end(true, 3)
+
+	g.mode = "endless"
+	g.new_game()
+	var last := 0.0
+	for i in waves + 27:
+		_check(g.can_call_wave() or g.countdown == -2.0, "vô tận thì đợt %d vẫn phải gọi được" % (i + 1))
+		g.start_wave()
+		_check(not g.spawn_queue.is_empty() and g.spawn_queue.size() <= 200, "đợt %d có %d con" % [i + 1, g.spawn_queue.size()])
+		g.spawn_queue.clear()
+		var e = g.spawn_enemy("goblin", g.wave - 1)
+		_check(e.max_hp >= last, "đợt sau quái không được yếu hơn đợt trước")
+		last = e.max_hp
+		e.dead = true
+		g.countdown = 0.5
+		g.Waves.summary(g.map, g.wave)
+		g.wave_buttons()
+	g.step(1.0 / 30.0)
+	_check(not g.win and g.save.best_of(lv) == waves + 27, "vô tận: không có thắng, kỷ lục phải là %d (đang %d)" % [waves + 27, g.save.best_of(lv)])
+	_check(Levels.get_level(lv).waves.size() == waves, "vô tận không được sửa dữ liệu gốc của màn")
+	g.menus.show_end(false, 0)
+	g.save.best = {}
+	g.save.hard = {}
+	g.mode = ""
+	g.go_screen("play")
+	g.new_game()
+	_check(g.total_waves() == waves, "chơi thường lại đủ số đợt")
+	print("MODES ok")
+
+
+## Hướng dẫn ở màn 1: làm theo đúng chỗ nó chỉ thì phải đi hết mọi bước.
+func _guide() -> void:
+	var g = game
+	g.save.taught = false
+	g.new_game()
+	if lv != 0:
+		_check(not g.guide.active(), "chỉ màn 1 mới có hướng dẫn")
+		return
+	g.view.settle()
+	var seen := []
+	for i in 2400:
+		g.guide.update()
+		if not g.guide.active():
+			break
+		if not seen.has(g.guide.step()):
+			seen.append(g.guide.step())
+		var p: Vector2 = g.guide.target()
+		if p.is_finite() and i % 6 == 0:
+			g.click(p)
+		if g.guide.step() > g.guide.WAVE:
+			g.step(1.0 / 30.0)
+	_check(seen == range(g.guide.TEXT.size()), "hướng dẫn phải đi đủ các bước theo thứ tự: %s" % [seen])
+	_check(g.save.taught, "làm hết thì không dạy lại nữa")
+	g.save.taught = false
+	g.new_game()
+	_check(g.guide.active(), "bật lại thì phải dạy lại")
+	g.click(g.guide.skip_rect().get_center())
+	_check(not g.guide.active() and g.save.taught, "nút Bỏ qua phải tắt hướng dẫn")
+	g.new_game()
+	print("GUIDE ok")
 
 
 ## Địa hình riêng: nước dâng đổi ngả và làm chậm quái, núi lửa làm đau cả hai phe, Quỷ Lửa nổ khi gục.

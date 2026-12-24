@@ -3,7 +3,7 @@
 Game thủ thành 3D góc nhìn nghiêng: 32 màn chơi trên 5 vùng đất, 5 tướng (mỗi ván chọn 2), 4 loại tháp (mỗi loại 3 cấp + 2 nhánh cuối), 16 loại quái, trong đó 5 trùm.
 
 ## Chơi ngay
-**[Tải game cho Windows (50 MB)](https://github.com/namho12345/game_Made_inVN/raw/main/tai-ve/ThanhLuyCuoiCung-windows.zip)**, giải nén rồi bấm đúp `ThanhLuyCuoiCung.exe`. Cần Windows 64-bit, không cần cài Godot.
+**[Tải game cho Windows](https://github.com/namho12345/game_Made_inVN/releases/latest/download/ThanhLuyCuoiCung-windows.zip)**, giải nén rồi bấm đúp `ThanhLuyCuoiCung.exe`. Cần Windows 64-bit, không cần cài Godot.
 Nếu Windows hiện cảnh báo SmartScreen (do file chưa có chữ ký số), bấm **More info** → **Run anyway**.
 
 Muốn xem thử mọi màn và tướng mà không phải mở khoá: chạy `ThanhLuyCuoiCung.exe -- --mo-het` (không ghi đè tiến trình). Thêm `--nhieu-vang` để có sẵn 9999 vàng, `--man=10` để vào thẳng màn 10.
@@ -19,6 +19,10 @@ Tiến trình lưu ở `%APPDATA%/Godot/app_userdata/Thành Lũy Cuối Cùng/sa
 | Phím 5, 6 | Mưa thiên thạch, dân quân |
 | Tướng hết máu | Ngất tại chỗ, 20 giây sau tỉnh lại; quái xúm vào vây được tối đa 3 con một lúc |
 | F · Space · Esc · M | Tốc độ x2 · tạm dừng · huỷ chọn · tắt/bật âm thanh (cũng là nút loa góc phải trên) |
+| F11 | Toàn màn hình (cũng có trong Cài đặt) |
+| Nút tâm ngắm quanh tháp | Đổi con được ưu tiên bắn: gần thành nhất, trâu nhất, yếu nhất, quái bay trước |
+
+Lần đầu vào màn 1 có hướng dẫn từng bước; muốn xem lại thì bật trong Cài đặt. Chuyển sang cửa sổ khác thì ván tự tạm dừng.
 
 ## Tướng và chiêu
 Mỗi ván mang **2 tướng**. Mỗi tướng có 1 chiêu chủ động (bấm nút) và 2 chiêu bị động, mỗi chiêu 5 bậc.
@@ -34,6 +38,13 @@ Mỗi ván mang **2 tướng**. Mỗi tướng có 1 chiêu chủ động (bấm
 | Thạch Sơn | Hộ vệ | Nện Đất | Khiên Gai, Thành Đồng | 6 sao |
 | Bạch Vân | Pháp sư | Băng Phong | Suối Lành, Tia Lan | 15 sao |
 | Hắc Phong | Thích khách | Lướt Bóng | Thân Pháp, Tử Huyệt | 30 sao |
+
+## Mức Khó, Vô tận và sổ tay quái
+Thắng một màn thì mở thêm hai cách chơi của màn đó, chọn ở màn hình tướng:
+- **Khó**: quái trâu hơn 20%, vàng khởi đầu ít hơn 10%. Thắng thì sao của màn đổi sang màu đỏ cam. Không cho thêm điểm kỹ năng.
+- **Vô tận**: hết các đợt có sẵn thì quái vẫn ra tiếp, mỗi đợt một đông và trâu hơn, cứ 5 đợt có một trùm. Game nhớ đợt xa nhất của từng màn.
+
+**Sổ tay quái** ở menu chính ghi chỉ số và cách khắc chế của những loại quái đã gặp.
 
 ## Màn có cơ chế riêng
 - **Đầm Lầy U Minh** (màn 31): một số đợt nước dâng ngập lối giữa, quái đổi sang ngả phía bắc; con nào còn lội dưới nước thì chậm một nửa, trừ Thuỷ Quỷ.
@@ -53,7 +64,8 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/game.gd` | Điều phối ván chơi: `step(dt)`, xử lý chuột, chuyển màn hình |
 | `scripts/tower.gd`, `enemy.gd`, `unit.gd` | Luật của tháp / quái / lính và tướng (không vẽ gì) |
 | `scripts/hud.gd`, `menus.gd` | Giao diện trong trận / các màn menu |
-| `scripts/save.gd` | Lưu sao, tướng đã chọn và cài đặt |
+| `scripts/save.gd` | Lưu sao, kỷ lục, tướng đã chọn và cài đặt |
+| `scripts/guide.gd` | Hướng dẫn từng bước ở màn 1 |
 | `scripts/view/view3d.gd` | Địa hình, cây cối, máy quay, đổi toạ độ |
 | `scripts/view/stage.gd` | Bám theo ván chơi để dựng nhân vật, tháp, đạn, vòng tầm bắn |
 | `scripts/view/actor.gd` | Chuyển động của người, và phần chung của mọi nhân vật |
@@ -93,6 +105,8 @@ godot --headless --path . --script res://tests/levels_check.gd                  
 ```
 
 ## Test tự động
+Đẩy code lên GitHub thì `.github/workflows/kiem-tra.yml` tự chạy ba bài test không cần hình, đủ cả 32 màn. Bài nào gặp lỗi script cũng tính là hỏng.
+Máy mới lấy code về thì phải nạp tài nguyên một lần trước khi chạy test: `godot --headless --path . --import`.
 ```
 godot --headless --path . --script res://tests/smoke.gd -- 9      (số thứ tự màn, 0 đến 31)
 godot --headless --path . --script res://tests/levels_check.gd
@@ -102,6 +116,7 @@ godot --path . --script res://tests/screenshot.gd -- anh.png 9
 ```
 
 ## Xuất lại file .exe
+Code vào tới `main` và test đạt thì GitHub tự đóng gói rồi thay bản ở mục Releases, không cần chép file zip vào repo nữa. Muốn tự xuất trên máy:
 ```
 godot --headless --path . --export-release "Windows" build/ThanhLuyCuoiCung.exe
 ```

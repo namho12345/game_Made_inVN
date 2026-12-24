@@ -2,6 +2,7 @@ extends RefCounted
 ## Lưu tiến trình và cài đặt vào user://save.cfg.
 ## Sao ghi theo mã màn (không theo số thứ tự) nên sau này chèn thêm màn vẫn giữ đúng tiến trình.
 
+const Data = preload("res://scripts/data.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const Levels = preload("res://scripts/levels.gd")
 static var path := "user://save.cfg"
@@ -20,6 +21,13 @@ var mute := false
 ## Đồ hoạ chất lượng cao: vẽ cảnh 3D lớn gấp rưỡi rồi thu lại. Card đồ hoạ yếu thì tắt.
 var sharp := true
 var shake := true
+var full := false
+## Đã xem xong hướng dẫn ở màn 1.
+var taught := false
+## Mã màn -> đã thắng ở mức Khó. Mã màn -> đợt xa nhất ở chế độ Vô tận. Mã quái -> đã gặp (cho sổ tay quái).
+var hard := {}
+var best := {}
+var seen := {}
 ## Test tự động đặt false để không đè lên tiến trình thật.
 static var enabled := true
 ## Chạy game kèm "-- --mo-het": mở mọi bản đồ và tướng để xem thử, không ghi đè tiến trình.
@@ -40,6 +48,9 @@ func _init() -> void:
 	if trial:
 		for i in Levels.count():
 			stars[Levels.get_level(i).id] = 3
+		taught = true
+		for k in Data.ENEMIES:
+			seen[k] = true
 		return
 	var c := ConfigFile.new()
 	if not enabled or c.load(path) != OK:
@@ -70,6 +81,17 @@ func _init() -> void:
 	mute = bool(c.get_value("cai_dat", "tat_tieng", mute))
 	sharp = bool(c.get_value("cai_dat", "sieu_net", sharp))
 	shake = bool(c.get_value("cai_dat", "rung_man_hinh", shake))
+	full = bool(c.get_value("cai_dat", "toan_man_hinh", full))
+	# người đã chơi từ bản cũ thì khỏi dạy lại
+	taught = bool(c.get_value("tien_trinh", "da_huong_dan", total_stars() > 0))
+	hard = _dict(c, "muc_kho")
+	best = _dict(c, "vo_tan")
+	seen = _dict(c, "da_gap")
+
+
+func _dict(c: ConfigFile, key: String) -> Dictionary:
+	var q = c.get_value("tien_trinh", key, {})
+	return q if q is Dictionary else {}
 
 
 func store() -> void:
@@ -85,6 +107,11 @@ func store() -> void:
 	c.set_value("cai_dat", "tat_tieng", mute)
 	c.set_value("cai_dat", "sieu_net", sharp)
 	c.set_value("cai_dat", "rung_man_hinh", shake)
+	c.set_value("cai_dat", "toan_man_hinh", full)
+	c.set_value("tien_trinh", "da_huong_dan", taught)
+	c.set_value("tien_trinh", "muc_kho", hard)
+	c.set_value("tien_trinh", "vo_tan", best)
+	c.set_value("tien_trinh", "da_gap", seen)
 	c.save(path)
 
 
@@ -114,6 +141,37 @@ func add_stars(i: int, n: int) -> int:
 	stars[Levels.get_level(i).id] = maxi(stars_of(i), n)
 	store()
 	return more
+
+
+## Thắng màn rồi mới mở mức Khó và chế độ Vô tận của màn đó.
+func modes_open(i: int) -> bool:
+	return stars_of(i) > 0
+
+
+func hard_won(i: int) -> bool:
+	return hard.has(Levels.get_level(i).id)
+
+
+func win_hard(i: int) -> void:
+	hard[Levels.get_level(i).id] = true
+	store()
+
+
+func best_of(i: int) -> int:
+	return int(best.get(Levels.get_level(i).id, 0))
+
+
+func add_best(i: int, wave: int) -> void:
+	if wave > best_of(i):
+		best[Levels.get_level(i).id] = wave
+		store()
+
+
+## Gặp loại quái này lần đầu thì ghi vào sổ tay.
+func meet(kind: String) -> void:
+	if not seen.has(kind):
+		seen[kind] = true
+		store()
 
 
 # ---------------------------------------------------------------- kỹ năng tướng

@@ -20,11 +20,23 @@ const Icons = preload("res://scripts/view/icons.gd")
 const Audio = preload("res://scripts/audio.gd")
 const Save = preload("res://scripts/save.gd")
 const Sprites = preload("res://scripts/sprites.gd")
+const Guide = preload("res://scripts/guide.gd")
+
+## Cách chơi một màn: thường, Khó (quái trâu hơn, ít vàng hơn), Vô tận (giữ được bao nhiêu đợt thì giữ).
+const HARD_HP := 1.2
+const HARD_GOLD := 0.9
+## Vô tận: sau các đợt có sẵn, mỗi đợt thêm quái trâu lên bấy nhiêu lần.
+const ENDLESS_HP := 1.08
 
 ## "menu" | "levels" | "heroes" | "play"
 var screen := "menu"
 var loading := true
 var level := -1
+## "" | "hard" | "endless"
+var mode := ""
+## Kỷ lục Vô tận trước ván này.
+var old_best := 0
+var guide
 var map: Dictionary
 var paths: Array = []
 var slots: Array = []
@@ -106,6 +118,10 @@ func _ready() -> void:
 	glass.material.shader = load("res://shaders/sharpen.gdshader")
 	lens.add_child(glass)
 	set_sharp(save.sharp)
+	if save.full:
+		set_full(true)
+	guide = Guide.new()
+	guide.game = self
 	entities = Node2D.new()
 	add_child(entities)
 	fx = FX.new()
@@ -138,6 +154,28 @@ func set_sharp(on: bool) -> void:
 	var vp := get_viewport()
 	vp.scaling_3d_scale = 1.5 if on else 1.0
 	vp.msaa_3d = Viewport.MSAA_4X if on else Viewport.MSAA_2X
+
+
+## Toàn màn hình hoặc cửa sổ. Test tự động thì không đụng tới màn hình thật.
+func set_full(on: bool) -> void:
+	save.full = on
+	if Save.enabled:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+func _notification(what: int) -> void:
+	if not Save.enabled or save == null:
+		return
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		lost_focus()
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save.store()
+
+
+## Người chơi chuyển sang cửa sổ khác: đang đánh thì tự tạm dừng.
+func lost_focus() -> void:
+	if screen == "play" and not loading and not paused:
+		toggle_pause()
 
 
 # ---------------------------------------------------------------- màn hình và bản đồ
@@ -182,8 +220,18 @@ func go_screen(name: String) -> void:
 	menus.show_screen(name)
 
 
+## Vô tận thì không có đợt cuối, nên không bao giờ thắng.
 func total_waves() -> int:
-	return map.waves.size()
+	return map.waves.size() if mode != "endless" else 1 << 30
+
+
+## Vô tận: luôn soạn sẵn vài đợt phía trước để xem trước được.
+func _extend_waves() -> void:
+	if mode != "endless":
+		return
+	var base: Array = Levels.get_level(level).waves
+	while map.waves.size() < wave + 3:
+		map.waves.append(Waves.more(base, map.waves.size() - base.size()))
 
 
 func _clear_entities() -> void:
@@ -205,9 +253,15 @@ func new_game() -> void:
 	_clear_entities()
 	for s in slots:
 		s.tower = null
-	gold = map.gold if not save.rich else 9999
+	map = Levels.get_level(level)
+	if mode == "endless":   # bản riêng để thêm đợt, không đụng vào dữ liệu gốc của màn
+		map = map.duplicate()
+		map.waves = map.waves.duplicate()
+	old_best = save.best_of(level)
+	gold = int(map.gold * (HARD_GOLD if mode == "hard" else 1.0)) if not save.rich else 9999
 	lives = map.lives
 	wave = 0
+	_extend_waves()
 	t = 0.0
 	countdown = -1.0
 	menu = {}
@@ -235,6 +289,7 @@ func new_game() -> void:
 		h.setup_hero(self, ids[i], map.hero + along * (20.0 if i == 0 else -20.0))
 		heroes.append(h)
 		add_unit(h)
+	guide.reset()
 
 
 static func alive(o) -> bool:
@@ -307,6 +362,9 @@ func start_wave() -> void:
 			spawn_queue.append({"t": t + g.d + k * g.i, "type": g.t, "wave": wave, "path": turn.get(lane, lane)})
 	spawn_queue.sort_custom(func(a, b): return a.t < b.t)
 	wave += 1
+	if mode == "endless":
+		_extend_waves()
+		save.add_best(level, wave)
 	countdown = -2.0
 	sfx.play("horn", 0.5, 0.0)
 	if wave == 1:
@@ -370,7 +428,13 @@ func imp_burst(e) -> void:
 
 func spawn_enemy(kind: String, wave_idx: int, path_idx := 0):
 	var e = Enemy.new()
-	e.setup(self, kind, map.hp * (1.0 + wave_idx * map.hp_step), path_idx)
+	var tough: float = map.hp * (1.0 + wave_idx * map.hp_step)
+	if mode == "hard":
+		tough *= HARD_HP
+	elif mode == "endless":
+		tough *= pow(ENDLESS_HP, maxi(0, wave_idx + 1 - Levels.get_level(level).waves.size()))
+	e.setup(self, kind, tough, path_idx)
+	save.meet(kind)
 	enemies.append(e)
 	entities.add_child(e)
 	if e.def.get("big", false):
@@ -637,6 +701,7 @@ func _process(delta: float) -> void:
 	view.shake = shake if save.shake and not paused else 0.0
 	view.drift = screen != "play"
 	stage.sync(sim)
+	guide.update()
 	if (over or win) and screen == "play":
 		var before := _end_t
 		_end_t += delta
@@ -711,6 +776,8 @@ func step(dt: float) -> void:
 		win = true
 		sfx.play("win", 1.0, 0.0)
 		gained = save.add_stars(level, stars())
+		if mode == "hard":
+			save.win_hard(level)
 
 
 func _update_projectiles(dt: float) -> void:
@@ -824,7 +891,18 @@ func meteor_at(p: Dictionary) -> Vector3:
 
 # ---------------------------------------------------------------- điều khiển
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11 and not loading:
+		set_full(not save.full)
+		save.store()
+		if menus.page == "settings":
+			menus._settings()
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	# Esc ở các bảng con (cài đặt, hỏi lại, sổ tay...) là lùi một bước, không phải chơi tiếp
+	if not loading and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and menus.back():
+		return
 	if screen != "play" or loading or over or win:
 		return
 	if event is InputEventMouseButton:
@@ -855,7 +933,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE:
-				toggle_pause()
+				if not paused or menus.page == "pause":
+					toggle_pause()
 			KEY_M:
 				toggle_sound()
 			KEY_ESCAPE:
@@ -930,6 +1009,9 @@ func menu_buttons() -> Array:
 		if tw.kind == "barracks":
 			B.append({"p": c + Vector2(-66, 14), "icon": "rally", "cost": -1, "ok": true,
 				"title": "Dời lính", "info": "Chọn chỗ đứng mới trên đường", "act": _begin_rally.bind(tw)})
+		else:
+			B.append({"p": c + Vector2(-66, 14), "icon": "aim", "aim": Tower.AIMS[tw.aim][0], "cost": -1, "ok": true, "keep": true,
+				"title": "Đang bắn %s" % Tower.AIMS[tw.aim][1], "info": "Bấm để đổi: %s" % Tower.AIMS[tw.next_aim()][1], "act": _turn_aim.bind(tw)})
 	return B
 
 
@@ -939,6 +1021,12 @@ func _gain_text(tw) -> String:
 	if tw.kind == "barracks":
 		return "Máu %d → %d, đòn %d–%d → %d–%d" % [d.hp[L], d.hp[L + 1], d.dmg[L][0], d.dmg[L][1], d.dmg[L + 1][0], d.dmg[L + 1][1]]
 	return "Sát thương %d–%d → %d–%d" % [d.dmg[L][0], d.dmg[L][1], d.dmg[L + 1][0], d.dmg[L + 1][1]]
+
+
+## Đổi kiểu ưu tiên bắn của tháp.
+func _turn_aim(tw) -> void:
+	tw.aim = tw.next_aim()
+	sfx.play("select")
 
 
 func _begin_rally(tw) -> void:
@@ -961,6 +1049,9 @@ func wave_buttons() -> Array:
 	for i in Waves.entries(map, wave, paths.size(), detour(wave)):
 		var c := scr(paths[i].pos_at(0.0), 0.5)
 		out.append(Vector2(clampf(c.x, 34.0, Data.W - 34.0), clampf(c.y, 84.0, Data.H - 120.0)))
+	if not menu.is_empty():   # vòng nút tháp đang mở đè lên thì nhường chỗ cho nó
+		var near := menu_buttons()
+		out = out.filter(func(w): return near.all(func(b): return w.distance_to(b.p) > 50.0))
 	return out
 
 
@@ -1046,11 +1137,16 @@ func click(s: Vector2) -> void:
 		return
 	if paused:
 		return
+	if guide.active() and guide.skip_rect().has_point(s):
+		sfx.play("select")
+		guide.finish()
+		return
 	if not menu.is_empty():
 		var b = hovered_button(s)
 		if b != null:
 			if b.ok:
-				menu = {}
+				if not b.get("keep", false):
+					menu = {}
 				b.act.call()
 			else:
 				sfx.play("denied", 0.15, 0.0)

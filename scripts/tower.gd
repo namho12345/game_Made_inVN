@@ -3,6 +3,9 @@ extends Node2D
 
 const Data = preload("res://scripts/data.gd")
 
+## Ưu tiên bắn: [mã, tên]. Máy bắn đá không với tới quái bay nên không có kiểu cuối.
+const AIMS := [["first", "con gần thành nhất"], ["strong", "con trâu nhất"], ["weak", "con yếu nhất"], ["air", "quái bay trước"]]
+
 var game
 var kind := ""
 var def: Dictionary
@@ -10,6 +13,8 @@ var level := 0
 ## -1: chưa rẽ nhánh · 0 / 1: đã chọn nhánh nâng cấp cuối
 var branch := -1
 var slot: Dictionary
+## Đang ưu tiên kiểu nào, số thứ tự trong AIMS.
+var aim := 0
 var cd := 0.3
 var spent := 0
 var angle := PI / 2
@@ -47,7 +52,26 @@ func range_r() -> float:
 	return stat("range")
 
 
-## Tối đa n mục tiêu trong tầm, con sắp tới thành đứng trước.
+func next_aim() -> int:
+	return (aim + 1) % (AIMS.size() - (1 if kind == "artillery" else 0))
+
+
+## a có đáng bắn trước b không, theo kiểu ưu tiên đang chọn; ngang nhau thì con sắp tới thành trước.
+func _before(a, b) -> bool:
+	match AIMS[aim][0]:
+		"strong":
+			if a.hp != b.hp:
+				return a.hp > b.hp
+		"weak":
+			if a.hp != b.hp:
+				return a.hp < b.hp
+		"air":
+			if a.flying != b.flying:
+				return a.flying
+	return a.left() < b.left()
+
+
+## Tối đa n mục tiêu trong tầm, con đáng bắn nhất đứng trước.
 func targets(n: int) -> Array:
 	var R := range_r()
 	var out := []
@@ -59,10 +83,10 @@ func targets(n: int) -> Array:
 	if n == 1:
 		var best = null
 		for e in out:
-			if best == null or e.left() < best.left():
+			if best == null or _before(e, best):
 				best = e
 		return [] if best == null else [best]
-	out.sort_custom(func(a, b): return a.left() < b.left())
+	out.sort_custom(_before)
 	return out.slice(0, n)
 
 

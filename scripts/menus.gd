@@ -12,11 +12,16 @@ const GOLD := Color("#d9b25a")
 const CREAM := Color("#f0e4c8")
 const YELLOW := Color("#ffe7a0")
 const DARK := Color("#1c120a")
+const HARD := Color("#ff7a4a")
 
 var game
 var _box: Control
 var _shade: ColorRect
 var _back := "menu"
+## Đang ở màn hình nào: "menu", "levels", "heroes", "pause", "settings", "confirm", "foes", "end", "play", "loading".
+var page := "loading"
+## Con quái đang xem trong sổ tay.
+var _foe := ""
 ## Màn sắp vào, và tướng đang xem chi tiết ở màn chọn tướng.
 var _next := 0
 var _look := ""
@@ -85,11 +90,31 @@ func _make_theme() -> Theme:
 	t.set_stylebox("grabber_area", "HSlider", fill)
 	t.set_stylebox("grabber_area_highlight", "HSlider", fill)
 	t.set_stylebox("focus", "CheckButton", focus)
+	t.set_icon("checked", "CheckButton", _switch(true))
+	t.set_icon("unchecked", "CheckButton", _switch(false))
 	for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		t.set_color(st, "CheckButton", CREAM)
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:
 		t.set_stylebox(st, "CheckButton", StyleBoxEmpty.new())
 	return t
+
+
+## Nút gạt: bật thì vàng và núm nằm bên phải, tắt thì xám và núm nằm bên trái.
+static func _switch(on: bool) -> ImageTexture:
+	const W := 48
+	const H := 26
+	var im := Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
+	var knob := Vector2(W - H / 2.0 if on else H / 2.0, H / 2.0)
+	for y in H:
+		for x in W:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var d := p.distance_to(Vector2(clampf(p.x, H / 2.0, W - H / 2.0), H / 2.0))
+			var rim := Color("#fff0b8") if on else Color("#8a7c68")
+			var c := rim.lerp(Color("#e0a92e") if on else Color("#3a332b"), clampf(H / 2.0 - 2.0 - d + 0.5, 0.0, 1.0))
+			c = c.lerp(Color.WHITE if on else Color("#a89c8a"), clampf(8.5 - p.distance_to(knob), 0.0, 1.0))
+			c.a = clampf(H / 2.0 - d, 0.0, 1.0)
+			im.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(im)
 
 
 # ---------------------------------------------------------------- mảnh ghép
@@ -154,6 +179,7 @@ func _spacer(h: float) -> Control:
 
 
 func _loading(text: String) -> void:
+	page = "loading"
 	_clear(1.0)
 	var l := _label(text, 22, YELLOW)
 	l.set_anchors_preset(PRESET_FULL_RECT)
@@ -163,7 +189,24 @@ func _loading(text: String) -> void:
 
 # ---------------------------------------------------------------- màn hình
 
+## Phím Esc ở các màn menu: lùi một bước. Trả về false nếu ở đây Esc không có việc gì.
+func back() -> bool:
+	match page:
+		"settings":
+			_leave_settings()
+		"confirm":
+			show_screen("pause")
+		"levels", "foes":
+			game.go_screen("menu")
+		"heroes":
+			game.go_screen("levels")
+		_:
+			return false
+	return true
+
+
 func show_screen(name: String) -> void:
+	page = name
 	match name:
 		"menu":
 			_main()
@@ -173,6 +216,8 @@ func show_screen(name: String) -> void:
 			_heroes()
 		"pause":
 			_pause()
+		"foes":
+			_foes()
 		_:
 			_clear(0.0)
 
@@ -191,6 +236,7 @@ func _main() -> void:
 	var play := _button("Vào trận", func(): game.go_screen("levels"), true)
 	v.add_child(play)
 	v.add_child(_button(_upgrade_text(), _open_heroes))
+	v.add_child(_button("Sổ tay quái", func(): game.go_screen("foes")))
 	v.add_child(_button("Cài đặt", _settings))
 	v.add_child(_button("Thoát game", func(): get_tree().quit()))
 	_focus(play)
@@ -268,10 +314,125 @@ func _title(text: String, y: float) -> void:
 	_box.add_child(title)
 
 
+# ---------------------------------------------------------------- sổ tay quái
+
+func _foes() -> void:
+	_clear(0.72)
+	var seen: Dictionary = game.save.seen
+	var kinds: Array = Data.ENEMIES.keys()
+	if _foe == "" or not seen.has(_foe):
+		_foe = ""
+		for k in kinds:
+			if seen.has(k):
+				_foe = k
+				break
+	_title("Sổ tay quái", 6.0)
+	var sub := _label("Đã gặp %d/%d loại" % [kinds.filter(func(k): return seen.has(k)).size(), kinds.size()], 15, CREAM, 5)
+	sub.position = Vector2(0, 52)
+	sub.size.x = Data.W
+	_box.add_child(sub)
+	var grid := GridContainer.new()
+	grid.columns = 8
+	grid.position = Vector2(24, 84)
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	_box.add_child(grid)
+	var first: Button = null
+	for k in kinds:
+		var b := _foe_card(k, seen.has(k))
+		grid.add_child(b)
+		if k == _foe:
+			first = b
+	_foe_detail()
+	var back := _button("Về menu", func(): game.go_screen("menu"), false, 220)
+	back.position = Vector2(Data.W / 2 - 110, 578)
+	_box.add_child(back)
+	_focus(back if first == null else first)
+
+
+func _foe_card(k: String, met: bool) -> Button:
+	var b := _button("", func():
+		_foe = k
+		_foes(), false, 0.0)
+	b.custom_minimum_size = Vector2(107, 122)
+	b.disabled = not met
+	if k == _foe:
+		b.add_theme_stylebox_override("normal", _sb(Color(0.33, 0.23, 0.10, 0.97), Color("#ffe07a"), 4))
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 6)
+	v.mouse_filter = MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	var pic := TextureRect.new()
+	pic.texture = game.icons.atlas(k)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.custom_minimum_size.y = 82
+	pic.mouse_filter = MOUSE_FILTER_IGNORE
+	pic.modulate = Color.WHITE if met else Color(0, 0, 0, 0.75)
+	v.add_child(pic)
+	v.add_child(_label(Data.ENEMIES[k].name if met else "Chưa gặp", 12, Color("#ffb0a0") if met and Data.ENEMIES[k].get("boss", false) else (YELLOW if met else Color("#b5aa98"))))
+	return b
+
+
+func _foe_detail() -> void:
+	var pc := PanelContainer.new()
+	pc.position = Vector2(24, 350)
+	pc.size = Vector2(Data.W - 48, 214)
+	pc.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.063, 0.03, 0.95), GOLD, 2, 14))
+	_box.add_child(pc)
+	if _foe == "":
+		pc.add_child(_label("Ra trận gặp loại quái nào thì loại đó được ghi vào đây.", 17, YELLOW))
+		return
+	var d: Dictionary = Data.ENEMIES[_foe]
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 9)
+	pc.add_child(v)
+	v.add_child(_label("%s · %s" % [d.name, d.desc], 18, YELLOW))
+	var pace: String = "rất nhanh" if d.spd >= 75 else ("nhanh" if d.spd >= 55 else ("vừa" if d.spd >= 38 else "chậm"))
+	var hit: String = "không đánh" if d.atk[1] == 0 else "đòn %d–%d" % d.atk
+	v.add_child(_label("Máu %d · chạy %s · %s · giáp %d%% · kháng phép %d%%" % [d.hp, pace, hit, roundi(d.armor * 100), roundi(d.mres * 100)], 15))
+	v.add_child(_label("Hạ được: +%d vàng · lọt vào thành: mất %d mạng" % [d.gold, d.life], 15))
+	for s in foe_tips(d):
+		var l := _label(s, 14, Color("#a9ecff"))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(l)
+
+
+## Mẹo khắc chế, suy thẳng từ chỉ số nên đổi cân bằng thì chữ tự đúng theo.
+static func foe_tips(d: Dictionary) -> Array:
+	var out := []
+	if d.get("flying", false):
+		out.append("Máy Bắn Đá và lính không với tới; dùng Chòi Nỏ, Tháp Pha Lê hoặc tướng đánh xa.")
+	if d.armor >= 0.4:
+		out.append("Giáp dày: Tháp Pha Lê hoặc Nỏ Thần hiệu quả hơn hẳn.")
+	if d.mres >= 0.4:
+		out.append("Kháng phép: dùng Chòi Nỏ, Máy Bắn Đá và lính.")
+	if d.has("dodge"):
+		out.append("Né %d%% tên, đá và gươm giáo, nhưng không né được phép." % roundi(d.dodge * 100))
+	if d.has("heal"):
+		out.append("Hồi máu cho con đứng gần: nên hạ trước.")
+	if d.has("summon"):
+		out.append("Cứ %d giây gọi thêm %d %s." % [d.summon[2], d.summon[1], Data.ENEMIES[d.summon[0]].name])
+	if d.has("stomp"):
+		out.append("Giậm đất làm choáng lính và tướng đứng gần.")
+	if d.has("regen"):
+		out.append("Tự hồi %d máu mỗi giây: phải dồn sức đánh nhanh." % d.regen)
+	if d.has("burst"):
+		out.append("Gục thì nổ: đừng để tướng ít máu đứng sát.")
+	if d.get("fireproof", false):
+		out.append("Không bị cháy: nhánh Hỏa Công kém tác dụng.")
+	return out.slice(0, 3)
+
+
 # ---------------------------------------------------------------- chọn tướng
+
+const MODES := [["", "Thường", ""], ["hard", "Khó", "quái trâu hơn, ít vàng hơn"], ["endless", "Vô tận", "quái ra mãi không hết, giữ được càng lâu càng tốt"]]
+
 
 func _pick_heroes(map_idx: int) -> void:
 	_next = map_idx
+	if not game.save.modes_open(map_idx):
+		game.mode = ""
 	_look = ""
 	game.go_screen("heroes")
 
@@ -284,7 +445,11 @@ func _heroes() -> void:
 	if _look == "":
 		_look = sv.heroes[0]
 	_title("Nâng cấp và chọn %d tướng" % Heroes.PICK, 6.0)
-	var sub := _label("Màn %d: %s" % [_next + 1, Levels.get_level(_next).name], 15, CREAM, 5)
+	var about := ""
+	for q in MODES:
+		if q[0] == game.mode and q[2] != "":
+			about = " · %s: %s" % [q[1], q[2]]
+	var sub := _label("Màn %d: %s%s" % [_next + 1, Levels.get_level(_next).name, about], 15, CREAM, 5)
 	sub.position = Vector2(0, 52)
 	sub.size.x = Data.W
 	_box.add_child(sub)
@@ -299,12 +464,32 @@ func _heroes() -> void:
 		if id == _look:
 			_focus(b)
 	_hero_detail()
-	var go := _button("Vào màn %d" % (_next + 1), func(): _start(_next), true, 220)
-	go.position = Vector2(Data.W / 2 + 10, 574)
+	var go := _button("Vào màn %d" % (_next + 1), func(): _start(_next), true, 200)
+	go.position = Vector2(Data.W - 224, 574)
 	_box.add_child(go)
-	var back := _button("Đổi màn", func(): game.go_screen("levels"), false, 220)
-	back.position = Vector2(Data.W / 2 - 230, 574)
+	var back := _button("Đổi màn", func(): game.go_screen("levels"), false, 200)
+	back.position = Vector2(24, 574)
 	_box.add_child(back)
+	var row := HBoxContainer.new()
+	row.position = Vector2(244, 574)
+	row.size = Vector2(Data.W - 488, 46)
+	row.add_theme_constant_override("separation", 6)
+	_box.add_child(row)
+	for q in MODES:
+		var b := _button(q[1], func():
+			game.mode = q[0]
+			_heroes())
+		b.toggle_mode = true
+		b.set_pressed_no_signal(game.mode == q[0])
+		b.custom_minimum_size.x = 0
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		if game.mode == q[0]:
+			for st in ["normal", "pressed", "hover"]:
+				b.add_theme_stylebox_override(st, _sb(Color(0.33, 0.23, 0.10, 0.97), Color("#ffe07a"), 4))
+		if q[0] != "" and not sv.modes_open(_next):
+			b.disabled = true
+			b.tooltip_text = "Thắng màn này một lần để mở"
+		row.add_child(b)
 
 
 func _hero_card(id: String, stars: int) -> Button:
@@ -476,7 +661,7 @@ func _card(i: int, big := false) -> Button:
 	name.clip_text = true
 	v.add_child(name)
 	if open:
-		v.add_child(Stars.make(game.save.stars_of(i), 13.0 if big else 9.0))
+		v.add_child(Stars.make(game.save.stars_of(i), 13.0 if big else 9.0, game.save.hard_won(i)))
 	else:
 		v.add_child(_label("Chưa mở", 14 if big else 12, Color("#b5aa98")))
 	return b
@@ -493,6 +678,10 @@ func _describe(i: int) -> void:
 	var s := "%s\n%d đợt quái · %d ngả đường · %d ô xây tháp" % [m.desc, m.waves.size(), m.paths.size(), m.slots.size()]
 	if m.made >= 0:
 		s += " · Có trùm"
+	if game.save.hard_won(i):
+		s += " · Đã thắng mức Khó"
+	if game.save.best_of(i) > 0:
+		s += " · Vô tận: đợt %d" % game.save.best_of(i)
 	if not Levels.rules(m).is_empty():
 		s += "\nLuật riêng: " + " · ".join(Levels.rules(m))
 	_info.text = s
@@ -514,10 +703,27 @@ func _pause() -> void:
 	_back = "pause"
 	_clear(0.5)
 	var go := _button("Chơi tiếp", game.toggle_pause, true)
-	_panel([_label("Tạm dừng", 30, Color("#ffd84a")), go, _button("Chơi lại từ đầu", _replay), _button("Cài đặt", _settings),
-		_button("Chọn màn khác", func(): game.go_screen("levels")), _spacer(2),
-		_label("Lăn chuột: phóng to · Kéo chuột: dời bản đồ\nPhím 1–6: hàng nút góc trái dưới · F: tốc độ", 13)])
+	_panel([_label("Tạm dừng", 30, Color("#ffd84a")), go, _button("Chơi lại từ đầu", _ask.bind("Chơi lại từ đầu?", "Chơi lại", _replay)), _button("Cài đặt", _settings),
+		_button("Chọn màn khác", _ask.bind("Rời trận này?", "Rời trận", func(): game.go_screen("levels"))), _spacer(2),
+		_label("Lăn chuột: phóng to · Kéo chuột: dời bản đồ\nPhím 1–6: hàng nút góc trái dưới · F: tốc độ\nF11: toàn màn hình", 13)])
 	_focus(go)
+
+
+## Hỏi lại trước khi bỏ ván đang chơi; chưa xây gì, chưa gọi quái thì khỏi hỏi.
+func _ask(text: String, yes: String, act: Callable) -> void:
+	if game.wave == 0 and game.towers.is_empty():
+		act.call()
+		return
+	page = "confirm"
+	_clear(0.5)
+	var no := _button("Không, quay lại", show_screen.bind("pause"), true)
+	_panel([_label(text, 28, Color("#ffd84a")), _label("Ván đang chơi (đợt %d) sẽ mất." % game.wave, 16), no, _button(yes, act)])
+	_focus(no)
+
+
+func _leave_settings() -> void:
+	game.save.store()
+	show_screen(_back)
 
 
 func _replay() -> void:
@@ -526,6 +732,7 @@ func _replay() -> void:
 
 
 func _settings() -> void:
+	page = "settings"
 	_clear(0.5)
 	var sv = game.save
 	var items := [_label("Cài đặt", 30, Color("#ffd84a"))]
@@ -559,34 +766,33 @@ func _settings() -> void:
 		items.append(row)
 		if first == null:
 			first = s
-	var c := CheckButton.new()
-	c.text = "Rung màn hình khi nổ lớn"
-	c.custom_minimum_size.y = 44
-	c.button_pressed = sv.shake
-	c.toggled.connect(func(on: bool): sv.shake = on)
-	items.append(c)
-	var net := CheckButton.new()
-	net.text = "Đồ hoạ chất lượng cao"
-	net.custom_minimum_size.y = 44
-	net.button_pressed = sv.sharp
-	net.toggled.connect(func(on: bool):
-		sv.sharp = on
-		game.set_sharp(on))
-	items.append(net)
-	items.append(_button("Lưu và quay lại", func():
-		sv.store()
-		show_screen(_back), true))
+	for q in [["Rung màn hình khi nổ lớn", sv.shake, func(on: bool): sv.shake = on],
+			["Đồ hoạ chất lượng cao", sv.sharp, func(on: bool):
+				sv.sharp = on
+				game.set_sharp(on)],
+			["Toàn màn hình (F11)", sv.full, func(on: bool): game.set_full(on)],
+			["Hướng dẫn ở màn 1", not sv.taught, func(on: bool): sv.taught = not on]]:
+		var c := CheckButton.new()
+		c.text = q[0]
+		c.custom_minimum_size.y = 44
+		c.button_pressed = q[1]
+		c.toggled.connect(q[2])
+		items.append(c)
+	items.append(_button("Lưu và quay lại", _leave_settings, true))
 	_panel(items, 440.0)
 	_focus(first)
 
 
 func show_end(win: bool, stars: int) -> void:
+	page = "end"
 	_clear(0.55)
 	var items := []
 	var main: Button
 	if win:
 		items.append(_label("Chiến thắng!", 38, Color("#ffd84a")))
-		items.append(Stars.make(stars, 24.0))
+		items.append(Stars.make(stars, 24.0, game.mode == "hard"))
+		if game.mode == "hard":
+			items.append(_label("Đã vượt qua mức Khó!", 17, HARD))
 		items.append(_label("Còn %d/%d mạng" % [game.lives, game.map.lives] + ("" if stars == 3 else "\nGiữ được từ %d mạng sẽ có %d sao" % [game.star_lives(stars + 1), stars + 1]), 16))
 		if game.gained > 0:
 			items.append(_label("Nhận %d điểm kỹ năng" % game.gained, 18, Color("#9fe0ff")))
@@ -599,7 +805,12 @@ func show_end(win: bool, stars: int) -> void:
 		items.append(_button("Chơi lại", _replay))
 	else:
 		items.append(_label("Thành đã thất thủ", 34, Color("#ff9a8a")))
-		items.append(_label("Trụ được tới đợt %d/%d" % [game.wave, game.total_waves()], 17))
+		if game.mode == "endless":
+			var new: bool = game.wave > game.old_best
+			items.append(_label("Trụ được tới đợt %d" % game.wave, 20))
+			items.append(_label("Kỷ lục mới!" if new else "Kỷ lục: đợt %d" % game.old_best, 17, YELLOW if new else CREAM))
+		else:
+			items.append(_label("Trụ được tới đợt %d/%d" % [game.wave, game.total_waves()], 17))
 		main = _button("Chơi lại", _replay, true)
 		items.append(main)
 		items.append(_button(_upgrade_text(), func(): _pick_heroes(game.level)))
@@ -685,15 +896,17 @@ class MiniMap extends Control:
 			draw_circle(p, w / 2.0, col)
 
 
-## Hàng 3 ngôi sao; sao chưa đạt chỉ có viền.
+## Hàng 3 ngôi sao; sao chưa đạt chỉ có viền, màn đã thắng ở mức Khó thì sao màu đỏ cam.
 class Stars extends Control:
 	var n := 0
 	var r := 14.0
+	var hard := false
 
-	static func make(count: int, radius: float) -> Stars:
+	static func make(count: int, radius: float, red := false) -> Stars:
 		var s := Stars.new()
 		s.n = count
 		s.r = radius
+		s.hard = red
 		s.custom_minimum_size = Vector2(radius * 8.0, radius * 2.3)
 		s.size_flags_horizontal = SIZE_SHRINK_CENTER
 		s.mouse_filter = MOUSE_FILTER_IGNORE
@@ -706,6 +919,6 @@ class Stars extends Control:
 			var pts := PackedVector2Array()
 			for k in 10:
 				pts.append(c + Vector2.from_angle(-PI / 2 + k * PI / 5) * (r * 0.46 if k % 2 else r))
-			draw_colored_polygon(pts, Color("#ffd24a") if i < n else Color("#3a2c1c"))
+			draw_colored_polygon(pts, (HARD if hard else Color("#ffd24a")) if i < n else Color("#3a2c1c"))
 			pts.append(pts[0])
 			draw_polyline(pts, Color("#fff0b8") if i < n else Color("#a08a60"), 1.6, true)

@@ -3,6 +3,7 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/tune_levels.gd -- 0 1 2 > log.txt      (số thứ tự màn, từ 0)
 ##   python tools/make_levels.py --hp log.txt                                               (ghi kết quả vào dữ liệu)
 ## Thêm chữ "xem" để chỉ chơi thử với độ trâu đang có, không chỉnh.
+## Thêm "xem kho" để thử mức Khó, "xem vo_tan" để xem trụ được tới đợt mấy; hai kiểu này tính là tướng đã nâng gần hết.
 
 const Levels = preload("res://scripts/levels.gd")
 const Heroes = preload("res://scripts/heroes.gd")
@@ -11,6 +12,7 @@ const SEEDS := 6
 var game
 var todo: Array = []
 var only_look := false
+var mode := ""
 var frame := 0
 
 
@@ -19,6 +21,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "xem":
 			only_look = true
+		elif a == "kho" or a == "vo_tan":
+			mode = "hard" if a == "kho" else "endless"
 		else:
 			todo.append(int(a))
 	game = load("res://scenes/main.tscn").instantiate()
@@ -48,8 +52,17 @@ func _goal(i: int) -> float:
 func _tune(i: int) -> void:
 	var m: Dictionary = game.map
 	# người chơi tới màn này thường có khoảng 2,5 sao mỗi màn trước đó, chia đều cho hai tướng
-	game.save.stars = {"__thu": roundi(i * 2.5)}
-	game.save.ranks = Heroes.spread(game.save.heroes, roundi(i * 2.5))
+	var points := roundi(i * 2.5) if mode == "" else 80
+	game.save.stars = {"__thu": points}
+	game.save.ranks = Heroes.spread(game.save.heroes, points)
+	game.mode = mode
+	if mode == "endless":
+		var far := []
+		for sd in SEEDS:
+			_play(sd)
+			far.append(game.wave)
+		print("XEM %s man=%d vo_tan co_san=%d tru_toi=%s" % [m.id, i + 1, m.waves.size(), far])
+		return
 	if only_look:
 		var r := _score(10)
 		print("XEM %s man=%d hp=%.2f thang=%d/%d mang=%.0f%% guc=%.1f" % [m.id, i + 1, m.hp, r.wins, SEEDS, r.left * 100.0, r.falls])

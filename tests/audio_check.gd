@@ -12,9 +12,11 @@ const USED := ["arrow", "hit_flesh", "hit_armor", "mage_cast", "crystal_hit", "c
 
 var game
 var start := 0
+var errors := preload("res://tests/error_count.gd").new()
 
 
 func _initialize() -> void:
+	OS.add_logger(errors)
 	load("res://scripts/save.gd").enabled = false
 	start = Time.get_ticks_msec()
 	game = load("res://scenes/main.tscn").instantiate()
@@ -22,6 +24,11 @@ func _initialize() -> void:
 
 
 func _process(_delta: float) -> bool:
+	# phải đứng đầu: lỗi script ở dưới cắt ngang hàm thì vẫn hết giờ được
+	if Time.get_ticks_msec() - start > (10000 if errors.n > 0 else 60000):
+		print("AUDIO_TIMEOUT")
+		quit(1)
+		return true
 	var s = game.sfx
 	if s != null and game.menus != null and not game.loading and s._track != "":
 		var missing := USED.filter(func(n): return not s.sounds.has(n))
@@ -39,10 +46,6 @@ func _process(_delta: float) -> bool:
 			Time.get_ticks_msec() - start, s.sounds.size(), files, music_ok, missing])
 		for n in USED:
 			s.play(n, 0.0)
-		quit(0 if missing.is_empty() and music_ok else 1)
-		return true
-	if Time.get_ticks_msec() - start > 60000:
-		print("AUDIO_TIMEOUT")
-		quit(1)
+		quit(0 if missing.is_empty() and music_ok and errors.n == 0 else 1)
 		return true
 	return false

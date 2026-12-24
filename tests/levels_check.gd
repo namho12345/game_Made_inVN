@@ -12,9 +12,11 @@ var game
 var frame := 0
 var lv := 0
 var fails := 0
+var errors := preload("res://tests/error_count.gd").new()
 
 
 func _initialize() -> void:
+	OS.add_logger(errors)
 	Save.enabled = false
 	_saves()
 	game = load("res://scenes/main.tscn").instantiate()
@@ -29,11 +31,17 @@ func _check(ok: bool, what: String) -> void:
 
 func _process(_d: float) -> bool:
 	if game.menus == null or game.loading:
+		# lỗi ngay lúc dựng thì game không bao giờ sẵn sàng: báo hỏng luôn, đừng treo
+		if frame == 0 and Time.get_ticks_msec() > (10000 if errors.n > 0 else 60000):
+			print("HỎNG: game không dựng xong, có %d lỗi" % errors.n)
+			quit(1)
+			return true
 		return false
 	frame += 1
 	if frame == 1:
 		if lv == Levels.count():
 			_screens()
+			_check(errors.n == 0, "có %d lỗi script" % errors.n)
 			print("LEVELS_DONE so_man=%d fails=%d" % [lv, fails])
 			quit(1 if fails > 0 else 0)
 			return true
@@ -125,12 +133,19 @@ func _saves() -> void:
 	_check(s.stars_of(9) == 3 and s.stars_of(19) == 2 and s.stars_of(29) == 0, "file lưu cũ phải giữ được sao")
 	_check(s.open_count() == 21, "file lưu cũ phải mở tới màn 21")
 	_check(s.heroes == ["phong", "nguyet"] and s.total_stars() == 5, "file lưu cũ chưa có tướng thì dùng hai tướng đầu")
+	_check(s.taught and s.hard.is_empty() and s.best_of(9) == 0 and s.modes_open(9) and not s.modes_open(29), "file lưu cũ: khỏi dạy lại, màn đã thắng thì mở mức Khó")
+	s.win_hard(9)
+	s.add_best(9, 14)
+	s.add_best(9, 12)
+	s.meet("orc")
+	s.full = true
 	s.heroes = ["nguyet", "phong"]
 	s.last_level = 4
 	s.add_stars(4, 2)
 	s.add_stars(4, 1)
 	var again = Save.new()
 	_check(again.stars_of(4) == 2 and again.stars_of(9) == 3 and again.last_level == 4 and again.heroes == ["nguyet", "phong"], "lưu rồi đọc lại phải y nguyên")
+	_check(again.hard_won(9) and not again.hard_won(4) and again.best_of(9) == 14 and again.seen.has("orc") and again.full, "mức Khó, kỷ lục, sổ tay phải được lưu")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_FILE))
 	Save.enabled = false
-	_check(Save.new().open_count() == 1, "người chơi mới chỉ mở màn 1")
+	_check(Save.new().open_count() == 1 and not Save.new().taught, "người chơi mới chỉ mở màn 1 và được dạy")
