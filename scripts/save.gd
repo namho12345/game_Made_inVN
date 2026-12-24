@@ -9,6 +9,8 @@ static var path := "user://save.cfg"
 ## Mã màn -> số sao cao nhất.
 var stars := {}
 var last_level := 0
+## Mã tướng -> bậc ba kỹ năng. Điểm còn lại không ghi vào tệp mà tính từ số sao, nên không cày lại màn cũ để lấy thêm được.
+var ranks := {}
 ## Hai tướng chọn gần nhất.
 var heroes := ["phong", "nguyet"]
 var sfx_vol := 0.8
@@ -18,6 +20,16 @@ var shake := true
 static var enabled := true
 ## Chạy game kèm "-- --mo-het": mở mọi bản đồ và tướng để xem thử, không ghi đè tiến trình.
 var trial := OS.get_cmdline_user_args().has("--mo-het")
+## Thêm "--nhieu-vang": ván nào cũng có sẵn nhiều vàng để thử tháp. "--man=10": mở game là vào thẳng màn 10.
+var rich := trial and OS.get_cmdline_user_args().has("--nhieu-vang")
+
+
+## Màn (từ 0) cần vào thẳng khi chơi thử, -1 nếu không có.
+func jump_to() -> int:
+	for a in OS.get_cmdline_user_args():
+		if trial and a.begins_with("--man="):
+			return clampi(int(a.get_slice("=", 1)), 1, Levels.count()) - 1
+	return -1
 
 
 func _init() -> void:
@@ -42,6 +54,13 @@ func _init() -> void:
 	var hs = c.get_value("tien_trinh", "tuong", heroes)
 	if hs is Array:
 		heroes = Heroes.clean_pick(hs, total_stars())
+	var rk = c.get_value("tien_trinh", "ky_nang", {})
+	if rk is Dictionary:
+		for id in rk:
+			if Heroes.HEROES.has(id) and rk[id] is Array and rk[id].size() == 3:
+				ranks[id] = range(3).map(func(i): return clampi(int(rk[id][i]), 1 if i == 0 else 0, Heroes.SKILL_MAX))
+	if points() < 0:
+		ranks = {}   # tệp hỏng hoặc bị sửa tay: trả lại hết điểm
 	sfx_vol = clampf(float(c.get_value("cai_dat", "am_thanh", sfx_vol)), 0.0, 1.0)
 	music_vol = clampf(float(c.get_value("cai_dat", "nhac_nen", music_vol)), 0.0, 1.0)
 	shake = bool(c.get_value("cai_dat", "rung_man_hinh", shake))
@@ -54,6 +73,7 @@ func store() -> void:
 	c.set_value("tien_trinh", "sao", stars)
 	c.set_value("tien_trinh", "man_gan_nhat", Levels.get_level(last_level).id)
 	c.set_value("tien_trinh", "tuong", heroes)
+	c.set_value("tien_trinh", "ky_nang", ranks)
 	c.set_value("cai_dat", "am_thanh", sfx_vol)
 	c.set_value("cai_dat", "nhac_nen", music_vol)
 	c.set_value("cai_dat", "rung_man_hinh", shake)
@@ -80,6 +100,42 @@ func unlocked(i: int) -> bool:
 	return i < open_count()
 
 
-func add_stars(i: int, n: int) -> void:
+## Ghi kết quả thắng màn. Trả về số sao mới, cũng là số điểm kỹ năng vừa nhận.
+func add_stars(i: int, n: int) -> int:
+	var more := maxi(0, n - stars_of(i))
 	stars[Levels.get_level(i).id] = maxi(stars_of(i), n)
+	store()
+	return more
+
+
+# ---------------------------------------------------------------- kỹ năng tướng
+
+func ranks_of(id: String) -> Array:
+	return ranks.get(id, [1, 0, 0]).duplicate()
+
+
+## Điểm kỹ năng chưa dùng.
+func points() -> int:
+	return total_stars() - ranks.values().reduce(func(a, r): return a + Heroes.cost(r), 0)
+
+
+func can_raise(id: String, i: int) -> bool:
+	var r: int = ranks_of(id)[i]
+	return Heroes.unlocked(id, total_stars()) and r < Heroes.SKILL_MAX and points() >= r + 1
+
+
+## Nâng kỹ năng thứ i của tướng lên một bậc.
+func raise_skill(id: String, i: int) -> bool:
+	if not can_raise(id, i):
+		return false
+	var r := ranks_of(id)
+	r[i] += 1
+	ranks[id] = r
+	store()
+	return true
+
+
+## Trả lại toàn bộ điểm đã dùng cho một tướng.
+func reset_skills(id: String) -> void:
+	ranks.erase(id)
 	store()

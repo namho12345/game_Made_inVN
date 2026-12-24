@@ -77,8 +77,6 @@ func _draw() -> void:
 			_bubble(P, f, g.scr(at, sp.up), sp.text, clampf(sp.life / 0.3, 0.0, 1.0))
 		_menu(P, f)
 		_hint(P, f)
-		if g.skill_panel != null:
-			_skill_panel(P, f, g.skill_panel)
 	P.reset()
 
 
@@ -281,7 +279,6 @@ func _abilities(P, f: Font) -> void:
 			P.rect(Rect2(c.x - 21, c.y + 36, 42 * h.xp_progress(), 2), Color("#7fd0ff"))
 			P.circle(c + Vector2(20, -19), 9.0, Color("#123247"))
 			P.text(f, str(h.level), c + Vector2(20, -19), 12, Color("#bfe8ff"), "center")
-			_skill_tab(P, f, h)
 		if g.mouse.distance_to(c) < 27.0:
 			tip_x = c.x
 			match id:
@@ -295,81 +292,8 @@ func _abilities(P, f: Font) -> void:
 				_:
 					tip = "Dân quân: 2 người chặn đường 15 giây"
 			tip += " (phím %d)" % (i + 1)
-	if g.skill_panel == null and tip != "":
-		_tip(P, f, Vector2(maxf(14.0, tip_x - 28.0), 492), tip)
-
-
-## Nút nhỏ trên chân dung: có điểm thì sáng và ghi số điểm, không thì chỉ là nút xem chiêu.
-func _skill_tab(P, f: Font, h) -> void:
-	var q: Rect2 = game.skill_tab(h).grow_individual(0, -4, 0, -4)
-	var hot: bool = game.skill_tab(h).has_point(game.mouse) or game.skill_panel == h
-	var on: bool = h.points > 0
-	P.lit = false
-	if on:
-		_pill(P, q.grow(3.0 + 1.5 * absf(sin(Time.get_ticks_msec() * 0.004))), Color(0.45, 0.9, 1.0, 0.35))
-	_pill(P, q, GOLD if hot else (Color("#bfeaff") if on else Color("#8a6a3a")))
-	_pill(P, q.grow(-2.0), Color("#17618c") if on else Color("#2b1d10"))
-	P.lit = true
-	P.text(f, "Nâng chiêu +%d" % h.points if on else "Xem chiêu", q.get_center(), 13, Color.WHITE if on else CREAM, "center")
-
-
-## Hình viên thuốc: hai nửa tròn và một khúc giữa.
-func _pill(P, q: Rect2, c: Color) -> void:
-	var r := q.size.y / 2.0
-	P.circle(q.position + Vector2(r, r), r, c)
-	P.circle(q.end - Vector2(r, r), r, c)
-	P.rect(Rect2(q.position.x + r, q.position.y, q.size.x - r * 2.0, q.size.y), c)
-
-
-## Bảng nâng chiêu: ba dòng, bấm vào dòng nào thì dùng một điểm cho chiêu đó.
-func _skill_panel(P, f: Font, h) -> void:
-	var g = game
-	var rows: Array = g.skill_rows()
-	var top: float = rows[0].position.y - 34.0
-	P.box(panel_sb, Rect2(10, top, 334, 190.0 + 6.0))
-	P.text(f, "Chiêu của %s" % h.hdef.name, Vector2(22, top + 17), 15, YELLOW)
-	var note := "Còn %d điểm" % h.points if h.points > 0 else ("Đã đạt cấp cao nhất" if h.level >= Heroes.MAX_LEVEL else "Lên cấp để có điểm")
-	P.text(f, note, Vector2(332, top + 17), 13, Color("#9fe0ff") if h.points > 0 else CREAM, "right")
-	for i in 3:
-		var s: Dictionary = h.hdef.skills[i]
-		var n: int = h.ranks[i]
-		var q: Rect2 = rows[i]
-		var can: bool = h.points > 0 and n < Heroes.SKILL_MAX
-		var hot: bool = q.has_point(g.mouse)
-		P.lit = false
-		P.rect(q, Color(0.36, 0.25, 0.13, 0.95) if hot and can else Color(0.2, 0.13, 0.07, 0.95))
-		P.rect_line(q, Color("#7fd0ff") if can else Color("#6a5232"), 1.4)
-		P.circle(q.position + Vector2(25, 25), 18.0, Color("#3d2814"))
-		P.lit = true
-		SkillIcons.draw(P, s.id, q.position + Vector2(25, 25), 1.05)
-		P.text(f, s.name, q.position + Vector2(50, 15), 14, Color.WHITE)
-		var w := f.get_string_size(s.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		for k in Heroes.SKILL_MAX:
-			P.circle_o(q.position + Vector2(62 + w + k * 13.0, 15), 4.2, GOLD if k < n else Color("#4a3722"), 1.2)
-		# đang rê vào dòng nâng được thì cho xem con số của bậc kế tiếp
-		var r := n + 1 if n == 0 or (hot and can) else n
-		var lines := _wrap(f, Heroes.info(s, r), 218.0, 11)
-		for k in lines.size():
-			P.text(f, lines[k], q.position + Vector2(50, (34.0 if lines.size() == 1 else 29.0) + k * 13.0), 11, Color("#a9ecff") if r > n else CREAM)
-		var bc := q.position + Vector2(294, 25)
-		if n >= Heroes.SKILL_MAX:
-			P.text(f, "Tối đa", bc, 11, GOLD, "center")
-		else:
-			P.circle(bc, 15.0, Color("#1f7fb4") if can else Color("#3a3129"))
-			P.line(bc + Vector2(-6, 0), bc + Vector2(6, 0), Color.WHITE if can else Color("#8a7f70"), 3.0)
-			P.line(bc + Vector2(0, -6), bc + Vector2(0, 6), Color.WHITE if can else Color("#8a7f70"), 3.0)
-
-
-## Ngắt câu thành các dòng không dài quá w.
-func _wrap(f: Font, s: String, w: float, size: int) -> Array:
-	var out := [""]
-	for word in s.split(" "):
-		var t: String = (out[-1] + " " + word).strip_edges()
-		if f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > w and out[-1] != "":
-			out.append(word)
-		else:
-			out[-1] = t
-	return out
+	if tip != "":
+		_tip(P, f, Vector2(maxf(14.0, tip_x - 28.0), 530), tip)
 
 
 ## Dòng hướng dẫn ở đáy màn hình, chỉ hiện khi cần.

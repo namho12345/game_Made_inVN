@@ -1,14 +1,15 @@
 extends RefCounted
 ## Năm tướng và mười lăm chiêu. Mỗi ván người chơi mang PICK tướng ra trận.
-## Lên một cấp được một điểm kỹ năng; đủ cấp chỉ có 6 điểm cho 8 bậc nên phải chọn chiêu mà nâng.
+## Kỹ năng nâng ngoài trận: mỗi ngôi sao mới giành được là một điểm, lên bậc n tốn n điểm (xem save.gd).
+## Trong trận tướng vẫn lên cấp nhưng chỉ tăng máu, giáp, sát thương.
 ## Luật của từng chiêu nằm ở unit.gd, ở đây chỉ có con số và lời mô tả.
 
 const PICK := 2
 const MAX_LEVEL := 7
-const SKILL_MAX := 3
+const SKILL_MAX := 5
 ## Kinh nghiệm cần để đạt cấp 1, 2, 3...
 const XP := [0, 45, 130, 290, 540, 880, 1300]
-## Màn ngắn thì lên cấp nhanh hơn, để ván nào cũng kịp dùng điểm kỹ năng: hệ số = XP_GOAL / tổng vàng của mọi quái trong màn.
+## Màn ngắn thì lên cấp nhanh hơn, để ván nào tướng cũng kịp mạnh lên: hệ số = XP_GOAL / tổng vàng của mọi quái trong màn.
 const XP_GOAL := 3750.0
 const XP_MUL_MAX := 3.0
 ## Tướng đứng trong tầm này khi quái gục cũng được chia kinh nghiệm.
@@ -18,7 +19,8 @@ const ORDER := ["phong", "nguyet", "son", "van", "hac"]
 
 ## [số đầu, thêm mỗi cấp]: hp, armor. dmg / dmg_up: [thấp, cao]. range > 0 = đánh xa.
 ## hold: số quái giữ chân cùng lúc. reach: quái vào gần chỗ đứng bao nhiêu thì tướng xông ra.
-## skills[0] là chiêu bấm nút (cd = hồi chiêu, aim > 0 = phải chọn chỗ, là bán kính), hai chiêu sau tự có tác dụng.
+## skills[0] là kỹ năng chủ động (cd = hồi chiêu, aim > 0 = phải chọn chỗ, là bán kính), hai kỹ năng sau là bị động.
+## Mỗi dãy số có SKILL_MAX giá trị, mỗi bậc một giá trị. show: các dãy điền lần lượt vào info (không ghi thì chỉ val).
 const HEROES := {
 	"phong": {
 		"name": "Vân Phong", "role": "Đại đao", "desc": "Cân bằng, chém được cả đám.",
@@ -26,9 +28,9 @@ const HEROES := {
 		"hp": [140.0, 25.0], "armor": [0.1, 0.03], "dmg": [9, 15], "dmg_up": [3, 4], "dtype": "phys",
 		"spd": 110.0, "rate": 0.8, "range": 0.0, "hold": 3, "reach": 75.0,
 		"skills": [
-			{"id": "whirl", "name": "Xoay Đao", "cd": 18.0, "aim": 0.0, "r": 72.0, "val": [40, 70, 105], "info": "Chém mọi quái đứng quanh, %d sát thương"},
-			{"id": "cleave", "name": "Đao Phong", "val": [50, 80, 120], "info": "Nhát thứ tư quét cả đám, mạnh %d%%"},
-			{"id": "vigor", "name": "Giáp Rồng", "val": [40, 80, 130], "info": "Thêm %d máu và cứng cáp hơn"},
+			{"id": "whirl", "name": "Xoay Đao", "cd": 18.0, "aim": 0.0, "r": 72.0, "val": [40, 56, 76, 98, 124], "info": "Chém mọi quái đứng quanh, %d sát thương"},
+			{"id": "cleave", "name": "Đao Phong", "val": [50, 68, 88, 110, 135], "info": "Nhát thứ tư quét cả đám, mạnh %d%%"},
+			{"id": "vigor", "name": "Giáp Rồng", "val": [40, 65, 95, 125, 160], "armor": [3, 6, 9, 12, 15], "show": ["val", "armor"], "info": "Thêm %s máu và %s%% giáp"},
 		],
 	},
 	"nguyet": {
@@ -37,9 +39,9 @@ const HEROES := {
 		"hp": [85.0, 14.0], "armor": [0.0, 0.02], "dmg": [8, 13], "dmg_up": [2, 4], "dtype": "phys",
 		"spd": 115.0, "rate": 0.9, "range": 165.0, "hold": 1, "reach": 0.0,
 		"skills": [
-			{"id": "rain", "name": "Mưa Tên", "cd": 20.0, "aim": 62.0, "val": [13, 20, 29], "info": "Trút 20 mũi tên xuống một vùng, mỗi mũi %d sát thương"},
-			{"id": "pierce", "name": "Tên Phá Giáp", "val": [35, 65, 95], "info": "Tên bỏ qua %d%% giáp của quái"},
-			{"id": "eagle", "name": "Mắt Ưng", "val": [15, 28, 40], "info": "Tầm bắn xa hơn, %d%% cơ hội gây gấp đôi"},
+			{"id": "rain", "name": "Mưa Tên", "cd": 20.0, "aim": 62.0, "val": [13, 17, 21, 26, 32], "info": "Trút 20 mũi tên xuống một vùng, mỗi mũi %d sát thương"},
+			{"id": "pierce", "name": "Tên Phá Giáp", "val": [30, 47, 63, 78, 92], "info": "Tên bỏ qua %d%% giáp của quái"},
+			{"id": "eagle", "name": "Mắt Ưng", "val": [14, 20, 27, 34, 42], "reach": [10, 18, 26, 34, 42], "show": ["val", "reach"], "info": "%s%% cơ hội gây gấp đôi, tầm bắn xa thêm %s"},
 		],
 	},
 	"son": {
@@ -48,9 +50,9 @@ const HEROES := {
 		"hp": [220.0, 36.0], "armor": [0.22, 0.03], "dmg": [8, 12], "dmg_up": [2, 3], "dtype": "phys",
 		"spd": 88.0, "rate": 1.1, "range": 0.0, "hold": 4, "reach": 70.0,
 		"skills": [
-			{"id": "quake", "name": "Nện Đất", "cd": 20.0, "aim": 0.0, "r": 85.0, "val": [25, 45, 70], "stun": [1.2, 1.8, 2.4], "info": "%d sát thương và làm choáng quái xung quanh"},
-			{"id": "thorns", "name": "Khiên Gai", "val": [5, 10, 16], "info": "Quái đánh vào bị dội lại %d sát thương"},
-			{"id": "wall", "name": "Thành Đồng", "val": [4, 7, 11], "info": "Chặn thêm quái, đang đánh vẫn hồi %d máu mỗi giây"},
+			{"id": "quake", "name": "Nện Đất", "cd": 20.0, "aim": 0.0, "r": 85.0, "val": [25, 36, 48, 62, 80], "stun": [1.2, 1.5, 1.8, 2.1, 2.5], "show": ["val", "stun"], "info": "%s sát thương và làm choáng quái xung quanh %s giây"},
+			{"id": "thorns", "name": "Khiên Gai", "val": [5, 8, 11, 14, 18], "armor": [3, 5, 7, 9, 11], "show": ["val", "armor"], "info": "Quái đánh vào bị dội lại %s sát thương, thêm %s%% giáp"},
+			{"id": "wall", "name": "Thành Đồng", "val": [4, 5.5, 7, 9, 12], "hold": [1, 1, 2, 2, 3], "show": ["hold", "val"], "info": "Giữ chân thêm %s quái, đang đánh vẫn hồi %s máu mỗi giây"},
 		],
 	},
 	"van": {
@@ -59,9 +61,9 @@ const HEROES := {
 		"hp": [90.0, 15.0], "armor": [0.0, 0.02], "dmg": [10, 16], "dmg_up": [3, 5], "dtype": "magic",
 		"spd": 98.0, "rate": 1.25, "range": 145.0, "hold": 1, "reach": 0.0,
 		"skills": [
-			{"id": "frost", "name": "Băng Phong", "cd": 22.0, "aim": 75.0, "val": [25, 45, 75], "stun": [1.0, 1.5, 2.0], "info": "Đóng băng một vùng, %d sát thương rồi làm chậm"},
-			{"id": "spring", "name": "Suối Lành", "val": [10, 18, 28], "info": "Cứ 3 giây hồi %d máu cho lính và tướng ở gần"},
-			{"id": "arc", "name": "Tia Lan", "val": [1, 2, 3], "info": "Tia phép nảy thêm sang %d con quái"},
+			{"id": "frost", "name": "Băng Phong", "cd": 22.0, "aim": 75.0, "val": [25, 37, 51, 66, 85], "stun": [1.0, 1.2, 1.5, 1.8, 2.1], "show": ["stun", "val"], "info": "Đóng băng một vùng %s giây, %s sát thương rồi làm chậm"},
+			{"id": "spring", "name": "Suối Lành", "val": [10, 14, 19, 24, 31], "info": "Cứ 3 giây hồi %d máu cho lính và tướng ở gần"},
+			{"id": "arc", "name": "Tia Lan", "val": [1, 1, 2, 2, 3], "keep": [50, 70, 70, 85, 85], "show": ["val", "keep"], "info": "Tia phép nảy thêm sang %s con quái, giữ %s%% sức mạnh"},
 		],
 	},
 	"hac": {
@@ -70,17 +72,48 @@ const HEROES := {
 		"hp": [105.0, 16.0], "armor": [0.0, 0.02], "dmg": [7, 11], "dmg_up": [2, 3], "dtype": "phys",
 		"spd": 150.0, "rate": 0.45, "range": 0.0, "hold": 1, "reach": 100.0,
 		"skills": [
-			{"id": "dash", "name": "Lướt Bóng", "cd": 16.0, "aim": 0.0, "r": 170.0, "val": [40, 62, 90], "hits": [4, 6, 8], "info": "Lướt chém từng con quái gần đó, mỗi con %d sát thương"},
-			{"id": "evade", "name": "Thân Pháp", "val": [20, 35, 50], "info": "Né %d%% đòn đánh"},
-			{"id": "crit", "name": "Tử Huyệt", "val": [15, 25, 36], "info": "%d%% cơ hội gây gấp 2,5 lần"},
+			{"id": "dash", "name": "Lướt Bóng", "cd": 16.0, "aim": 0.0, "r": 170.0, "val": [40, 51, 64, 78, 95], "hits": [4, 5, 6, 7, 8], "show": ["hits", "val"], "info": "Lướt chém %s con quái gần đó, mỗi con %s sát thương"},
+			{"id": "evade", "name": "Thân Pháp", "val": [18, 26, 34, 42, 50], "info": "Né %d%% đòn đánh"},
+			{"id": "crit", "name": "Tử Huyệt", "val": [14, 20, 26, 32, 39], "info": "%d%% cơ hội gây gấp 2,5 lần"},
 		],
 	},
 }
 
 
-## Lời mô tả chiêu ở bậc r (1–3).
+## Lời mô tả kỹ năng ở bậc r (từ 1 tới SKILL_MAX).
 static func info(s: Dictionary, r: int) -> String:
-	return s.info % s.val[clampi(r, 1, SKILL_MAX) - 1]
+	var i := clampi(r, 1, SKILL_MAX) - 1
+	var out := []
+	for key in s.get("show", ["val"]):
+		var x = s[key][i]
+		out.append(str(x).replace(".", ",") if x is float and x != floorf(x) else str(int(x)))
+	return s.info.replace("%d", "%s") % out
+
+
+## Lên bậc r tốn r điểm. Kỹ năng chủ động có sẵn bậc 1 nên không mất điểm cho bậc đó.
+static func cost(ranks: Array) -> int:
+	var sum := -1
+	for r in ranks:
+		sum += r * (r + 1) / 2
+	return sum
+
+
+## Chia `points` điểm cho các tướng trong `ids` như người chơi bình thường: luôn nâng bậc rẻ nhất trước. Dùng cho bot và bài thử.
+static func spread(ids: Array, points: int) -> Dictionary:
+	var out := {}
+	for id in ids:
+		out[id] = [1, 0, 0]
+	while true:
+		var best := [SKILL_MAX, "", 0]
+		for i in 3:
+			for id in ids:
+				if out[id][i] < best[0]:
+					best = [out[id][i], id, i]
+		if best[1] == "" or best[0] + 1 > points:
+			return out
+		points -= best[0] + 1
+		out[best[1]][best[2]] += 1
+	return out
 
 
 static func unlocked(id: String, stars: int) -> bool:

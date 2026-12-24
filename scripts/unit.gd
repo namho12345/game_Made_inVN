@@ -46,9 +46,8 @@ var xp := 0.0
 # ---- riêng cho tướng
 var hid := ""
 var hdef: Dictionary
-## Bậc của ba chiêu (0 = chưa học) và số điểm chưa dùng.
+## Bậc của ba kỹ năng (0 = chưa học), nâng ở ngoài trận.
 var ranks := [1, 0, 0]
-var points := 0
 var skill_cd := 0.0
 ## Bộ đếm để phần hình biết vừa ra chiêu.
 var skill_n := 0
@@ -92,6 +91,7 @@ func setup_hero(g, id: String, p: Vector2) -> void:
 	kind = "hero"
 	hid = id
 	hdef = Heroes.HEROES[id]
+	ranks = g.save.ranks_of(id)
 	position = p
 	home = p
 	r = 12.0
@@ -146,29 +146,13 @@ func _apply_hero_stats() -> void:
 	var L := level - 1
 	max_hp = hdef.hp[0] + L * hdef.hp[1] + val("vigor")
 	dmg = [hdef.dmg[0] + L * hdef.dmg_up[0], hdef.dmg[1] + L * hdef.dmg_up[1]]
-	armor = hdef.armor[0] + L * hdef.armor[1] + rank("vigor") * 0.05 + rank("thorns") * 0.03
+	armor = hdef.armor[0] + L * hdef.armor[1] + (val("vigor", "armor") + val("thorns", "armor")) / 100.0
 	rate = hdef.rate
-	range_a = hdef.range + rank("eagle") * 14.0
-	hold = hdef.hold + rank("wall")
+	range_a = hdef.range + val("eagle", "reach")
+	hold = hdef.hold + int(val("wall", "hold"))
 	crit = (val("eagle") + val("crit")) / 100.0
 	crit_x = 2.5 if hid == "hac" else 2.0
 	dodge = val("evade") / 100.0
-
-
-## Dùng một điểm để nâng chiêu thứ i. Trả về false nếu hết điểm hoặc chiêu đã tối đa.
-func learn(i: int) -> bool:
-	if points <= 0 or ranks[i] >= Heroes.SKILL_MAX:
-		return false
-	points -= 1
-	ranks[i] += 1
-	var old := max_hp
-	_apply_hero_stats()
-	if not dead:
-		hp += max_hp - old
-	game.fx.text(position, "%s bậc %d" % [hdef.skills[i].name, ranks[i]], Color("#9fe0ff"), 1.7)
-	game.fx.ring(position, 34.0, Color("#9fe0ff"), 0.5)
-	game.sfx.play("upgrade", 0.1, 0.0)
-	return true
 
 
 ## Tướng nhận kinh nghiệm khi quái gục gần mình, tự tay hạ thì được thêm.
@@ -178,11 +162,10 @@ func gain_xp(amount: float) -> void:
 	xp += amount
 	while level < Heroes.MAX_LEVEL and xp >= Heroes.XP[level]:
 		level += 1
-		points += 1
 		var old := max_hp
 		_apply_hero_stats()
 		hp += max_hp - old   # chỉ thêm phần máu mới, không đầy lại cả bình
-		game.fx.text(position, "LÊN CẤP %d! +1 điểm kỹ năng" % level, Color("#ffe07a"), 1.9)
+		game.fx.text(position, "LÊN CẤP %d!" % level, Color("#ffe07a"), 1.9)
 		game.fx.burst(position, Color("#ffe07a"), 20, 120.0, 0.6)
 		game.fx.ring(position, 46.0, Color("#ffe07a"), 0.6)
 		game.sfx.play("levelup", 0.2, 0.0)
@@ -343,7 +326,7 @@ func _shoot(e) -> void:
 	game.sfx.play("mage_cast" if magic else "arrow", 0.06, 0.12, -4.0)
 	game.projectiles.append({"k": "bolt" if magic else "arrow", "p": position, "lp": e.position, "h0": 0.62, "h1": e.up(), "tgt": e,
 		"spd": 380.0 if magic else 560.0, "dmg": _roll(e.position), "dtype": hdef.dtype, "gone": 0.0, "k01": 0.0,
-		"pierce": val("pierce") / 100.0, "by": self, "jump": int(val("arc"))})
+		"pierce": val("pierce") / 100.0, "by": self, "jump": int(val("arc")), "keep": val("arc", "keep") / 100.0})
 
 
 ## Mục tiêu của tướng đánh xa: con đang áp sát mình trước, rồi tới con gần thành nhất.

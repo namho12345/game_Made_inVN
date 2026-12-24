@@ -5,6 +5,7 @@ extends SceneTree
 ## Thêm chữ "xem" để chỉ chơi thử với độ trâu đang có, không chỉnh.
 
 const Levels = preload("res://scripts/levels.gd")
+const Heroes = preload("res://scripts/heroes.gd")
 const SEEDS := 6
 
 var game
@@ -46,12 +47,15 @@ func _goal(i: int) -> float:
 
 func _tune(i: int) -> void:
 	var m: Dictionary = game.map
-	if only_look or m.made >= 0:
+	# người chơi tới màn này thường có khoảng 2,5 sao mỗi màn trước đó, chia đều cho hai tướng
+	game.save.stars = {"__thu": roundi(i * 2.5)}
+	game.save.ranks = Heroes.spread(game.save.heroes, roundi(i * 2.5))
+	if only_look:
 		var r := _score(10)
 		print("XEM %s man=%d hp=%.2f thang=%d/%d mang=%.0f%% guc=%.1f" % [m.id, i + 1, m.hp, r.wins, SEEDS, r.left * 100.0, r.falls])
 		return
 	var lo := 0.45
-	var hi := 2.6
+	var hi := maxf(2.6, m.hp * 1.5)
 	var best := {}
 	for k in 7:
 		m.hp = snappedf((lo + hi) / 2.0 if k > 0 else m.hp, 0.01)
@@ -66,7 +70,8 @@ func _tune(i: int) -> void:
 			lo = m.hp
 		else:
 			hi = m.hp
-	print("HP %s %.2f man=%d thang=%d/%d mang=%.0f%% dich=%.0f%% guc=%.1f" % [m.id, best.hp, i + 1, best.wins, SEEDS, best.left * 100.0, _goal(i) * 100.0, best.falls])
+	# màn vẽ tay: tự chép số vào scripts/levels.gd, make_levels.py chỉ ghi màn sinh sẵn
+	print(("HP" if m.made < 0 else "TAY") + " %s %.2f man=%d thang=%d/%d mang=%.0f%% dich=%.0f%% guc=%.1f" % [m.id, best.hp, i + 1, best.wins, SEEDS, best.left * 100.0, _goal(i) * 100.0, best.falls])
 
 
 func _score(from: int) -> Dictionary:
@@ -113,10 +118,6 @@ func _play(sd: int) -> Dictionary:
 
 func _cast() -> void:
 	var g = game
-	for h in g.heroes:
-		for i in [0, 2, 1]:
-			if h.points > 0:
-				h.learn(i)
 	var best = null
 	for e in g.enemies:
 		if e.dead or e.flying or e.d < 60.0:

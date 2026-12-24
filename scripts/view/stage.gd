@@ -6,6 +6,7 @@ const Actor = preload("res://scripts/view/actor.gd")
 const Towers = preload("res://scripts/view/towers3d.gd")
 const Data = preload("res://scripts/data.gd")
 const Moves = preload("res://scripts/view/moves.gd")
+const Crew = preload("res://scripts/view/crew.gd")
 
 const DECALS := 24
 ## Vệt chém hiện sớm hơn lúc chạm từng này giây, để lưỡi vừa quét tới nơi thì chớp trắng.
@@ -490,22 +491,24 @@ func _sync_towers(dt: float) -> void:
 			_towers.erase(id)
 
 
+## Đầu gậy của pháp sư trong tháp: [toạ độ logic, độ cao so với mặt đất].
+func staff_tip(tw) -> Array:
+	var r = _towers.get(tw.get_instance_id())
+	if r == null or r.crew.is_empty():
+		return [tw.position, 2.15]
+	var tip: Vector3 = r.crew[0].slot_at(Crew.TIP)
+	var p := Vector2(tip.x, tip.z) / V.PX + V.CENTER
+	return [p, tip.y - game.view.ground(p)]
+
+
 func _make_tower(tw) -> Dictionary:
 	var L: int = tw.look()
 	var n := Towers.build(tw.kind, L)
 	add_child(n)
 	n.position = game.view.at(tw.position, 0.03)
 	var r := {"n": n, "look": L, "parts": n.get_meta("parts"), "crew": [], "yaw": PI / 2.0, "shot": tw.shot_at, "men": 0, "out": -10.0}
-	if tw.kind == "archer":
-		var spots: Array = [[Vector2(0, 0)], [Vector2(-0.2, 0.05), Vector2(0.2, -0.05)], [Vector2(-0.2, 0.06), Vector2(0.2, -0.06)],
-			[Vector2(-0.25, 0.16), Vector2(0.25, 0.16), Vector2(0, -0.12)], [Vector2(0, 0)]][L]
-		for s in spots:
-			var a = Actor.new()
-			n.add_child(a)
-			a.setup("bowman", Vector3(s.x, r.parts.deck + 0.04, s.y), 0.0)
-			a._born = 1.0
-			a.scl *= 1.6 if L == 4 else 1.2   # người gác chòi giữ dáng to hơn lính dưới đất một chút cho dễ nhìn
-			r.crew.append(a)
+	if tw.kind != "barracks":
+		Crew.make(tw.kind, L, n, r)
 	return r
 
 
@@ -524,9 +527,6 @@ func _animate(tw, r: Dictionary, dt: float) -> void:
 	var fired: bool = r.shot != tw.shot_at
 	r.shot = tw.shot_at
 	var P: Dictionary = r.parts
-	if fired:   # đạn rời tháp ngay lúc này, nòng phải gần đúng hướng rồi mới giật
-		r.yaw = lerp_angle(r.yaw, tw.angle, 0.7)
-	r.yaw = lerp_angle(r.yaw, tw.angle, 1.0 - exp(-dt * 12.0))
 	match tw.kind:
 		"archer":
 			# cả chòi ngả ngược hướng bắn; xạ thủ là con của chòi nên vẫn đứng yên trên sàn
@@ -551,26 +551,29 @@ func _animate(tw, r: Dictionary, dt: float) -> void:
 			var q: float = minf(1.0, (game.t - r.out) / 0.9)
 			P.flag.rotation.y = sin(q * TAU * 2.0) * (1.0 - q) * 0.9
 		"mage":
-			var burst := maxf(0.0, 1.0 - since * 3.0)
+			var burst := maxf(maxf(0.0, 1.0 - since * 3.0), Crew.mage(tw, r, dt, fired) * 0.6)
 			P.crystal.position.y = Towers.CRYSTAL[r.look] + sin(_t * 2.0 + tw.position.x) * 0.05
 			P.crystal.rotation.y += dt * (0.9 + burst * 9.0)
 			P.crystal.scale = Vector3.ONE * (1.0 + burst * 0.25)
 			P.orbit.rotation.y -= dt * (1.5 + burst * 6.0)
 			P.lamp.light_energy = 0.8 + 0.15 * sin(_t * 3.0) + burst * 2.6
 		"artillery":
+			var s := Crew.gun(tw, r, dt, fired, since)
 			P.turn.rotation.y = -r.yaw
-			var back := Vector2.from_angle(tw.angle) * _kick(since) * (-0.20 if P.has("gun") else -0.13)
+			P.rack.rotation.y = -r.yaw
+			var back := Vector2.from_angle(r.yaw) * _kick(since) * (-0.20 if P.has("gun") else -0.13)
 			P.turn.position = Vector3(back.x, P.turn.position.y, back.y)
 			P.turn.rotation.z = _kick(since) * 0.09
 			if P.has("arm"):
-				# vung cần thật nhanh, rồi kéo xuống nạp đá chậm rãi
+				# vung cần thật nhanh, thợ quay tời kéo xuống rồi người nạp mới đặt đá vào
 				var a := 0.42
 				if since < 0.16:
 					a = lerpf(0.42, -1.75, ease(since / 0.16, 2.0))
-				elif since < 1.5:
-					a = lerpf(-1.75, 0.42, smoothstep(0.35, 1.5, since))
+				elif s < 1.25:
+					a = lerpf(-1.75, 0.42, smoothstep(0.28, 1.25, s))
+					P.winch.rotation.z = smoothstep(0.28, 1.25, s) * TAU * 1.5
 				P.arm.rotation.z = a
-				P.ball.visible = since < 0.10 or since > 1.6
+				P.ball.visible = since < 0.05 or s >= Crew.STEPS.drop
 			elif P.has("gun"):
 				var kick := maxf(0.0, 1.0 - since * 2.2)
 				P.gun.position.x = -0.24 * kick
@@ -633,6 +636,8 @@ func _sync_shots(dt: float) -> void:
 					var k0: float = _lost[n.get_instance_id()]
 					h1 *= 1.0 - clampf((p.k01 - k0) / maxf(1.0 - k0, 0.01), 0.0, 1.0)
 			at.y = a0 + lerpf(p.h0, h1, p.k01) + arc
+			if p.has("lift"):
+				at += p.lift * pow(1.0 - p.k01, 2.0)
 		elif p.k == "meteor" or p.k == "lava":
 			at = game.meteor_at(p)
 		elif p.k == "rain":
@@ -702,7 +707,7 @@ func _sync_ground() -> void:
 			add.call(game.mouse_ground, R, 2.0, Color(1.0, 0.55, 0.2, 1.0) if game.ability == "meteor" else blue)
 		elif game.hero_sel != null:
 			add.call(game.mouse_ground, 14.0, 2.0, warm)
-		var h = game.hero_sel if game.hero_sel != null else game.skill_panel
+		var h = game.hero_sel
 		if h != null and not h.dead:
 			add.call(h.position, 21.0, 2.0, Color(1.0, 0.85, 0.3, 1.0))
 			if h.range_a > 0.0:
