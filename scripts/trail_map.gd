@@ -3,10 +3,12 @@ extends Control
 ## Số nút lấy theo số màn của vùng, tự rải đều dọc đường mòn.
 
 const Painter = preload("res://scripts/painter.gd")
+const Ink = preload("res://scripts/ink.gd")
+const Woodcut = preload("res://scripts/woodcut.gd")
+const Showcase = preload("res://scripts/showcase.gd")
 
 const WIDE := 640.0
 const TALL := 440.0
-const GOLD := Color("#d9b25a")
 
 ## Đường mòn của từng vùng (theo tỉ lệ khung), đi từ mép vào tới chỗ trùm ở điểm cuối. Vùng thêm sau này dùng lại từ đầu.
 const TRAILS := [
@@ -96,7 +98,61 @@ func point(d: float) -> Vector2:
 
 # ---------------------------------------------------------------- vẽ tranh
 
+## Tranh đã chụp sẵn, theo vùng, số nút và chỗ đang tới.
+static var _baked := {}
+static var _inks: ShaderMaterial
+## Bản này nằm trong khung chụp, chỉ để vẽ.
+var _raw := false
+
+func _key() -> String:
+	return "%d/%d/%d" % [theme_id, spots.size(), reached]
+
+
+func _ready() -> void:
+	if _raw or DisplayServer.get_name() == "headless":
+		return
+	if _inks == null:
+		_inks = Showcase.print_mat(BAKE, 0.0, 0.7)
+		_inks.set_shader_parameter("bite", 0.11)
+		_inks.set_shader_parameter("steps", 9.0)
+	material = _inks
+	if not _baked.has(_key()):
+		_bake()
+
+
+## Vẽ một lần vào khung riêng rồi giữ lại thành ảnh, để mực in (print.gdshader) đọc được cả bức.
+const BAKE := 2.0
+
+func _bake() -> void:
+	var sv := SubViewport.new()
+	sv.size = Vector2i(Vector2(WIDE, TALL) * BAKE)
+	sv.disable_3d = true
+	sv.msaa_2d = Viewport.MSAA_4X
+	sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var c = get_script().new()
+	c._raw = true
+	for k in ["theme_id", "line", "_run", "spots", "_marks", "reached"]:
+		c.set(k, get(k))
+	c.size = Vector2(WIDE, TALL)
+	c.scale = Vector2.ONE * BAKE
+	sv.add_child(c)
+	add_child(sv)
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	var im := sv.get_texture().get_image()
+	im.generate_mipmaps()
+	_baked[_key()] = ImageTexture.create_from_image(im)
+	sv.queue_free()
+	queue_redraw()
+
+
 func _draw() -> void:
+	if not _raw:
+		if _baked.has(_key()):
+			draw_texture_rect(_baked[_key()], Rect2(0, 0, WIDE, TALL), false)
+		else:
+			draw_rect(Rect2(0, 0, WIDE, TALL), TINT[theme_id % TINT.size()][0])
+		return
 	var P = Painter.new(self, 40 + theme_id)
 	P.lit = false
 	var T: Array = TINT[theme_id % TINT.size()]
@@ -152,24 +208,6 @@ func _draw() -> void:
 	if theme_id % TINT.size() == 3:   # sương trên mặt đầm
 		for i in 9:
 			P.poly(_blob(P, Vector2(P.rnd(0, WIDE), P.rnd(30, TALL)), P.rnd(70, 150), P.rnd(6, 13)), Color(0.8, 0.92, 0.85, 0.07))
-	_edge(P)
-
-
-## Khung tranh: tối dần ra mép, hai nẹp vàng, đinh ở bốn góc như bảng gỗ trong trận.
-func _edge(P) -> void:
-	var w := 34.0
-	var on := Color(0.05, 0.03, 0.01, 0.42 if theme_id != 2 else 0.2)
-	var off := Color(on, 0.0)
-	var o := [Vector2.ZERO, Vector2(WIDE, 0), Vector2(WIDE, TALL), Vector2(0, TALL)]
-	var i := [Vector2(w, w), Vector2(WIDE - w, w), Vector2(WIDE - w, TALL - w), Vector2(w, TALL - w)]
-	for k in 4:
-		var n := (k + 1) % 4
-		P.grad_quad(PackedVector2Array([o[k], o[n], i[n], i[k]]), PackedColorArray([on, on, off, off]))
-	P.rect_line(Rect2(1.5, 1.5, WIDE - 3.0, TALL - 3.0), GOLD, 3.0)
-	P.rect_line(Rect2(5.0, 5.0, WIDE - 10.0, TALL - 10.0), Color(0.2, 0.1, 0.02, 0.8), 1.2)
-	for c in [Vector2(6, 6), Vector2(WIDE - 6, 6), Vector2(WIDE - 6, TALL - 6), Vector2(6, TALL - 6)]:
-		P.poly(PackedVector2Array([c + Vector2(-6, 0), c + Vector2(0, -6), c + Vector2(6, 0), c + Vector2(0, 6)]), Color("#e8bd5a"))
-		P.flat_circle(c, 2.0, Color("#c5362a"))
 
 
 func _trail(P, T: Array) -> void:
@@ -534,25 +572,26 @@ class Stop extends Button:
 		P.lit = false
 		P.ellipse(c + Vector2(1.5, r * 0.55), r + 1.0, r * 0.72, Color(0, 0, 0, 0.35))
 		if boss:
-			var bone := Color("#f0dcb4") if not disabled else Color("#8d8578")
+			var bone := Color("#f0dcb4") if not disabled else Color("#b8a785")
 			for s in [-1.0, 1.0]:
-				P.poly(PackedVector2Array([c + Vector2(s * r * 0.5, -r * 0.82), c + Vector2(s * r * 0.98, -r * 1.02), c + Vector2(s * r * 1.02, -r * 1.36), c + Vector2(s * r * 1.3, -r * 0.86), c + Vector2(s * r * 0.92, -r * 0.4)]), bone)
-		P.lit = true
-		var rim := Color("#8a7f70") if disabled else (HARD if hard else Color("#e0b04a"))
-		var fill := Color("#4b443d")
+				var horn := PackedVector2Array([c + Vector2(s * r * 0.5, -r * 0.82), c + Vector2(s * r * 0.98, -r * 1.02), c + Vector2(s * r * 1.02, -r * 1.36), c + Vector2(s * r * 1.3, -r * 0.86), c + Vector2(s * r * 0.92, -r * 0.4)])
+				P.poly(horn, bone)
+				horn.append(horn[0])
+				P.polyline(horn, Woodcut.INK, 2.2)
+		var fill := Color("#b8a47c")
 		if not disabled:
-			fill = Color("#8e2a20") if boss else (Color("#f6e2a4") if next else Color("#5b3b21"))
-		P.circle(c, r, rim)
-		P.circle(c, r - 3.4, fill)
-		P.lit = false
+			fill = Woodcut.GOLD if next else (Color("#8a2418") if boss else (HARD if hard else Woodcut.RED))
+		P.flat_circle(c + Vector2(1.4, 1.2), r - 1.0, fill)
+		P.ring(c, r - 1.2, Color(Woodcut.INK, 0.6) if disabled else Woodcut.INK, 3.0)
+		if not disabled:
+			P.ring(c, r - 5.0, Color(Woodcut.CREAM, 0.7), 1.2)
 		if has_focus() or (hot and not next):
-			P.ring(c, r + 1.5, Color.WHITE, 2.4)
+			P.ring(c, r + 2.6, Color("#fff3c9"), 2.6)
+		P.reset()
 		if disabled:
 			_lock(P, c)
-		elif next and not boss:
-			_plain(str(num), c, 17, Color("#3a2410"))
 		else:
-			P.text(font_big, str(num), c, 21 if boss else 16, Color.WHITE, "center")
+			Ink.write(self, font_big, str(num), c, 23 if boss else 19, Woodcut.INK if next else Woodcut.CREAM, "center")
 		if stars > 0:
 			for i in 3:
 				var s := Vector2(c.x + (i - 1) * 13.0, c.y + r + 6.0)
@@ -563,10 +602,6 @@ class Stop extends Button:
 			P.poly(PackedVector2Array([Vector2(c.x - 9, y - 4), Vector2(c.x + 9, y - 4), Vector2(c.x, y + 9)]), Color("#22160d"))
 			P.poly(PackedVector2Array([Vector2(c.x - 6, y - 2), Vector2(c.x + 6, y - 2), Vector2(c.x, y + 6)]), Color("#ffe07a"))
 
-	func _plain(s: String, c: Vector2, fs: int, col: Color) -> void:
-		var w := font_big.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string(font_big, Vector2(c.x - w / 2.0, c.y + fs * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
-
 	func _star(P, c: Vector2, r: float, col: Color) -> void:
 		var pts := PackedVector2Array()
 		for k in 10:
@@ -574,7 +609,7 @@ class Stop extends Button:
 		P.poly(pts, col)
 
 	func _lock(P, c: Vector2) -> void:
-		var col := Color("#c9bfae")
+		var col := Color("#5d4a37")
 		P.ring(c + Vector2(0, -3), 4.4, col, 2.2, PI, TAU)
 		P.rect(Rect2(c.x - 6.5, c.y - 3, 13, 10), col)
-		P.flat_circle(c + Vector2(0, 1.5), 1.7, Color("#4b443d"))
+		P.flat_circle(c + Vector2(0, 1.5), 1.7, Color("#b8a47c"))

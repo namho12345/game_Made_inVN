@@ -3,6 +3,8 @@ extends Control
 
 const Data = preload("res://scripts/data.gd")
 const Painter = preload("res://scripts/painter.gd")
+const Woodcut = preload("res://scripts/woodcut.gd")
+const Ink = preload("res://scripts/ink.gd")
 
 const SECS := 3.5
 const H := 30.0
@@ -13,14 +15,13 @@ var _text := ""
 var _more := ""
 var _life := 0.0
 var _at := Rect2()
-var _sb := StyleBoxFlat.new()
+var _sb: Woodcut = Woodcut.make(Woodcut.SHEET, Woodcut.Paper, 15)
 
 
 func _ready() -> void:
 	size = Vector2(Data.W, Data.H)
 	mouse_filter = MOUSE_FILTER_IGNORE
-	_sb.set_border_width_all(2)
-	_sb.set_corner_radius_all(10)
+	texture_repeat = TEXTURE_REPEAT_ENABLED
 
 
 ## rows: các dòng của Feats.LIST vừa đạt.
@@ -43,7 +44,7 @@ func _process(delta: float) -> void:
 
 
 func _wide(s: String) -> float:
-	return game.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	return game.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 
 
 ## Chỗ đặt thông báo cỡ `want`: trong trận thì chọn chỗ đầu tiên không đụng ô xây, nút gọi đợt và thanh máu trùm.
@@ -96,13 +97,14 @@ func _draw() -> void:
 	var a := minf(clampf(_life / 0.4, 0.0, 1.0), clampf((SECS - _life) / 0.2, 0.0, 1.0))
 	var P = Painter.new(self)
 	P.lit = false
-	_sb.bg_color = Color(0.1, 0.063, 0.03, 0.95 * a)
-	_sb.border_color = Color(1.0, 0.82, 0.4, a)
+	_sb.fill = Color(Woodcut.SHEET, a)
+	_sb.ink = Color(Woodcut.INK, a)
 	P.box(_sb, _at)
 	medal(P, _at.position + Vector2(20, H / 2.0), 8.0, a)
-	P.text(game.font, _text, _at.position + Vector2(36, H / 2.0), 13, Color(1.0, 0.9, 0.63, a))
+	P.reset()
+	Ink.write(self, game.font, _text, _at.position + Vector2(36, H / 2.0), 16, Color(Woodcut.INK, a))
 	if _more != "":
-		P.text(game.font, _more, Vector2(_at.end.x - 12.0, _at.get_center().y), 13, Color(0.62, 0.88, 1.0, a), "right")
+		Ink.write(self, game.font, _more, Vector2(_at.end.x - 12.0, _at.get_center().y), 16, Color(Woodcut.BLUE, a), "right")
 
 
 ## Huy chương: hai dải băng và một đồng tròn có sao.

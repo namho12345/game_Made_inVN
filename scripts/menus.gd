@@ -1,5 +1,6 @@
 extends Control
-## Màn hình chính chia tab (trang chính, chọn màn, tướng, trụ, quái, thành tựu, cài đặt), và các bảng trong trận: tạm dừng, cài đặt, kết trận, chờ dựng bản đồ.
+## Các trang ngoài trận (trang chính, chọn màn, tướng, trụ, quái, thành tựu, cài đặt) và các bảng trong trận: tạm dừng, cài đặt, kết trận, chờ dựng bản đồ.
+## Kiểu tranh Đông Hồ: khung và nút ở woodcut.gd, nền và trang trí ở menu_art.gd, hình 3D in mộc bản ở showcase.gd.
 ## Dùng nút thật của Godot nên đi được bằng bàn phím và có viền khi chọn.
 
 const Data = preload("res://scripts/data.gd")
@@ -11,34 +12,58 @@ const TrailMap = preload("res://scripts/trail_map.gd")
 const Feats = preload("res://scripts/feats.gd")
 const Toast = preload("res://scripts/toast.gd")
 const Stats = preload("res://scripts/stats.gd")
+const Woodcut = preload("res://scripts/woodcut.gd")
+const Ink = preload("res://scripts/ink.gd")
+const Art = preload("res://scripts/menu_art.gd")
+const Showcase = preload("res://scripts/showcase.gd")
 
-const GOLD := Color("#d9b25a")
-const CREAM := Color("#f0e4c8")
-const YELLOW := Color("#ffe7a0")
-const DARK := Color("#1c120a")
-const HARD := Color("#ff7a4a")
+const INK := Woodcut.INK
+const SOFT := Woodcut.SOFT
+const RED := Woodcut.RED
+const GOLD := Woodcut.GOLD
+const BLUE := Woodcut.BLUE
+const GREEN := Woodcut.GREEN
+const CREAM := Woodcut.CREAM
+const HARD := Color("#c8442a")
+
+## Kiểu nút: màu nền, màu lúc trỏ vào, chất liệu, màu chữ.
+const LOOKS := {
+	"plank": [Woodcut.PLANK, Woodcut.PLANK_HOT, true, INK],
+	"red": [RED, Color("#cc4c33"), true, CREAM],
+	"gold": [GOLD, Color("#efbd52"), false, INK],
+	"sheet": [Woodcut.SHEET, Color("#fff6dc"), false, INK],
+}
+## Màu giấy nền của từng trang.
+const TINT := {"levels": Color("#c9b07a"), "heroes": Color("#dca84e"), "towers": Color("#9aa863"), "foes": Color("#5a7280"), "feats": Color("#b9583c"), "intro": Color("#c9b07a")}
 
 var game
 var _box: Control
 var _shade: ColorRect
+var _show: Showcase
 ## Đang ở màn hình nào: "menu", "levels", "heroes", "towers", "pause", "settings", "confirm", "foes", "feats", "intro", "end", "play", "loading".
 var page := "loading"
 ## Con quái đang xem trong sổ tay.
 var _foe := ""
-## Tướng đang xem chi tiết ở tab Tướng.
+## Tướng đang xem chi tiết ở trang Tướng.
 var _look := ""
-## Loại trụ đang xem ở tab Trụ.
+## Loại trụ đang xem ở trang Trụ, và dạng đang xem hình (0–2: cấp, 3–4: nhánh).
 var _tower := "archer"
-## Vừa bấm nâng cột thứ mấy (tab Tướng, tab Trụ), để dựng lại màn hình thì viền chọn vẫn nằm ở nút đó.
+## Vừa bấm nâng cột thứ mấy (trang Tướng, trang Trụ), để dựng lại màn hình thì viền chọn vẫn nằm ở nút đó.
 var _raised := -1
 var _region := -1
+## Vừa từ trang khác sang (chứ không phải dựng lại trang đang mở): chỉ lúc đó biển gỗ mới đung đưa.
+var _fresh := true
 var _info: VBoxContainer
 
 
 func _ready() -> void:
 	size = Vector2(Data.W, Data.H)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	texture_repeat = TEXTURE_REPEAT_ENABLED
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	theme = _make_theme()
+	_show = Showcase.new()
+	add_child(_show)
 	_shade = ColorRect.new()
 	_shade.set_anchors_preset(PRESET_FULL_RECT)
 	_shade.mouse_filter = MOUSE_FILTER_IGNORE
@@ -50,105 +75,157 @@ func _ready() -> void:
 	_loading("Đang tải...")
 
 
-func _sb(bg: Color, border: Color, w := 2, pad := 12) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.border_color = border
-	s.set_border_width_all(w)
-	s.set_corner_radius_all(10)
-	s.content_margin_left = pad + 6
-	s.content_margin_right = pad + 6
-	s.content_margin_top = pad - 2
-	s.content_margin_bottom = pad - 2
+## Viền chọn khi đi bằng bàn phím.
+func _focus_ring(shape := "") -> StyleBox:
+	var s = Woodcut.make(Color(0, 0, 0, 0))
+	s.shape = "ring"
+	s.ink = RED if shape == "" else Color("#fff3c9")
+	s.pen = 3.4
+	s.rough = 0.8
+	s.swell = 4.0
 	return s
 
 
 func _make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = game.font
-	t.default_font_size = 17
-	var focus := _sb(Color(0, 0, 0, 0), Color.WHITE, 3)
-	focus.draw_center = false
-	focus.set_expand_margin_all(3)
-	for cls in ["Button", "Primary"]:
-		var main: bool = cls == "Primary"
-		if main:
-			t.add_type(cls)
-			t.set_type_variation(cls, "Button")
-		t.set_stylebox("normal", cls, _sb(Color("#e0b04a") if main else Color(0.17, 0.11, 0.06, 0.95), Color("#fff0b8") if main else GOLD))
-		t.set_stylebox("hover", cls, _sb(Color("#f4cb68") if main else Color(0.29, 0.19, 0.1, 0.97), Color("#fff6d8")))
-		t.set_stylebox("pressed", cls, _sb(Color("#c4933d") if main else Color(0.1, 0.06, 0.03, 0.97), GOLD))
-		t.set_stylebox("disabled", cls, _sb(Color(0.13, 0.11, 0.1, 0.92), Color("#6a5c44")))
-		t.set_stylebox("focus", cls, focus)
-		for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			t.set_color(st, cls, DARK if main else CREAM)
-		t.set_color("font_disabled_color", cls, Color("#b5aa98"))
-	t.set_stylebox("panel", "PanelContainer", _sb(Color(0.1, 0.063, 0.03, 0.95), GOLD, 2, 22))
-	t.set_color("font_color", "Label", CREAM)
-	t.set_stylebox("focus", "HSlider", focus)
-	var track := _sb(Color("#4a3722"), GOLD, 1, 2)
-	track.content_margin_top = 5
-	track.content_margin_bottom = 5
+	t.default_font_size = 18
+	t.set_color("font_color", "Label", INK)
+	t.set_constant("line_spacing", "Label", 0)
+	t.set_stylebox("panel", "PanelContainer", Woodcut.make(Woodcut.SHEET, Woodcut.Paper, 5, Vector2(24, 20)))
+	var ring := _focus_ring()
+	t.set_stylebox("focus", "Button", ring)
+	t.set_stylebox("focus", "HSlider", ring)
+	t.set_stylebox("focus", "CheckButton", ring)
+	var track = Woodcut.make(Color("#d3b98a"), Woodcut.Paper, 3, Vector2(2, 5))
+	track.shadow = 0.0
+	track.pen = 1.6
+	track.rough = 0.6
 	t.set_stylebox("slider", "HSlider", track)
-	var fill := _sb(Color("#e0b04a"), Color("#e0b04a"), 0, 2)
+	var fill = track.but({"fill": RED, "skin": Woodcut.Wood})
 	t.set_stylebox("grabber_area", "HSlider", fill)
 	t.set_stylebox("grabber_area_highlight", "HSlider", fill)
-	t.set_stylebox("focus", "CheckButton", focus)
-	t.set_icon("checked", "CheckButton", _switch(true))
-	t.set_icon("unchecked", "CheckButton", _switch(false))
+	t.set_icon("grabber", "HSlider", _knob(false))
+	t.set_icon("grabber_highlight", "HSlider", _knob(true))
+	t.set_icon("checked", "CheckButton", _tick(true))
+	t.set_icon("unchecked", "CheckButton", _tick(false))
 	for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		t.set_color(st, "CheckButton", CREAM)
+		t.set_color(st, "CheckButton", INK)
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:
 		t.set_stylebox(st, "CheckButton", StyleBoxEmpty.new())
+	var tip = Woodcut.make(Woodcut.SHEET, Woodcut.Paper, 9, Vector2(10, 5))
+	tip.pen = 1.6
+	t.set_stylebox("panel", "TooltipPanel", tip)
+	t.set_color("font_color", "TooltipLabel", INK)
+	t.set_font_size("font_size", "TooltipLabel", 15)
 	return t
 
 
-## Nút gạt: bật thì vàng và núm nằm bên phải, tắt thì xám và núm nằm bên trái.
-static func _switch(on: bool) -> ImageTexture:
-	const W := 48
-	const H := 26
-	var im := Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
-	var knob := Vector2(W - H / 2.0 if on else H / 2.0, H / 2.0)
-	for y in H:
-		for x in W:
-			var p := Vector2(x + 0.5, y + 0.5)
-			var d := p.distance_to(Vector2(clampf(p.x, H / 2.0, W - H / 2.0), H / 2.0))
-			var rim := Color("#fff0b8") if on else Color("#8a7c68")
-			var c := rim.lerp(Color("#e0a92e") if on else Color("#3a332b"), clampf(H / 2.0 - 2.0 - d + 0.5, 0.0, 1.0))
-			c = c.lerp(Color.WHITE if on else Color("#a89c8a"), clampf(8.5 - p.distance_to(knob), 0.0, 1.0))
-			c.a = clampf(H / 2.0 - d, 0.0, 1.0)
-			im.set_pixel(x, y, c)
+## Vẽ một hình nhỏ thành ảnh: shade(p) trả về màu tại điểm p, lấy trung bình 3×3 cho mịn.
+static func _stamp_image(w: int, h: int, shade: Callable) -> ImageTexture:
+	var im := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var sum := Vector4.ZERO
+			for k in 9:
+				var c: Color = shade.call(Vector2(x + (k % 3 + 0.5) / 3.0, y + (k / 3 + 0.5) / 3.0))
+				sum += Vector4(c.r * c.a, c.g * c.a, c.b * c.a, c.a) / 9.0
+			im.set_pixel(x, y, Color(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w, sum.w) if sum.w > 0.0 else Color(0, 0, 0, 0))
 	return ImageTexture.create_from_image(im)
+
+
+## Ô đánh dấu: khung mực, đã bật thì đóng triện đỏ có dấu tích.
+static func _tick(on: bool) -> ImageTexture:
+	return _stamp_image(30, 30, func(p: Vector2) -> Color:
+		var d := maxf(absf(p.x - 15.0 + sin(p.y * 0.4) * 0.5), absf(p.y - 15.0 + sin(p.x * 0.5) * 0.5))
+		if d > 13.0:
+			return Color(0, 0, 0, 0)
+		if d > 10.6:
+			return INK
+		if not on:
+			return Color("#fbf1d6")
+		var a := Geometry2D.get_closest_point_to_segment(p, Vector2(9, 15.5), Vector2(13.4, 20.0)).distance_to(p)
+		var b := Geometry2D.get_closest_point_to_segment(p, Vector2(13.4, 20.0), Vector2(21.5, 9.5)).distance_to(p)
+		return CREAM if minf(a, b) < 1.9 else RED)
+
+
+## Núm kéo: đồng tiền có lỗ vuông.
+static func _knob(hot: bool) -> ImageTexture:
+	return _stamp_image(28, 28, func(p: Vector2) -> Color:
+		var q := p - Vector2(14, 14)
+		var hole := maxf(absf(q.x), absf(q.y))
+		if q.length() > 13.0 or hole < 2.6:
+			return Color(0, 0, 0, 0) if q.length() > 13.0 else Color("#7a3a1c")
+		return INK if q.length() > 11.0 or hole < 4.4 else (Color("#f3c65c") if hot else GOLD))
 
 
 # ---------------------------------------------------------------- mảnh ghép
 
+## Dọn trang cũ. shade: độ tối phủ lên trận đang chơi; < 0 là trang kín, cảnh 3D phía sau khỏi vẽ.
 func _clear(shade: float) -> void:
 	for c in _box.get_children():
 		c.queue_free()
-	_shade.color = Color(0.05, 0.03, 0.02, shade)
-	_shade.mouse_filter = MOUSE_FILTER_STOP if shade > 0.0 else MOUSE_FILTER_IGNORE
+	_show.rest()
+	_shade.color = Color(0.07, 0.04, 0.03, maxf(0.0, shade))
+	_shade.mouse_filter = MOUSE_FILTER_STOP if shade != 0.0 else MOUSE_FILTER_IGNORE
+	if DisplayServer.get_name() != "headless":
+		get_viewport().disable_3d = shade < 0.0
 
 
-func _label(text: String, fs: int, col := CREAM, outline := 0) -> Label:
+func _label(text: String, fs: int, col := INK, big := false) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", fs)
 	l.add_theme_color_override("font_color", col)
-	if outline > 0:
-		l.add_theme_constant_override("outline_size", outline)
-		l.add_theme_color_override("font_outline_color", Color("#2a1408"))
+	if big:
+		l.add_theme_font_override("font", game.big)
 	return l
 
 
-func _button(text: String, act: Callable, main := false, w := 260.0) -> Button:
+## Nhãn canh trái, tự xuống dòng trong bề ngang w (0: một dòng).
+func _left(text: String, fs: int, col := INK, big := false, w := 0.0) -> Label:
+	var l := _label(text, fs, col, big)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if w > 0.0:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = w
+	return l
+
+
+func _put(c: Control, at: Vector2, area := Vector2.ZERO, into: Control = null) -> Control:
+	(into if into != null else _box).add_child(c)
+	c.position = at
+	if area != Vector2.ZERO:
+		c.size = area
+	return c
+
+
+## Mặc áo cho nút: ván gỗ, sơn son, giấy hoa hòe (đang chọn) hoặc giấy dó.
+func _dress(b: Button, look: String, shape := "", pad := Vector2(16, 8)) -> void:
+	var q: Array = LOOKS[look]
+	var base = Woodcut.make(q[0], Woodcut.Wood if q[2] else Woodcut.Paper, absi(hash(b.text + shape)) % 97 + 1, pad)
+	base.shape = shape
+	b.add_theme_stylebox_override("normal", base)
+	b.add_theme_stylebox_override("hover", base.but({"fill": q[1]}))
+	b.add_theme_stylebox_override("pressed", base.but({"fill": q[0].darkened(0.14), "shadow": 0.0}))
+	b.add_theme_stylebox_override("disabled", base.but({"fill": Color("#c4b28c"), "skin": Woodcut.Paper, "ink": Color(INK, 0.45), "shadow": 0.0}))
+	for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(st, q[3])
+	b.add_theme_color_override("font_disabled_color", Color("#6d5c45"))
+	if look == "plank":   # mực đen trên vân gỗ sẫm: chừa viền sáng quanh chữ, kẻo thớ gỗ trông như nét gạch
+		b.add_theme_color_override("font_outline_color", Color("#dcae72"))
+		b.add_theme_constant_override("outline_size", 6)
+
+
+func _button(text: String, act: Callable, look := "plank", w := 260.0, fs := 21) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(w, 46)
 	b.size_flags_horizontal = SIZE_SHRINK_CENTER
-	if main:
-		b.theme_type_variation = "Primary"
+	b.add_theme_font_override("font", game.big)
+	b.add_theme_font_size_override("font_size", fs)
+	_dress(b, look)
 	b.pressed.connect(func():
 		game.sfx.play("select")
 		act.call())
@@ -156,17 +233,103 @@ func _button(text: String, act: Callable, main := false, w := 260.0) -> Button:
 	return b
 
 
-## Khung giữa màn hình chứa một cột nội dung.
-func _panel(items: Array, w := 380.0, gap := 12) -> void:
+## Thẻ bấm được: giấy dó, đang chọn thì giấy vàng viền đậm, chưa mở khóa thì giấy xám.
+func _card(act: Callable, on: bool, open: bool, seed_text: String) -> Button:
+	var b := _button("", act, "gold" if on else "sheet", 0.0)
+	var base = Woodcut.make(GOLD if on else (Woodcut.SHEET if open else Color("#c3b18a")), Woodcut.Paper, absi(hash(seed_text)) % 97 + 1, Vector2(4, 4))
+	base.pen = 3.2 if on else 1.9
+	b.add_theme_stylebox_override("normal", base)
+	b.add_theme_stylebox_override("hover", base.but({"fill": Color("#efbd52") if on else (Color("#fff6dc") if open else Color("#cdbb94"))}))
+	b.add_theme_stylebox_override("pressed", base.but({"shadow": 0.0}))
+	b.add_theme_stylebox_override("disabled", base.but({"shadow": 0.0, "ink": Color(INK, 0.5)}))
+	return b
+
+
+## Biểu tượng tướng, trụ, quái qua mực in; ghost: chỉ in bóng (chưa gặp, chưa mở khóa).
+func _icon(key: String, side: float, ghost := Color(0, 0, 0, 0)) -> TextureRect:
+	var pic := TextureRect.new()
+	pic.texture = game.icons.atlas(key)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.custom_minimum_size = Vector2(side, side)
+	pic.mouse_filter = MOUSE_FILTER_IGNORE
+	pic.texture_repeat = TEXTURE_REPEAT_DISABLED
+	var k := "%d/%s" % [int(side), ghost]
+	if not _mats.has(k):
+		_mats[k] = Showcase.print_mat(game.icons.CELL / side, 1.5 if side > 50.0 else 1.1, 0.55, ghost)
+	pic.material = _mats[k]
+	return pic
+
+var _mats := {}
+
+
+## Hình to đang bày trong khung 3D.
+func _print_of(at: Vector2, area: Vector2, px: float, ghost := Color(0, 0, 0, 0)) -> TextureRect:
+	var pic := TextureRect.new()
+	pic.texture = _show.get_texture()
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_SCALE
+	pic.mouse_filter = MOUSE_FILTER_IGNORE
+	pic.texture_repeat = TEXTURE_REPEAT_DISABLED
+	var k := "to%.1f/%s" % [px, ghost]
+	if not _mats.has(k):
+		_mats[k] = Showcase.print_mat(px, 2.6, 1.0, ghost)
+	pic.material = _mats[k]
+	_put(pic, at, area)
+	return pic
+
+
+## Độ mịn của hình 3D: máy yếu tắt đồ hoạ cao thì vẽ nhỏ lại.
+func _px() -> float:
+	return 2.0 if game.save.sharp else 1.4
+
+
+func _sheet(at: Vector2, area: Vector2, seed_value := 5, col := Woodcut.SHEET, pad := Vector2(18, 14)) -> PanelContainer:
+	var pc := PanelContainer.new()
+	pc.mouse_filter = MOUSE_FILTER_IGNORE
+	pc.add_theme_stylebox_override("panel", Woodcut.make(col, Woodcut.Paper, seed_value, pad))
+	_put(pc, at, area)
+	return pc
+
+
+func _column_box(gap := 6) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", gap)
+	v.mouse_filter = MOUSE_FILTER_IGNORE
+	return v
+
+
+func _row_box(gap := 8) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", gap)
+	h.mouse_filter = MOUSE_FILTER_IGNORE
+	return h
+
+
+## Tờ giấy giữa màn hình chứa một cột nội dung; có tên thì đóng biển gỗ đỏ lên mép trên.
+func _panel(items: Array, w := 380.0, gap := 12, title := "", board := "red") -> void:
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(PRESET_FULL_RECT)
 	cc.mouse_filter = MOUSE_FILTER_IGNORE
 	_box.add_child(cc)
+	var stack := _column_box(-20)
+	cc.add_child(stack)
 	var pc := PanelContainer.new()
 	pc.custom_minimum_size.x = w
-	cc.add_child(pc)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", gap)
+	var sb = Woodcut.make(Woodcut.SHEET, Woodcut.Paper, 7, Vector2(30, 24))
+	sb.pen = 3.0
+	sb.inner = 6.0
+	pc.add_theme_stylebox_override("panel", sb)
+	if title != "":
+		sb.content_margin_top = 40
+		var top := PanelContainer.new()
+		top.add_theme_stylebox_override("panel", Woodcut.make(LOOKS[board][0], Woodcut.Wood, 11, Vector2(34, 5)))
+		top.size_flags_horizontal = SIZE_SHRINK_CENTER
+		top.add_child(_label(title, 32, LOOKS[board][3], true))
+		top.z_index = 1
+		stack.add_child(top)
+	stack.add_child(pc)
+	var v := _column_box(gap)
 	pc.add_child(v)
 	for i in items:
 		v.add_child(i)
@@ -179,16 +342,57 @@ func _focus(b: Control) -> void:
 func _spacer(h: float) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size.y = h
+	c.mouse_filter = MOUSE_FILTER_IGNORE
 	return c
 
 
-func _loading(text: String) -> void:
+func _loading(text: String, more := "") -> void:
 	page = "loading"
 	_clear(1.0)
-	var l := _label(text, 22, YELLOW)
-	l.set_anchors_preset(PRESET_FULL_RECT)
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_box.add_child(l)
+	_put(Art.Dawn.new(), Vector2.ZERO)
+	var v := _column_box(4)
+	_put(v, Vector2(0, 508), Vector2(Data.W, 100))
+	v.add_child(_label(text, 44, INK, true))
+	if more != "":
+		v.add_child(_label(more, 19, INK))
+
+
+## Trang kín: giấy màu, biển "Về" bên trái, tên trang, và vài biển sang trang khác bên phải.
+func _open_page(title: String, links := []) -> void:
+	_clear(-1.0)
+	var dark: bool = page in ["foes", "feats"]
+	_put(Art.Leaf.make(TINT[page], TINT.keys().find(page)), Vector2.ZERO)
+	var back_to := _button("Về", func(): game.go_screen("menu"), "plank", 88.0, 20)
+	_put(back_to, Vector2(20, 9), Vector2(88, 42))
+	_dress(back_to, "plank", "left", Vector2(14, 4))
+	_put(_left(title, 34, CREAM if dark else INK, true), Vector2(124, 5))
+	var x: float = Data.W - 20.0
+	for q in links:
+		var wide := 122.0 if q[1].length() > 6 else 92.0
+		x -= wide + 8.0
+		var b := _button(q[1], func(): game.go_screen(q[0]), "plank", wide, 19)
+		_put(b, Vector2(x, 9), Vector2(wide, 42))
+		_dress(b, "plank", "right", Vector2(14, 4))
+		if q[0] in ["heroes", "towers"] and page == "levels":
+			_count(b)
+
+
+## Con dấu đỏ ghi số điểm nâng cấp chưa dùng, đóng ở góc nút.
+func _count(b: Control) -> void:
+	var n: int = game.save.points()
+	if n > 0:
+		_put(Dot.make(str(n), game.font), Vector2(b.size.x - 26, -8), Vector2(26, 26), b)
+
+
+## Số điểm còn lại và nút lấy lại điểm, ở góc phải trên của trang Tướng, trang Trụ.
+func _purse(name: String, spent: int, reset: Callable, right: float) -> void:
+	var left: int = game.save.points()
+	var tag := _sheet(Vector2(right - 178, 11), Vector2(178, 38), 21, GOLD if left > 0 else Woodcut.SHEET, Vector2(8, 4))
+	tag.add_child(_label("Điểm nâng cấp: %d" % left, 18))
+	if spent > 0:
+		var b := _button("Đặt lại", reset, "sheet", 0.0, 17)
+		b.tooltip_text = "Hoàn lại %d điểm của %s" % [spent, name]
+		_put(b, Vector2(right - 178 - 98, 11), Vector2(90, 38))
 
 
 # ---------------------------------------------------------------- màn hình
@@ -208,6 +412,7 @@ func back() -> bool:
 
 
 func show_screen(name: String) -> void:
+	_fresh = page != name
 	page = name
 	match name:
 		"menu":
@@ -230,26 +435,10 @@ func show_screen(name: String) -> void:
 			_clear(0.0)
 
 
+## Mọi trang đi tới được từ trang chính; trừ trang đầu, mỗi trang là một biển gỗ trên cột chỉ đường.
 const TABS := [["menu", "Trang chính"], ["levels", "Chọn màn"], ["heroes", "Tướng"], ["towers", "Trụ"], ["foes", "Quái"], ["feats", "Thành tựu"], ["settings", "Cài đặt"]]
-
-## Hàng tab trên cùng của màn hình chính. Còn điểm chưa dùng thì tab Tướng và tab Trụ ghi kèm số điểm.
-func _tabs() -> void:
-	var row := HBoxContainer.new()
-	row.position = Vector2(24, 8)
-	row.size = Vector2(Data.W - 48, 44)
-	row.add_theme_constant_override("separation", 6)
-	_box.add_child(row)
-	for q in TABS:
-		var text: String = q[1]
-		if q[0] in ["heroes", "towers"] and game.save.points() > 0:
-			text += " (%d)" % game.save.points()
-		var b := _button(text, func():
-			game.save.store()
-			game.go_screen(q[0]), q[0] == page, 0.0)
-		b.custom_minimum_size.y = 44
-		b.add_theme_font_size_override("font_size", 16)
-		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		row.add_child(b)
+## Chỗ đóng biển: hai bên cột, cao thấp và nghiêng khác nhau.
+const BOARDS := [[Rect2(40, 344, 152, 46), -1.6], [Rect2(206, 357, 118, 44), 2.2], [Rect2(74, 400, 118, 44), 1.4], [Rect2(206, 413, 104, 43), -1.8], [Rect2(48, 455, 144, 44), -1.0], [Rect2(206, 468, 124, 43), 1.6]]
 
 
 ## Màn xa nhất đang mở.
@@ -257,64 +446,83 @@ func _newest() -> int:
 	return mini(game.save.open_count(), Levels.count()) - 1
 
 
+## Cảnh cổng làng với hai tướng đang chọn.
+func _village() -> void:
+	_put(Art.Home.new(), Vector2.ZERO)
+	var area := Vector2(Data.W, Data.H)
+	_show.home(game.save.heroes.map(func(id): return Heroes.HEROES[id].look), area, _px())
+	_print_of(Vector2.ZERO, area, _px())
+
+
 func _main() -> void:
-	_clear(0.3)
-	_tabs()
-	var v := VBoxContainer.new()
-	v.set_anchors_preset(PRESET_FULL_RECT)
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 12)
-	_box.add_child(v)
-	v.add_child(_label("THÀNH LŨY CUỐI CÙNG", 54, Color("#ffd84a"), 14))
-	v.add_child(_spacer(22))
+	_clear(-1.0)
+	_village()
+	_put(Art.Logo.make(game.big), Vector2(36, 24))
+	_put(Art.Post.new(), Vector2(150, 330))
 	var play := _button("Chơi màn %d" % (_newest() + 1), func():
 		game.mode = ""
-		_play(_newest()), true)
-	v.add_child(play)
-	v.add_child(_button("Thoát game", func(): get_tree().quit()))
+		_play(_newest()), "red", 0.0, 30)
+	_put(play, Vector2(52, 254), Vector2(262, 66))
+	for i in BOARDS.size():
+		var q: Array = TABS[i + 1]
+		var r: Rect2 = BOARDS[i][0]
+		var b := _button(q[1], func(): game.go_screen(q[0]), "plank", 0.0, 21)
+		_dress(b, "plank", "left" if i % 2 == 0 else "right", Vector2(14, 4))
+		_put(b, r.position, r.size)
+		b.pivot_offset = r.size / 2.0
+		b.rotation_degrees = BOARDS[i][1]
+		if _fresh:   # biển vừa đóng lên còn rung
+			b.rotation_degrees += 9.0 if i % 2 == 0 else -9.0
+			var tw := b.create_tween()
+			tw.tween_property(b, "rotation_degrees", BOARDS[i][1], 0.9 + i * 0.07).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		if q[0] in ["heroes", "towers"]:
+			_count(b)
+	var out := _button("Thoát", func(): get_tree().quit(), "sheet", 0.0, 17)
+	_put(out, Vector2(20, 590), Vector2(84, 36))
 	_focus(play)
 
 
-## Chọn màn: hàng trên chọn vùng, giữa là bản đồ của vùng đó (bấm nút tròn là chơi), bên phải là thông tin màn đang trỏ vào, dưới cùng chọn mức chơi.
+# ---------------------------------------------------------------- chọn màn
+
+const MODES := [["", "Thường", ""], ["hard", "Khó", "quái nhiều máu hơn, ít vàng hơn, thắng lần đầu được 1 điểm nâng cấp"], ["endless", "Vô tận", "không giới hạn đợt"]]
+
+
+## Hàng thẻ trên chọn vùng, dưới là bản đồ của vùng đó (bấm nút tròn là chơi), bên phải là thông tin màn đang trỏ vào, dưới cùng chọn mức chơi.
 func _levels() -> void:
-	_clear(0.68)
+	page = "levels"
 	var regions := Levels.regions()
 	if _region < 0:
 		_region = Levels.get_level(_newest()).region
-	_tabs()
-	var tabs := HBoxContainer.new()
-	tabs.position = Vector2(24, 60)
-	tabs.size = Vector2(Data.W - 48, 46)
-	tabs.add_theme_constant_override("separation", 8)
-	_box.add_child(tabs)
+	_open_page("Chọn màn", [["towers", "Trụ"], ["heroes", "Tướng"]])
+	var wide := 640.0 / regions.size()
 	for r in regions.size():
 		var got := 0
 		for i in regions[r].levels:
 			got += game.save.stars_of(i)
-		var b := _button("%s\n%d/%d sao" % [regions[r].name, got, regions[r].levels.size() * 3], func():
+		var on := r == _region
+		var b := _button(regions[r].name, func():
 			_region = r
-			_levels(), r == _region, 0.0)
-		b.add_theme_font_size_override("font_size", 14)
-		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		tabs.add_child(b)
-	var pc := PanelContainer.new()
-	pc.position = Vector2(674, 128)
-	pc.size = Vector2(Data.W - 24 - 674, TrailMap.TALL)
-	pc.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.063, 0.03, 0.95), GOLD, 2, 10))
-	_box.add_child(pc)
-	_info = VBoxContainer.new()
-	_info.add_theme_constant_override("separation", 6)
+			_levels(), "gold" if on else "sheet", 0.0, 16)
+		_dress(b, "gold" if on else "sheet", "tag", Vector2(4, 3))
+		var y := 62.0 if on else 70.0
+		_put(b, Vector2(24 + r * wide + 2, y), Vector2(wide - 4, 128 - y))
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		for st in ["normal", "hover", "pressed"]:
+			b.get_theme_stylebox(st).content_margin_bottom = 40
+			b.get_theme_stylebox(st).content_margin_top = 0
+		var tally := _label("%d/%d sao" % [got, regions[r].levels.size() * 3], 15, INK if on else SOFT)
+		_put(tally, Vector2(0, 34 if on else 31), Vector2(wide - 4, 20), b)
+		tally.mouse_filter = MOUSE_FILTER_IGNORE
+	var pc := _sheet(Vector2(682, 62), Vector2(Data.W - 24 - 682, 500), 31, Woodcut.SHEET, Vector2(14, 14))
+	_info = _column_box(6)
 	pc.add_child(_info)
 	var pick := _trail_map(regions[_region])
-	var row := HBoxContainer.new()
-	row.position = Vector2(Data.W / 2 - 240, 578)
-	row.size = Vector2(480, 46)
-	row.add_theme_constant_override("separation", 8)
-	_box.add_child(row)
+	var row := _row_box(8)
+	_put(row, Vector2(24, 574), Vector2(640, 48))
 	for q in MODES:
 		var b := _button(q[1], func():
 			game.mode = q[0]
-			_levels(), q[0] == game.mode, 0.0)
+			_levels(), "gold" if q[0] == game.mode else "sheet", 0.0)
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		b.tooltip_text = q[2]
 		row.add_child(b)
@@ -335,12 +543,11 @@ func _trail_map(region: Dictionary) -> Button:
 		if game.save.unlocked(list[k]):
 			at = k
 	var map = TrailMap.make(region.theme, list.size(), at if at >= 0 else 0)
-	map.position = Vector2(24, 128)
-	_box.add_child(map)
+	_put(map, Vector2(24, 122))
 	var pick: Button = null
 	for k in list.size():
 		var i: int = list[k]
-		var b = TrailMap.Stop.make(i + 1, Levels.get_level(i).boss, game.font)
+		var b = TrailMap.Stop.make(i + 1, Levels.get_level(i).boss, game.big)
 		b.disabled = not (game.save.unlocked(i) and mode_for(i) == game.mode)
 		b.stars = game.save.stars_of(i)
 		b.hard = game.save.hard_won(i)
@@ -357,13 +564,80 @@ func _trail_map(region: Dictionary) -> Button:
 		if not b.disabled:
 			pick = b
 	map.link()
+	_put(Art.Frame.new(), Vector2(24, 122), Vector2(TrailMap.WIDE, TrailMap.TALL))
 	return pick
+
+
+## Tờ giấy bên phải bản đồ, đổi theo màn đang trỏ vào.
+func _describe(i: int) -> void:
+	if not is_instance_valid(_info):
+		return
+	for c in _info.get_children():
+		_info.remove_child(c)
+		c.queue_free()
+	var m := Levels.get_level(i)
+	var open: bool = game.save.unlocked(i)
+	var pic: Control = MiniMap.make(m, open)
+	pic.custom_minimum_size.y = 148
+	_info.add_child(pic)
+	var rows := [["%d. %s" % [m.num, m.name], 23, INK if open else SOFT, true]]
+	if not open:
+		rows.append(["Chưa mở khóa", 17, RED])
+	elif mode_for(i) != game.mode:
+		rows.append(["Thắng mức Thường để mở", 17, RED])
+	else:
+		rows.append(null)
+	if open:
+		rows.append(["%d đợt, %d đường, %d ô xây" % [m.waves.size(), m.paths.size(), m.slots.size()], 16, INK])
+		var more: Array = (["Có trùm"] if m.boss else []) + Levels.rules(m)
+		if not more.is_empty():
+			rows.append(["\n".join(more), 16, BLUE])
+		if game.save.hard_won(i):
+			rows.append(["Đã thắng mức Khó", 16, HARD])
+		elif game.mode == "hard" and mode_for(i) == "hard":
+			rows.append(["Thắng lần đầu: +%d điểm nâng cấp" % game.save.HARD_POINT, 16, BLUE])
+		if game.save.best_of(i) > 0:
+			rows.append(["Kỷ lục Vô tận: đợt %d" % game.save.best_of(i), 16, INK])
+	for q in rows:
+		if q == null:
+			_info.add_child(Stars.make(game.save.stars_of(i), 13.0, game.save.hard_won(i)))
+			continue
+		var l := _label(q[0], q[1], q[2], q.size() > 3)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 224
+		l.size.x = 224   # biết trước bề ngang thì chiều cao đúng ngay, bảng không giật
+		_info.add_child(l)
+	if open:
+		_info.add_child(_who_comes(m))
+	# màn nhiều luật và nhiều loại quái: thu bản đồ nhỏ lại cho cả bảng vừa khung
+	var over: float = _info.get_parent().get_combined_minimum_size().y - TrailMap.TALL
+	if over > 0.0:
+		pic.custom_minimum_size.y -= ceilf(over)
+
+
+## Các loại quái có trong màn; loại chưa gặp thì chỉ thấy bóng.
+func _who_comes(m: Dictionary) -> Control:
+	var kinds := Data.ENEMIES.keys().filter(func(k): return m.waves.any(func(w): return w.any(func(g): return g.t == k)))
+	var grid := GridContainer.new()
+	grid.columns = ceili(kinds.size() / ceilf(kinds.size() / 6.0))
+	grid.size_flags_horizontal = SIZE_SHRINK_CENTER
+	grid.size_flags_vertical = SIZE_EXPAND | SIZE_SHRINK_END
+	grid.add_theme_constant_override("h_separation", 1)
+	grid.add_theme_constant_override("v_separation", 0)
+	for k in kinds:
+		var met: bool = game.save.seen.has(k)
+		var pic := _icon(k, 36.0, Color(0, 0, 0, 0) if met else Color("#a08a66"))
+		pic.mouse_filter = MOUSE_FILTER_PASS
+		pic.tooltip_text = Data.ENEMIES[k].name if met else "Chưa gặp"
+		grid.add_child(pic)
+	return grid
 
 
 # ---------------------------------------------------------------- sổ tay quái
 
+## Cuốn sổ mở: trang trái là các loại quái, trang phải là con đang xem.
 func _foes() -> void:
-	_clear(0.72)
+	page = "foes"
 	var seen: Dictionary = game.save.seen
 	var kinds: Array = Data.ENEMIES.keys()
 	if _foe == "" or not seen.has(_foe):
@@ -372,17 +646,14 @@ func _foes() -> void:
 			if seen.has(k):
 				_foe = k
 				break
-	_tabs()
-	var sub := _label("Đã gặp %d/%d" % [kinds.filter(func(k): return seen.has(k)).size(), kinds.size()], 15, CREAM, 5)
-	sub.position = Vector2(0, 57)
-	sub.size.x = Data.W
-	_box.add_child(sub)
+	_open_page("Quái")
+	_put(Art.Book.new(), Vector2(18, 62), Vector2(924, 562))
+	_put(_label("Đã gặp %d/%d" % [kinds.filter(func(k): return seen.has(k)).size(), kinds.size()], 24, SOFT, true), Vector2(130, 534), Vector2(326, 30))
 	var grid := GridContainer.new()
-	grid.columns = 7
-	grid.position = Vector2(24, 82)
-	grid.add_theme_constant_override("h_separation", 8)
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
-	_box.add_child(grid)
+	_put(grid, Vector2(42, 82))
 	var first: Button = null
 	for k in kinds:
 		var b := _foe_card(k, seen.has(k))
@@ -395,51 +666,49 @@ func _foes() -> void:
 
 
 func _foe_card(k: String, met: bool) -> Button:
-	var b := _button("", func():
+	var b := _card(func():
 		_foe = k
-		_foes(), false, 0.0)
-	b.custom_minimum_size = Vector2(123, 90)
+		_foes(), k == _foe, met, k)
+	b.custom_minimum_size = Vector2(78, 99)
 	b.disabled = not met
-	if k == _foe:
-		b.add_theme_stylebox_override("normal", _sb(Color(0.33, 0.23, 0.10, 0.97), Color("#ffe07a"), 4))
-	var v := VBoxContainer.new()
-	v.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 3)
-	v.add_theme_constant_override("separation", 0)
-	v.mouse_filter = MOUSE_FILTER_IGNORE
-	b.add_child(v)
-	var pic := TextureRect.new()
-	pic.texture = game.icons.atlas(k)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.custom_minimum_size.y = 63
-	pic.mouse_filter = MOUSE_FILTER_IGNORE
-	pic.modulate = Color.WHITE if met else Color(0, 0, 0, 0.75)
-	v.add_child(pic)
-	v.add_child(_label(Data.ENEMIES[k].name if met else "Chưa gặp", 12, Color("#ffb0a0") if met and Data.ENEMIES[k].get("boss", false) else (YELLOW if met else Color("#b5aa98"))))
+	var pic := _icon(k, 70.0, Color(0, 0, 0, 0) if met else Color("#8d7854"))
+	_put(pic, Vector2(4, 3), Vector2(70, 70), b)
+	var boss: bool = Data.ENEMIES[k].get("boss", false)
+	var l := _label(Data.ENEMIES[k].name if met else "?", 13 if met else 18, RED if met and boss else (INK if met else SOFT))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_constant_override("line_spacing", -4)
+	_put(l, Vector2(1, 69), Vector2(76, 28), b)
 	return b
 
 
 func _foe_detail() -> void:
-	var pc := PanelContainer.new()
-	pc.position = Vector2(24, 374)
-	pc.size = Vector2(Data.W - 48, 248)
-	pc.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.063, 0.03, 0.95), GOLD, 2, 14))
-	_box.add_child(pc)
 	if _foe == "":
-		pc.add_child(_label("Chưa gặp quái nào", 17, YELLOW))
+		_put(_label("Chưa gặp quái nào", 24, SOFT, true), Vector2(500, 300), Vector2(420, 40))
 		return
 	var d: Dictionary = Data.ENEMIES[_foe]
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 9)
-	pc.add_child(v)
-	v.add_child(_label("%s - %s" % [d.name, d.desc], 18, YELLOW))
+	_put(Art.Disc.make(Color("#d98a52") if not d.get("boss", false) else RED, 108.0), Vector2(604, 80))
+	var area := Vector2(340, 284)
+	_show.person(_foe, area, _px())
+	_print_of(Vector2(542, 68), area, _px())
+	var v := _column_box(4)
+	_put(v, Vector2(508, 346), Vector2(406, 262))
+	v.add_child(_label(d.name, 32, RED if d.get("boss", false) else INK, true))
+	v.add_child(_label(d.desc, 18, SOFT))
 	var pace: String = "rất nhanh" if d.spd >= 75 else ("nhanh" if d.spd >= 55 else ("trung bình" if d.spd >= 38 else "chậm"))
 	var hit: String = "0" if d.atk[1] == 0 else "%d-%d" % d.atk
-	v.add_child(_label("Máu %d    Sát thương %s    Giáp %d%%    Kháng phép %d%%    Tốc độ %s" % [d.hp, hit, roundi(d.armor * 100), roundi(d.mres * 100), pace], 15))
-	v.add_child(_label("Thưởng %d vàng    Lọt thành -%d mạng" % [d.gold, d.life], 15))
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 1)
+	v.add_child(grid)
+	for q in [["Máu", "%d" % d.hp], ["Giáp", "%d%%" % roundi(d.armor * 100)], ["Sát thương", hit], ["Kháng phép", "%d%%" % roundi(d.mres * 100)],
+			["Tốc độ", pace], ["Thưởng", "%d vàng" % d.gold], ["Lọt thành", "-%d mạng" % d.life]]:
+		grid.add_child(_left(q[0], 16, SOFT, false, 84))
+		grid.add_child(_left(q[1], 17, INK, false, 88))
+	v.add_child(Art.Rule.make(406))
 	for s in foe_tips(d):
-		var l := _label(s, 14, Color("#a9ecff"))
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var l := _left(s, 16, BLUE, false, 400)
 		v.add_child(l)
 
 
@@ -454,7 +723,7 @@ static func foe_tips(d: Dictionary) -> Array:
 	if d.has("dig"):
 		out.append("Dưới đất thì không bắn trúng, không chặn được")
 	if d.has("freeze"):
-		out.append("Đóng băng một trụ %.1f giây, mỗi %d giây một lần" % [d.freeze[1], d.freeze[2]])
+		out.append("Đóng băng một trụ %s giây, mỗi %d giây một lần" % [_num(d.freeze[1]), d.freeze[2]])
 	if d.has("ward"):
 		out.append("Khiên băng đỡ %d%% đòn bắn, không đỡ được đòn đánh gần" % roundi(d.ward[1] * 100))
 		out.append("Đạn nổ phá khiên nhanh gấp đôi")
@@ -487,32 +756,40 @@ static func foe_tips(d: Dictionary) -> Array:
 
 # ---------------------------------------------------------------- thành tựu
 
+## Bộ tranh bốn bức: tên bức, hình vẽ trên đầu, các thành tựu thuộc bức đó.
+const SCROLLS := [
+	["Thắng màn", "archer_2", ["win5", "win15", "win_all", "star10", "star_all", "hard5", "hard20"]],
+	["Diệt quái", "ogre", ["kill100", "kill1000", "kill5000", "boss_all", "boss25"]],
+	["Giữ thành", "hero_son", ["clean1", "clean10", "awake", "wave20", "wave35"]],
+	["Bày trận", "hero_nguyet", ["heroes", "forms", "one", "no_spell"]],
+]
+
+
 func _feats() -> void:
-	_clear(0.72)
-	_tabs()
+	_open_page("Thành tựu")
 	var sv = game.save
-	var sub := _label("Đã đạt %d/%d" % [Feats.LIST.filter(func(q): return sv.feats.has(q[0])).size(), Feats.LIST.size()], 15, CREAM, 5)
-	sub.position = Vector2(0, 57)
-	sub.size.x = Data.W
-	_box.add_child(sub)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.position = Vector2(24, 86)
-	grid.add_theme_constant_override("h_separation", 9)
-	grid.add_theme_constant_override("v_separation", 7)
-	_box.add_child(grid)
-	for q in Feats.LIST:
-		var p: Array = Feats.progress(sv, q)
-		grid.add_child(FeatCard.make(game.font, q[1], p[0], p[1], q[3], sv.feats.has(q[0])))
-	for b in _box.find_children("*", "Button", true, false):   # trang này không có nút nào khác: chọn sẵn tab đang mở
-		if b.theme_type_variation == "Primary" and b.text == "Thành tựu":
+	_put(_left("Đã đạt %d/%d" % [Feats.LIST.filter(func(q): return sv.feats.has(q[0])).size(), Feats.LIST.size()], 19, CREAM), Vector2(300, 19))
+	var rest: Array = Feats.LIST.filter(func(q): return not SCROLLS.any(func(s): return s[2].has(q[0])))
+	for i in SCROLLS.size():
+		var s: Array = SCROLLS[i]
+		var list: Array = Feats.LIST.filter(func(q): return s[2].has(q[0]))
+		if i == SCROLLS.size() - 1:
+			list.append_array(rest)   # thành tựu thêm sau này chưa xếp bức nào thì vào bức cuối
+		var at := Vector2(22 + i * 232, 64)
+		_put(Art.Scroll.new(), at, Vector2(220, 122 + list.size() * 60))
+		_put(_icon(s[1], 84.0), at + Vector2(10, 20), Vector2(84, 84))
+		_put(_left(s[0], 23, INK, true), at + Vector2(96, 46))
+		_put(Art.Rule.make(180, i), at + Vector2(20, 103))
+		for k in list.size():
+			var q: Array = list[k]
+			var p: Array = Feats.progress(sv, q)
+			_put(FeatLine.make(game.font, game.big, q[1], p[0], p[1], q[3], sv.feats.has(q[0])), at + Vector2(16, 110 + k * 60))
+	for b in _box.find_children("*", "Button", true, false):   # trang này chỉ có nút Về
+		if not b.is_queued_for_deletion():
 			_focus(b)
 
 
-# ---------------------------------------------------------------- chọn tướng
-
-const MODES := [["", "Thường", ""], ["hard", "Khó", "quái nhiều máu hơn, ít vàng hơn, thắng lần đầu được 1 điểm nâng cấp"], ["endless", "Vô tận", "không giới hạn đợt"]]
-
+# ---------------------------------------------------------------- tướng
 
 ## Mức chơi dùng được ở màn i: chưa thắng màn đó thì chỉ có mức thường.
 func mode_for(i: int) -> String:
@@ -529,58 +806,55 @@ func _play(i: int) -> void:
 		_start(i)
 
 
+## Bên trái là tranh tướng đang xem, bên phải là chỉ số và ba chiêu, dưới cùng là năm tướng để chọn.
 func _heroes() -> void:
-	_clear(0.66)
+	page = "heroes"
 	var sv = game.save
 	var stars: int = sv.total_stars()
 	sv.heroes = Heroes.clean_pick(sv.heroes, stars)
 	if _look == "":
 		_look = sv.heroes[0]
-	_tabs()
-	var sub := _label("Chọn %d tướng" % Heroes.PICK, 15, CREAM, 5)
-	sub.position = Vector2(0, 57)
-	sub.size.x = Data.W
-	_box.add_child(sub)
-	var h := HBoxContainer.new()
-	h.position = Vector2(24, 82)
-	h.size = Vector2(Data.W - 48, 152)
-	h.add_theme_constant_override("separation", 12)
-	_box.add_child(h)
+	_open_page("Tướng", [["levels", "Chọn màn"], ["towers", "Trụ"]])
+	_hero_print(stars)
+	_hero_detail()
+	var h := _row_box(10)
+	_put(h, Vector2(24, 508), Vector2(Data.W - 48, 112))
 	for id in Heroes.ORDER:
 		var b := _hero_card(id, stars)
 		h.add_child(b)
 		if id == _look:
 			_focus(b)
-	_hero_detail()
+
+
+func _hero_print(stars: int) -> void:
+	var d: Dictionary = Heroes.HEROES[_look]
+	var open := Heroes.unlocked(_look, stars)
+	var at := Vector2(24, 64)
+	var area := Vector2(290, 430)
+	_put(Art.Print.make(Color(d.col).lerp(Color("#e9cf96"), 0.35) if open else Color("#c3b18a"), Heroes.ORDER.find(_look)), at, area)
+	var window := area - Vector2(20, 104)
+	_show.person(d.look, window, _px())
+	_print_of(at + Vector2(10, 10), window, _px(), Color(0, 0, 0, 0) if open else Color("#6f5d43"))
+	_put(Art.Name.make(game.big, d.name, 44), at + Vector2(0, area.y - 88), Vector2(area.x, 56))
+	_put(_label(d.role, 19, INK), at + Vector2(0, area.y - 36), Vector2(area.x, 26))
+	if game.save.heroes.has(_look):
+		_put(Art.Stamp.make(game.big, "Ra trận", 21), at + Vector2(area.x - 108, 18))
 
 
 func _hero_card(id: String, stars: int) -> Button:
 	var d: Dictionary = Heroes.HEROES[id]
 	var open := Heroes.unlocked(id, stars)
 	var on: bool = game.save.heroes.has(id)
-	var b := _button("", func(): _toggle_hero(id))
+	var b := _card(func(): _toggle_hero(id), on, open, id)
 	b.size_flags_horizontal = SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(0, 152)
-	if on:
-		b.add_theme_stylebox_override("normal", _sb(Color(0.33, 0.23, 0.10, 0.97), Color("#ffe07a"), 4))
-	elif not open:
-		b.add_theme_stylebox_override("normal", _sb(Color(0.13, 0.11, 0.1, 0.92), Color("#6a5c44")))
-	var v := VBoxContainer.new()
-	v.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
-	v.mouse_filter = MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 1)
-	b.add_child(v)
-	var pic := TextureRect.new()
-	pic.texture = game.icons.atlas(d.look)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.custom_minimum_size.y = 66
-	pic.mouse_filter = MOUSE_FILTER_IGNORE
-	pic.modulate = Color.WHITE if open else Color(0.2, 0.2, 0.24)
-	v.add_child(pic)
-	v.add_child(_label(d.name, 18, YELLOW if open else Color("#c8bda8")))
-	v.add_child(_label(d.role, 14))
-	v.add_child(_label("Đã chọn" if on else ("Bấm để chọn" if open else "Cần %d sao" % d.stars), 14, Color("#8df0a0") if on else (CREAM if open else Color("#ffb59a"))))
+	b.custom_minimum_size = Vector2(0, 112)
+	_put(_icon(d.look, 84.0, Color(0, 0, 0, 0) if open else Color("#8d7854")), Vector2(0, 12), Vector2(84, 84), b)
+	var v := _column_box(1)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	_put(v, Vector2(86, 6), Vector2(90, 100), b)
+	v.add_child(_left(d.name, 17, INK if open else SOFT, true))
+	v.add_child(_left(d.role, 16, SOFT))
+	v.add_child(_left("Ra trận" if on else ("Bấm để chọn" if open else "Cần %d sao" % d.stars), 16, RED if on or not open else BLUE))
 	return b
 
 
@@ -597,47 +871,24 @@ func _toggle_hero(id: String) -> void:
 	_heroes()
 
 
-## Khung dưới của tab Tướng và tab Trụ: tên, số điểm còn lại, nút lấy lại điểm. Trả về cột để thêm nội dung.
-func _detail(y: float, title: String, name: String, spent: int, reset: Callable) -> VBoxContainer:
-	var pc := PanelContainer.new()
-	pc.position = Vector2(24, y)
-	pc.size = Vector2(Data.W - 48, 624 - y)
-	pc.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.063, 0.03, 0.95), GOLD, 2, 12))
-	_box.add_child(pc)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	pc.add_child(v)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 14)
-	head.custom_minimum_size.y = 44
-	v.add_child(head)
-	var who := _label(title, 16, YELLOW)
-	who.size_flags_horizontal = SIZE_EXPAND_FILL
-	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	head.add_child(who)
-	var left: int = game.save.points()
-	head.add_child(_label("Điểm nâng cấp: %d" % left, 17, Color("#9fe0ff") if left > 0 else CREAM))
-	if spent > 0:
-		var back := _button("Đặt lại", reset, false, 0.0)
-		back.add_theme_font_size_override("font_size", 14)
-		back.custom_minimum_size.y = 44
-		back.tooltip_text = "Hoàn lại %d điểm của %s" % [spent, name]
-		head.add_child(back)
-	return v
+static func _num(x: float) -> String:
+	return String.num(x, 2).trim_suffix(".0").replace(".", ",")
 
 
-## Bảng chỉ số: hàng đầu và cột đầu là tên, còn lại là số.
-func _table(rows: Array) -> GridContainer:
+## Bảng số nhỏ: hàng đầu và cột đầu là tên, còn lại là số. wide: bề ngang cột tên.
+func _table(rows: Array, wide := 58.0, fs := 17) -> GridContainer:
 	var g := GridContainer.new()
 	g.columns = rows[0].size()
-	g.add_theme_constant_override("h_separation", 10)
-	g.add_theme_constant_override("v_separation", 2)
+	g.add_theme_constant_override("h_separation", 6)
+	g.add_theme_constant_override("v_separation", 1)
 	for y in rows.size():
 		for x in rows[y].size():
-			var l := _label(rows[y][x], 13, Color("#ffcf8a") if x == 0 or y == 0 else CREAM)
+			var head: bool = x == 0 or y == 0
+			var l := _label(rows[y][x], fs - 1 if head else fs, SOFT if head else INK)
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			if x == 0:
-				l.custom_minimum_size.x = 96
+				l.custom_minimum_size.x = wide
 				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			else:
 				l.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -645,88 +896,66 @@ func _table(rows: Array) -> GridContainer:
 	return g
 
 
-## Một thứ nâng được: tên, bậc, tác dụng bậc này và bậc sau, nút nâng. why khác rỗng = đang khoá, ghi lý do lên nút.
-func _column(i: int, top: Control, r: int, now: String, next: String, why: String, can: bool, act: Callable) -> Control:
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = SIZE_EXPAND_FILL
-	col.custom_minimum_size.x = 270
-	col.add_theme_constant_override("separation", 4)
-	col.add_child(top)
-	col.add_child(Pips.make(r))
-	var lines := [[now, CREAM]]
-	if next != "":
-		lines.append(["Bậc %d: %s" % [r + 1, next], Color("#a9ecff")])
-	for q in lines:
-		var t := _label(q[0], 13, q[1])
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		t.custom_minimum_size.x = 260
-		col.add_child(t)
-	var gap := Control.new()
-	gap.size_flags_vertical = SIZE_EXPAND_FILL
-	col.add_child(gap)
+## Nút nâng một thứ lên bậc kế. why khác rỗng = đang khoá, ghi lý do lên nút.
+func _raise_button(i: int, r: int, top: bool, why: String, can: bool, act: Callable) -> Button:
 	var text := "Nâng (%d điểm)" % (r + 1)
 	if why != "":
 		text = why
-	elif next == "":
+	elif top:
 		text = "Tối đa"
 	elif not can:
 		text = "Cần %d điểm" % (r + 1)
-	var b := _button(text, act, true, 0.0)
-	b.size_flags_horizontal = SIZE_EXPAND_FILL
-	b.custom_minimum_size.y = 44
-	b.add_theme_font_size_override("font_size", 15)
+	var b := _button(text, act, "red", 128.0, 17)
+	b.custom_minimum_size.y = 42
+	b.size_flags_vertical = SIZE_SHRINK_CENTER
 	b.disabled = not can
-	col.add_child(b)
 	if _raised == i and can:
 		_focus(b)
-	return col
+	return b
 
 
-func _columns(v: VBoxContainer) -> HBoxContainer:
-	v.add_child(_spacer(4))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
-	row.size_flags_vertical = SIZE_EXPAND_FILL
-	v.add_child(row)
-	return row
-
-
-static func _num(x: float) -> String:
-	return String.num(x, 2).trim_suffix(".0").replace(".", ",")
-
-
-## Khung dưới: chỉ số và ba kỹ năng của tướng đang xem.
+## Chỉ số và ba chiêu của tướng đang xem.
 func _hero_detail() -> void:
 	var d: Dictionary = Heroes.HEROES[_look]
 	var sv = game.save
 	var ranks: Array = sv.ranks_of(_look)
-	var v := _detail(246, "%s - %s" % [d.name, d.desc], d.name, Heroes.cost(ranks), func():
+	_purse(d.name, Heroes.cost(ranks), func():
 		sv.reset_skills(_look)
-		_heroes())
+		_heroes(), Data.W - 256.0)
+	var pc := _sheet(Vector2(326, 64), Vector2(Data.W - 24 - 326, 430), 41, Woodcut.SHEET, Vector2(20, 12))
+	var v := _column_box(7)
+	pc.add_child(v)
+	v.add_child(_left(d.desc, 20, INK, true))
 	var rows := [["", "Máu", "Giáp", "Sát thương", "Tốc độ đánh", "Tầm đánh"]]
 	for L in [1, Heroes.MAX_LEVEL]:
 		var t := Heroes.stats(_look, ranks, L)
 		rows.append(["Cấp %d" % L, str(roundi(t.hp)), "%d%%" % roundi(t.armor * 100), "%d-%d" % t.dmg, "%s giây" % _num(t.rate), str(roundi(t.range)) if t.range > 0 else "Cận chiến"])
 	v.add_child(_table(rows))
 	var why: String = "" if Heroes.unlocked(_look, sv.total_stars()) else "Cần %d sao" % d.stars
-	var row := _columns(v)
 	for i in 3:
+		v.add_child(Art.Rule.make(564, i))
 		var s: Dictionary = d.skills[i]
 		var r: int = ranks[i]
-		var top := HBoxContainer.new()
-		top.add_theme_constant_override("separation", 10)
-		top.add_child(SkillBadge.make(s.id))
-		var names := VBoxContainer.new()
-		names.add_theme_constant_override("separation", 0)
-		names.alignment = BoxContainer.ALIGNMENT_CENTER
-		top.add_child(names)
-		for q in [[s.name, 16, Color.WHITE], ["Hồi chiêu %d giây" % s.cd if i == 0 else "Bị động", 13, Color("#ffcf8a") if i == 0 else Color("#a9ecff")]]:
-			var l := _label(q[0], q[1], q[2])
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			names.add_child(l)
-		row.add_child(_column(i, top, r, Heroes.info(s, r) if r > 0 else "Chưa học",
-			Heroes.info(s, r + 1) if r < Heroes.SKILL_MAX else "", why, sv.can_raise(_look, i), _raise.bind(i)))
+		var row := _row_box(14)
+		row.custom_minimum_size.y = 88
+		v.add_child(row)
+		row.add_child(SkillBadge.make(s.id))
+		var mid := _column_box(1)
+		mid.size_flags_horizontal = SIZE_EXPAND_FILL
+		mid.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_child(mid)
+		var head := _row_box(10)
+		mid.add_child(head)
+		head.add_child(_left(s.name, 21, INK, true))
+		head.add_child(_left("Hồi chiêu %d giây" % s.cd if i == 0 else "Bị động", 16, RED if i == 0 else GREEN))
+		mid.add_child(_left(Heroes.info(s, r) if r > 0 else "Chưa học", 17, INK, false, 330))
+		if r < Heroes.SKILL_MAX:
+			mid.add_child(_left("Bậc %d: %s" % [r + 1, Heroes.info(s, r + 1)], 16, BLUE, false, 330))
+		var side := _column_box(6)
+		side.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_child(side)
+		side.add_child(Pips.make(r))
+		side.add_child(_raise_button(i, r, r >= Heroes.SKILL_MAX, why, sv.can_raise(_look, i), _raise.bind(i)))
 
 
 func _raise(i: int) -> void:
@@ -739,17 +968,15 @@ func _raise(i: int) -> void:
 
 # ---------------------------------------------------------------- trụ
 
+## Cột trái là sáu loại trụ; bên phải là một tờ giấy: năm dạng của trụ xếp hàng theo thứ tự nâng cấp, chỉ số nằm ngay dưới từng dạng.
 func _towers() -> void:
-	_clear(0.66)
-	_tabs()
-	var h := HBoxContainer.new()
-	h.position = Vector2(24, 66)
-	h.size = Vector2(Data.W - 48, 136)
-	h.add_theme_constant_override("separation", 12)
-	_box.add_child(h)
+	page = "towers"
+	_open_page("Trụ", [["levels", "Chọn màn"], ["heroes", "Tướng"]])
+	var v := _column_box(8)
+	_put(v, Vector2(24, 64), Vector2(204, 556))
 	for k in Data.TOWERS:
 		var b := _tower_card(k)
-		h.add_child(b)
+		v.add_child(b)
 		if k == _tower:
 			_focus(b)
 	_tower_detail()
@@ -757,30 +984,17 @@ func _towers() -> void:
 
 func _tower_card(k: String) -> Button:
 	var open: bool = game.save.tower_open(k)
-	var b := _button("", func():
+	var b := _card(func():
 		_tower = k
-		_towers(), false, 0.0)
-	b.size_flags_horizontal = SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(0, 136)
-	if k == _tower:
-		b.add_theme_stylebox_override("normal", _sb(Color(0.33, 0.23, 0.10, 0.97), Color("#ffe07a"), 4))
-	elif not open:
-		b.add_theme_stylebox_override("normal", _sb(Color(0.13, 0.11, 0.1, 0.92), Color("#6a5c44")))
-	var v := VBoxContainer.new()
-	v.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
-	v.mouse_filter = MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 1)
-	b.add_child(v)
-	var pic := TextureRect.new()
-	pic.texture = game.icons.atlas(k + "_0")
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.custom_minimum_size.y = 72
-	pic.mouse_filter = MOUSE_FILTER_IGNORE
-	pic.modulate = Color.WHITE if open else Color(0.2, 0.2, 0.24)
-	v.add_child(pic)
-	v.add_child(_label(Data.TOWERS[k].name, 17, YELLOW if open else Color("#c8bda8")))
-	v.add_child(_label("%d vàng" % game.price(k, Data.TOWERS[k].cost[0]) if open else "Chưa mở khóa", 14, CREAM if open else Color("#ffb59a")))
+		_towers(), k == _tower, open, k)
+	b.size_flags_vertical = SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(204, 84)
+	_put(_icon(k + "_0", 80.0, Color(0, 0, 0, 0) if open else Color("#8d7854")), Vector2(4, 3), Vector2(80, 80), b)
+	var t := _column_box(0)
+	t.alignment = BoxContainer.ALIGNMENT_CENTER
+	_put(t, Vector2(86, 4), Vector2(116, 78), b)
+	t.add_child(_left(Data.TOWERS[k].name, 18, INK if open else SOFT, true, 112))
+	t.add_child(_left("%d vàng" % game.price(k, Data.TOWERS[k].cost[0]) if open else "Chưa mở khóa", 16, SOFT if open else RED))
 	return b
 
 
@@ -833,20 +1047,53 @@ func _aid_rows(k: String) -> Array:
 func _tower_detail() -> void:
 	var d: Dictionary = Data.TOWERS[_tower]
 	var sv = game.save
-	var v := _detail(212, "%s - %s" % [d.name, d.desc], d.name, sv.perk_cost(_tower), func():
+	_purse(d.name, sv.perk_cost(_tower), func():
 		sv.reset_perks(_tower)
-		_towers())
-	v.add_child(_table(_tower_rows(_tower)))
-	var row := _columns(v)
+		_towers(), Data.W - 256.0)
+	var open: bool = sv.tower_open(_tower)
+	var pc := _sheet(Vector2(240, 64), Vector2(Data.W - 24 - 240, 556), 43, Woodcut.SHEET, Vector2(20, 12))
+	var v := _column_box(5)
+	pc.add_child(v)
+	var head := _row_box(12)
+	v.add_child(head)
+	head.add_child(_left(d.name, 28, INK, true))
+	var about := _left(d.desc, 18, SOFT)
+	about.size_flags_vertical = SIZE_SHRINK_END
+	head.add_child(about)
+	var line := _row_box(6)
+	v.add_child(line)
+	var lead := _spacer(0)
+	lead.custom_minimum_size.x = 82
+	line.add_child(lead)
+	for i in 5:
+		var pic := _icon("%s_%d" % [_tower, i], 108.0, Color(0, 0, 0, 0) if open else Color("#8d7854"))
+		pic.size_flags_horizontal = SIZE_EXPAND_FILL
+		line.add_child(pic)
+	v.add_child(_table(_tower_rows(_tower), 82.0, 18))
+	var gap := _spacer(0)
+	gap.size_flags_vertical = SIZE_EXPAND_FILL
+	v.add_child(gap)
+	v.add_child(Art.Rule.make(656, 1))
+	var row := _row_box(20)
+	v.add_child(row)
 	var ranks: Array = sv.perks_of(_tower)
 	for i in 3:
 		var p: Dictionary = Data.PERKS[Data.perks_of(_tower)[i]]
 		var r: int = ranks[i]
-		var top := _label(p.name, 16, Color.WHITE)
-		top.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		row.add_child(_column(i, top, r, p.info % p.val[r - 1] if r > 0 else "Chưa nâng",
-			p.info % p.val[r] if r < Data.PERK_MAX else "", "" if sv.tower_open(_tower) else "Chưa mở khóa",
-			sv.can_raise_perk(_tower, i), _raise_perk.bind(i)))
+		var col := _column_box(3)
+		col.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(col)
+		col.add_child(_left(p.name, 20, INK, true))
+		col.add_child(Pips.make(r))
+		col.add_child(_left(p.info % p.val[r - 1] if r > 0 else "Chưa nâng", 16, INK, false, 200))
+		if r < Data.PERK_MAX:
+			col.add_child(_left("Bậc %d: %s" % [r + 1, p.info % p.val[r]], 16, BLUE, false, 200))
+		var fill := _spacer(0)
+		fill.size_flags_vertical = SIZE_EXPAND_FILL
+		col.add_child(fill)
+		var b := _raise_button(i, r, r >= Data.PERK_MAX, "" if open else "Chưa mở khóa", sv.can_raise_perk(_tower, i), _raise_perk.bind(i))
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		col.add_child(b)
 
 
 func _raise_perk(i: int) -> void:
@@ -855,84 +1102,6 @@ func _raise_perk(i: int) -> void:
 	_raised = i
 	_towers()
 	_raised = -1
-
-
-# ---------------------------------------------------------------- chọn màn
-
-## Bảng bên phải bản đồ, đổi theo màn đang trỏ vào.
-func _describe(i: int) -> void:
-	if not is_instance_valid(_info):
-		return
-	for c in _info.get_children():
-		_info.remove_child(c)
-		c.queue_free()
-	var m := Levels.get_level(i)
-	var open: bool = game.save.unlocked(i)
-	var pic: Control = MiniMap.make(m)
-	if m.made >= 0:
-		var t := TextureRect.new()
-		t.texture = load("res://ui/map_%d.png" % m.made)
-		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		t.mouse_filter = MOUSE_FILTER_IGNORE
-		pic = t
-	pic.custom_minimum_size.y = 136
-	pic.modulate = Color.WHITE if open else Color(0.36, 0.36, 0.42)
-	_info.add_child(pic)
-	var rows := [["%d. %s" % [m.num, m.name], 18, YELLOW if open else Color("#c8bda8")]]
-	if not open:
-		rows.append(["Chưa mở khóa", 15, Color("#ffb59a")])
-	elif mode_for(i) != game.mode:
-		rows.append(["Thắng mức Thường để mở", 15, Color("#ffb59a")])
-	else:
-		rows.append(null)
-	if open:
-		rows.append(["%d đợt, %d đường, %d ô xây" % [m.waves.size(), m.paths.size(), m.slots.size()], 14, CREAM])
-		var more: Array = (["Có trùm"] if m.boss else []) + Levels.rules(m)
-		if not more.is_empty():
-			rows.append(["\n".join(more), 14, Color("#a9ecff")])
-		if game.save.hard_won(i):
-			rows.append(["Đã thắng mức Khó", 14, HARD])
-		elif game.mode == "hard" and mode_for(i) == "hard":
-			rows.append(["Thắng lần đầu: +%d điểm nâng cấp" % game.save.HARD_POINT, 14, Color("#9fe0ff")])
-		if game.save.best_of(i) > 0:
-			rows.append(["Kỷ lục Vô tận: đợt %d" % game.save.best_of(i), 14, CREAM])
-	for q in rows:
-		if q == null:
-			_info.add_child(Stars.make(game.save.stars_of(i), 12.0, game.save.hard_won(i)))
-			continue
-		var l := _label(q[0], q[1], q[2])
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size.x = 226
-		l.size.x = 226   # biết trước bề ngang thì chiều cao đúng ngay, bảng không giật
-		_info.add_child(l)
-	if open:
-		_info.add_child(_who_comes(m))
-
-
-## Các loại quái có trong màn; loại chưa gặp thì chỉ thấy bóng đen.
-func _who_comes(m: Dictionary) -> Control:
-	var kinds := Data.ENEMIES.keys().filter(func(k): return m.waves.any(func(w): return w.any(func(g): return g.t == k)))
-	var grid := GridContainer.new()
-	grid.columns = 7
-	grid.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	grid.size_flags_horizontal = SIZE_SHRINK_CENTER
-	grid.add_theme_constant_override("h_separation", 2)
-	grid.add_theme_constant_override("v_separation", 2)
-	for k in kinds:
-		var pic := TextureRect.new()
-		pic.texture = game.icons.atlas(k)
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.custom_minimum_size = Vector2(28, 31)
-		pic.modulate = Color.WHITE if game.save.seen.has(k) else Color(0, 0, 0, 0.75)
-		pic.tooltip_text = Data.ENEMIES[k].name if game.save.seen.has(k) else "Chưa gặp"
-		grid.add_child(pic)
-	var bed := PanelContainer.new()   # nền sáng hơn bảng để còn thấy bóng của loại chưa gặp
-	bed.size_flags_vertical = SIZE_EXPAND | SIZE_SHRINK_END
-	bed.add_theme_stylebox_override("panel", _sb(Color("#57452f"), GOLD, 0, 4))
-	bed.add_child(grid)
-	return bed
 
 
 # ---------------------------------------------------------------- mở đầu vùng
@@ -949,7 +1118,8 @@ const STORY := [
 
 func _intro(i: int) -> void:
 	page = "intro"
-	_clear(0.72)
+	_clear(-1.0)
+	_put(Art.Leaf.make(TINT.intro, 0), Vector2.ZERO)
 	var m := Levels.get_level(i)
 	var region: Dictionary = Levels.regions()[m.region]
 	var names := {}
@@ -961,23 +1131,21 @@ func _intro(i: int) -> void:
 	var map = TrailMap.make(region.theme, region.levels.size())
 	map.scale = Vector2.ONE * 0.8
 	pic.add_child(map)
-	var text := _label(STORY[m.region].format(names), 17)
+	_put(Art.Frame.new(), Vector2.ZERO, pic.custom_minimum_size, pic)
+	var text := _label(STORY[m.region].format(names), 19)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.custom_minimum_size.x = pic.custom_minimum_size.x
 	var go := _button("Vào trận", func():
 		game.save.visit(m.region)
-		_start(i), true)
-	_panel([_label(region.name, 26, Color("#ffd84a")), pic, text, go], 0.0)
+		_start(i), "red", 220.0, 24)
+	_panel([pic, text, go], 0.0, 12, region.name)
 	_focus(go)
 
 
 func _start(i: int) -> void:
 	var m := Levels.get_level(i)
-	var text := "Màn %d: %s\nĐang tải..." % [m.num, m.name]
-	if not Levels.rules(m).is_empty():
-		text += "\n\n" + ". ".join(Levels.rules(m))
 	_region = m.region
-	_loading(text)
+	_loading("%d. %s" % [m.num, m.name], "Đang tải..." + ("" if Levels.rules(m).is_empty() else "\n\n" + ". ".join(Levels.rules(m))))
 	await get_tree().process_frame
 	await get_tree().process_frame
 	game.start_level(i)
@@ -985,10 +1153,10 @@ func _start(i: int) -> void:
 
 func _pause() -> void:
 	_clear(0.5)
-	var go := _button("Chơi tiếp", game.toggle_pause, true)
-	_panel([_label("Tạm dừng", 30, Color("#ffd84a")), go, _button("Chơi lại từ đầu", _ask.bind("Chơi lại từ đầu?", "Chơi lại", _replay)), _button("Cài đặt", _settings),
-		_button("Về trang chính", _ask.bind("Thoát màn này?", "Thoát", func(): game.go_screen("menu"))), _spacer(2),
-		_label("Lăn chuột: phóng to    Kéo chuột: di chuyển\n1-6: tướng và chiêu    F: tốc độ    F11: toàn màn hình", 13)])
+	var go := _button("Chơi tiếp", game.toggle_pause, "red", 260.0, 24)
+	_panel([go, _button("Chơi lại từ đầu", _ask.bind("Chơi lại từ đầu?", "Chơi lại", _replay)), _button("Cài đặt", _settings),
+		_button("Về trang chính", _ask.bind("Thoát màn này?", "Thoát", func(): game.go_screen("menu"))), Art.Rule.make(320),
+		_label("Lăn chuột: phóng to    Kéo chuột: di chuyển\n1-6: tướng và chiêu    F: tốc độ    F11: toàn màn hình", 15, SOFT)], 380.0, 12, "Tạm dừng")
 	_focus(go)
 
 
@@ -999,8 +1167,8 @@ func _ask(text: String, yes: String, act: Callable) -> void:
 		return
 	page = "confirm"
 	_clear(0.5)
-	var no := _button("Hủy", show_screen.bind("pause"), true)
-	_panel([_label(text, 28, Color("#ffd84a")), _label("Ván này (đợt %d) sẽ không được lưu" % game.wave, 16), no, _button(yes, act)])
+	var no := _button("Hủy", show_screen.bind("pause"), "red")
+	_panel([_label("Ván này (đợt %d) sẽ không được lưu" % game.wave, 19), no, _button(yes, act)], 380.0, 12, text)
 	_focus(no)
 
 
@@ -1017,22 +1185,20 @@ func _replay() -> void:
 	show_screen("play")
 
 
-## Mở từ tab ngoài màn hình chính hoặc từ bảng tạm dừng trong trận.
+## Mở từ trang chính hoặc từ bảng tạm dừng trong trận.
 func _settings() -> void:
 	page = "settings"
-	_clear(0.5)
 	var playing: bool = game.screen == "play"
+	_clear(0.5 if playing else -1.0)
 	if not playing:
-		_tabs()
+		_village()
 	var sv = game.save
-	var items := [_label("Cài đặt", 30, Color("#ffd84a"))]
+	var items := []
 	var first: Control = null
 	for q in [["Âm thanh", "sfx_vol"], ["Nhạc nền", "music_vol"]]:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 14)
-		var l := _label(q[0], 17)
-		l.custom_minimum_size.x = 104
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var row := _row_box(14)
+		var l := _left(q[0], 20)
+		l.custom_minimum_size.x = 92
 		row.add_child(l)
 		var s := HSlider.new()
 		s.max_value = 1.0
@@ -1042,8 +1208,8 @@ func _settings() -> void:
 		s.size_flags_vertical = SIZE_SHRINK_CENTER
 		s.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_child(s)
-		var n := _label("%d%%" % roundi(s.value * 100), 15)
-		n.custom_minimum_size.x = 48
+		var n := _label("%d%%" % roundi(s.value * 100), 18)
+		n.custom_minimum_size.x = 50
 		row.add_child(n)
 		s.value_changed.connect(func(x: float):
 			sv.set(q[1], x)
@@ -1056,6 +1222,7 @@ func _settings() -> void:
 		items.append(row)
 		if first == null:
 			first = s
+	items.append(Art.Rule.make(380))
 	for q in [["Rung màn hình", sv.shake, func(on: bool): sv.shake = on],
 			["Đồ hoạ chất lượng cao", sv.sharp, func(on: bool):
 				sv.sharp = on
@@ -1064,13 +1231,13 @@ func _settings() -> void:
 			["Hướng dẫn ở màn 1", not sv.taught, func(on: bool): sv.taught = not on]]:
 		var c := CheckButton.new()
 		c.text = q[0]
+		c.add_theme_font_size_override("font_size", 20)
 		c.custom_minimum_size.y = 44
 		c.button_pressed = q[1]
 		c.toggled.connect(q[2])
 		items.append(c)
-	if playing:
-		items.append(_button("Lưu", _leave_settings, true))
-	_panel(items, 440.0)
+	items.append(_button("Xong", _leave_settings, "red"))
+	_panel(items, 450.0, 8, "Cài đặt")
 	_focus(first)
 
 
@@ -1080,49 +1247,48 @@ func show_end(win: bool, stars: int) -> void:
 	var items := []
 	var main: Button
 	if win:
-		items.append(_label("Chiến thắng", 38, Color("#ffd84a")))
-		items.append(Stars.make(stars, 24.0, game.mode == "hard"))
+		items.append(Stars.make(stars, 30.0, game.mode == "hard"))
 		if game.mode == "hard":
-			items.append(_label("Mức Khó", 17, HARD))
-		items.append(_label("Còn %d/%d mạng" % [game.lives, game.map.lives] + ("" if stars == 3 else "\nCần %d mạng để được %d sao" % [game.star_lives(stars + 1), stars + 1]), 16))
+			items.append(_label("Mức Khó", 22, HARD, true))
+		items.append(_label("Còn %d/%d mạng" % [game.lives, game.map.lives] + ("" if stars == 3 else "\nCần %d mạng để được %d sao" % [game.star_lives(stars + 1), stars + 1]), 19))
 		if game.gained > 0:
-			items.append(_label("+%d điểm nâng cấp" % game.gained, 18, Color("#9fe0ff")))
+			items.append(_label("+%d điểm nâng cấp" % game.gained, 22, BLUE, true))
 		_tally(items)
 		var last: bool = game.level + 1 >= Levels.count()
 		if last:
-			items.append(_label("Đã phá đảo", 16, YELLOW))
-			main = _button("Về trang chính", func(): game.go_screen("menu"), true)
+			items.append(_label("Đã phá đảo", 22, RED, true))
+			main = _button("Về trang chính", func(): game.go_screen("menu"), "red", 260.0, 24)
 		else:
-			main = _button("Màn tiếp theo", func(): _play(game.level + 1), true)
+			main = _button("Màn tiếp theo", func(): _play(game.level + 1), "red", 260.0, 24)
 		items.append(main)
 	else:
-		items.append(_label("Thất bại", 34, Color("#ff9a8a")))
 		if game.mode == "endless":
 			var new: bool = game.wave > game.old_best
-			items.append(_label("Đợt %d" % game.wave, 20))
-			items.append(_label("Kỷ lục mới" if new else "Kỷ lục: đợt %d" % game.old_best, 17, YELLOW if new else CREAM))
+			items.append(_label("Đợt %d" % game.wave, 28, INK, true))
+			items.append(_label("Kỷ lục mới" if new else "Kỷ lục: đợt %d" % game.old_best, 20, RED if new else SOFT))
 		else:
-			items.append(_label("Đợt %d/%d" % [game.wave, game.total_waves()], 17))
+			items.append(_label("Đợt %d/%d" % [game.wave, game.total_waves()], 24, INK, true))
 		_tally(items)
-		main = _button("Chơi lại", _replay, true)
+		main = _button("Chơi lại", _replay, "red", 260.0, 24)
 		items.append(main)
 		items.append(_button("Về trang chính", func(): game.go_screen("menu")))
-	_panel(items)
+	_panel(items, 440.0, 12, "Chiến thắng" if win else "Thất bại", "red" if win else "plank")
 	_focus(main)
 
 
 ## Thống kê ván trong bảng kết trận: số quái, thời gian, vài nguồn sát thương lớn nhất.
 func _tally(items: Array) -> void:
 	var st = game.stats
-	items.append(_label("Đã giết %d quái    Thời gian %s" % [st.kills, Stats.clock(game.t)], 15))
+	items.append(_label("Đã giết %d quái    Thời gian %s" % [st.kills, Stats.clock(game.t)], 18, SOFT))
 	var rows: Array = st.top(5)
 	if not rows.is_empty():
+		items.append(Art.Rule.make(380))
 		items.append(DamageBars.make(game, rows))
 
 
 ## Sát thương theo từng nguồn: hình, tên, thanh so với nguồn cao nhất, con số.
 class DamageBars extends Control:
-	const ROW := 25.0
+	const ROW := 26.0
 	var game
 	var rows: Array
 
@@ -1130,157 +1296,181 @@ class DamageBars extends Control:
 		var c := DamageBars.new()
 		c.game = g
 		c.rows = list
-		c.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		c.custom_minimum_size = Vector2(380, 22.0 + list.size() * ROW)
+		c.custom_minimum_size = Vector2(380, 24.0 + list.size() * ROW)
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		return c
 
 	func _draw() -> void:
-		var P = Painter.new(self)
-		P.lit = false
 		var f: Font = game.font
-		P.text(f, "Sát thương", Vector2(0, 9), 13, Color("#ffcf8a"))
+		Ink.write(self, game.big, "Sát thương", Vector2(0, 9), 18, INK)
 		for i in rows.size():
 			var q: Dictionary = rows[i]
-			var y := 22.0 + (i + 0.5) * ROW
+			var y := 24.0 + (i + 0.5) * ROW
 			if q.icon == "meteor" or q.icon == "lava":
-				P.flat_circle(Vector2(11, y), 7.0, Color("#ff9a2a"))
-				P.flat_circle(Vector2(11, y), 4.5, Color("#7a3a12"))
+				draw_circle(Vector2(12, y), 8.0, INK, true, -1.0, true)
+				draw_circle(Vector2(12, y), 6.6, Color("#e0762a"), true, -1.0, true)
+				draw_circle(Vector2(12, y), 3.6, Color("#7a3a12"), true, -1.0, true)
 			else:
-				game.icons.draw(self, q.icon, Vector2(11, y), 12.0)
-			P.text(f, q.name + (" x%d" % q.n if q.n > 1 else ""), Vector2(28, y), 13, CREAM)
-			var r := Rect2(178, y - 5, 140, 10)
-			P.rect(r, Color("#2c1f12"))
-			P.rect(Rect2(r.position, Vector2(maxf(2.0, r.size.x * q.dmg / rows[0].dmg), r.size.y)), Color("#e0a23c"))
-			P.text(f, str(roundi(q.dmg)), Vector2(size.x, y), 13, Color.WHITE, "right")
+				game.icons.draw(self, q.icon, Vector2(12, y), 14.0)
+			Ink.write(self, f, q.name + (" x%d" % q.n if q.n > 1 else ""), Vector2(32, y), 17, INK)
+			Ink.gauge(self, Rect2(188, y - 5, 134, 10), q.dmg / rows[0].dmg, RED if i == 0 else GOLD)
+			Ink.write(self, f, str(roundi(q.dmg)), Vector2(size.x, y), 17, INK, "right")
 
 
-## Một ô thành tựu: huy chương, tên, thanh tiến độ, điểm thưởng.
-class FeatCard extends Control:
+## Một dòng thành tựu: tên, thanh tiến độ, điểm thưởng; đạt rồi thì đóng dấu.
+class FeatLine extends Control:
 	var font: Font
+	var big: Font
 	var title := ""
 	var have := 0
 	var goal := 1
 	var pay := 0
 	var got := false
 
-	static func make(f: Font, name: String, n: int, of: int, points: int, done: bool) -> FeatCard:
-		var c := FeatCard.new()
+	static func make(f: Font, f2: Font, name: String, n: int, of: int, points: int, done: bool) -> FeatLine:
+		var c := FeatLine.new()
 		c.font = f
+		c.big = f2
 		c.title = name
 		c.have = n
 		c.goal = of
 		c.pay = points
 		c.got = done
-		c.custom_minimum_size = Vector2(298, 70)
+		c.custom_minimum_size = Vector2(188, 60)
+		c.size = c.custom_minimum_size
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		return c
 
 	func _draw() -> void:
-		var P = Painter.new(self)
-		P.lit = false
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.25, 0.17, 0.08, 0.96) if got else Color(0.11, 0.08, 0.055, 0.94)
-		sb.border_color = Color("#ffe07a") if got else Color("#6a5c44")
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(9)
-		P.box(sb, Rect2(Vector2.ZERO, size))
-		Toast.medal(P, Vector2(27, 29), 13.0, 1.0, got)
-		var lines := Painter.wrap(font, title, 13, size.x - 62.0)
-		for i in lines.size():
-			P.text(font, lines[i], Vector2(52, (21.0 if lines.size() == 1 else 15.0) + i * 16.0), 13, YELLOW if got else CREAM)
-		var y := 53.0
+		var lines := Painter.wrap(font, title, 16, size.x)
+		var y := 11.0 if lines.size() > 1 else 18.0
+		for q in lines:
+			Ink.write(self, font, q, Vector2(0, y), 16, INK)
+			y += 15.0
+		y = 45.0
 		if got:
-			P.text(font, "Đã đạt", Vector2(52, y), 12, Color("#8df0a0"))
+			draw_set_transform(Vector2(26, y - 1), -0.07)
+			draw_rect(Rect2(-26, -9, 52, 18), RED)
+			Ink.write(self, big, "Đã đạt", Vector2(0, 0), 14, CREAM, "center")
+			draw_set_transform(Vector2.ZERO)
 		else:
-			var r := Rect2(52, y - 4, 96, 8)
-			P.rect(r, Color("#2c2118"))
-			P.rect(Rect2(r.position, Vector2(r.size.x * have / float(goal), r.size.y)), Color("#e0a23c"))
-			P.text(font, "%d/%d" % [have, goal], Vector2(156, y), 12, CREAM)
+			Ink.gauge(self, Rect2(1, y - 4, 62, 8), have / float(goal), RED)
+			Ink.write(self, font, "%d/%d" % [have, goal], Vector2(70, y), 15, SOFT)
 		if pay > 0:
-			P.text(font, "+%d điểm" % pay, Vector2(size.x - 12, y), 12, Color("#9fe0ff"), "right")
+			Ink.write(self, font, "+%d điểm" % pay, Vector2(size.x, y), 15, SOFT if got else BLUE, "right")
 
 
-## Biểu tượng chiêu trong vòng tròn.
+## Biểu tượng chiêu trên mảng tròn màu, viền mực.
 class SkillBadge extends Control:
 	var id := ""
 
 	static func make(skill: String) -> SkillBadge:
 		var s := SkillBadge.new()
 		s.id = skill
-		s.custom_minimum_size = Vector2(48, 48)
-		s.size_flags_horizontal = SIZE_SHRINK_CENTER
+		s.custom_minimum_size = Vector2(64, 64)
+		s.size_flags_vertical = SIZE_SHRINK_CENTER
 		s.mouse_filter = MOUSE_FILTER_IGNORE
 		return s
 
 	func _draw() -> void:
-		draw_circle(size / 2.0, 23.0, GOLD)
-		draw_circle(size / 2.0, 21.0, Color("#3d2814"))
-		SkillIcons.draw(Painter.new(self), id, size / 2.0, 1.25)
+		var c := size / 2.0
+		draw_circle(c + Vector2(2, 2), 29.0, Color("#3f3a4a") , true, -1.0, true)
+		draw_arc(c, 29.5, 0, TAU, 48, INK, 2.6, true)
+		draw_arc(c, 25.5, 0, TAU, 48, Color(CREAM, 0.5), 1.0, true)
+		SkillIcons.draw(Painter.new(self), id, c + Vector2(1, 1), 1.6)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-## Bậc kỹ năng: ô đã đạt tô đầy, ô chưa đạt chỉ có viền, kèm chữ "Bậc 2/5".
+## Bậc nâng: năm đồng tiền, đạt bậc nào thì đồng đó có màu, kèm chữ "Bậc 2/5".
 class Pips extends Control:
 	var n := 0
 
 	static func make(rank: int) -> Pips:
 		var c := Pips.new()
 		c.n = rank
-		c.custom_minimum_size = Vector2(0, 18)
+		c.custom_minimum_size = Vector2(128, 18)
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		return c
 
 	func _draw() -> void:
 		for i in Heroes.SKILL_MAX:
-			var q := Rect2(i * 26.0, 5, 22, 8)
-			draw_rect(q, Color("#ffd24a") if i < n else Color("#3a2c1c"))
-			draw_rect(q, Color("#fff0b8") if i < n else Color("#a08a60"), false, 1.2)
-		draw_string(get_theme_default_font(), Vector2(Heroes.SKILL_MAX * 26.0 + 6, 14), "Bậc %d/%d" % [n, Heroes.SKILL_MAX], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, CREAM)
+			var c := Vector2(8.0 + i * 16.0, 9.0)
+			draw_circle(c, 6.6, GOLD if i < n else Color("#e6d2a2"), true, -1.0, true)
+			draw_arc(c, 6.6, 0, TAU, 20, INK if i < n else Color(INK, 0.45), 1.5, true)
+			draw_rect(Rect2(c - Vector2(1.8, 1.8), Vector2(3.6, 3.6)), INK if i < n else Color(INK, 0.4))
+		Ink.write(self, get_theme_default_font(), "Bậc %d/%d" % [n, Heroes.SKILL_MAX], Vector2(Heroes.SKILL_MAX * 16.0 + 5, 9), 15, SOFT)
 
 
-## Bản đồ thu nhỏ vẽ thẳng từ dữ liệu màn chơi, khỏi phải kèm ảnh cho từng màn.
-class MiniMap extends Control:
-	const GRASS := [Color("#7f8a48"), Color("#56704a"), Color("#d7e0ec"), Color("#4e6244"), Color("#4a4040")]
-	const ROAD := [Color("#cda56c"), Color("#c39a63"), Color("#a9adb8"), Color("#a88a5c"), Color("#8a7a6c")]
-	## Nước, vùng tuyết là băng, vùng núi lửa là dung nham.
-	const WET := [Color("#4b98a6"), Color("#4b98a6"), Color("#9cc9e6"), Color("#4a7f76"), Color("#e8702a")]
-	var m: Dictionary
+## Con số trong dấu tròn đỏ.
+class Dot extends Control:
+	var text := ""
+	var font: Font
 
-	static func make(level: Dictionary) -> MiniMap:
-		var c := MiniMap.new()
-		c.m = level
-		c.clip_contents = true
+	static func make(s: String, f: Font) -> Dot:
+		var c := Dot.new()
+		c.text = s
+		c.font = f
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		return c
 
 	func _draw() -> void:
-		var dark: float = 0.45 if m.night else 0.0
+		draw_circle(size / 2.0, 13.0, INK, true, -1.0, true)
+		draw_circle(size / 2.0, 11.2, RED, true, -1.0, true)
+		Ink.write(self, font, text, size / 2.0, 15 if text.length() < 3 else 12, CREAM, "center")
+
+
+## Bản đồ thu nhỏ vẽ thẳng từ dữ liệu màn chơi: mảng màu phẳng, viền mực.
+class MiniMap extends Control:
+	const GRASS := [Color("#a8a653"), Color("#7f9a5c"), Color("#dfe4e4"), Color("#7b8c5e"), Color("#8a6a5a")]
+	const ROAD := [Color("#e7c487"), Color("#dfbb80"), Color("#b9bcc0"), Color("#cdb380"), Color("#c0a68c")]
+	## Nước, vùng tuyết là băng, vùng núi lửa là dung nham.
+	const WET := [Color("#4f8a92"), Color("#4f8a92"), Color("#9cc4d8"), Color("#4a7a72"), Color("#d8592a")]
+	var m: Dictionary
+	var open := true
+
+	static func make(level: Dictionary, seen := true) -> MiniMap:
+		var c := MiniMap.new()
+		c.m = level
+		c.open = seen
+		c.clip_contents = true
+		c.mouse_filter = MOUSE_FILTER_IGNORE
+		return c
+
+	func _tone(c: Color) -> Color:
+		if not open:
+			var g := c.get_luminance()
+			c = Color(g, g, g).lerp(Color("#b9a67e"), 0.6)
+		return c.darkened(0.30).lerp(BLUE, 0.25) if m.night else c
+
+	func _draw() -> void:
 		var k := size / Vector2(960, 640)
-		draw_rect(Rect2(Vector2.ZERO, size), GRASS[m.theme].darkened(dark))
-		var wet: Color = WET[m.theme].darkened(dark)
-		for w in m.water:
-			_strip([w[0] * k, w[1] * k], w[2] * 2.0 * k.x, wet)
+		draw_texture_rect(Woodcut.Paper, Rect2(Vector2.ZERO, size), true, _tone(GRASS[m.theme]))
+		for pass_no in 2:
+			for w in m.water:
+				_strip([w[0] * k, w[1] * k], w[2] * 2.0 * k.x + (3.4 if pass_no == 0 else 0.0), INK if pass_no == 0 else _tone(WET[m.theme]))
 		for pass_no in 2:
 			for p in m.paths:
 				var pts: Array = p.map(func(q): return q * k)
-				_strip(pts, (84.0 if pass_no == 0 else 62.0) * k.x, ROAD[m.theme].darkened(dark + (0.25 if pass_no == 0 else 0.0)))
+				_strip(pts, 66.0 * k.x + (3.6 if pass_no == 0 else 0.0), INK if pass_no == 0 else _tone(ROAD[m.theme]))
 		for b in m.bridges:
-			draw_rect(Rect2((b - Vector2(54, 40)) * k, Vector2(108, 80) * k), Color("#7a4a24").darkened(dark))
+			var r := Rect2((b - Vector2(54, 40)) * k, Vector2(108, 80) * k)
+			draw_rect(r, _tone(Color("#a8703c")))
+			draw_rect(r, INK, false, 1.4)
 		for s in m.slots:
-			draw_circle(s * k, 3.0, Color("#3b332b"))
-		var g: Vector2 = m.gate[0] * k
-		draw_rect(Rect2(g - Vector2(6, 6), Vector2(12, 12)), Color("#ffe7a0"))
-		draw_rect(Rect2(g - Vector2(4.5, 4.5), Vector2(9, 9)), Color("#c3281e"))
+			draw_circle(s * k, 3.8, INK, true, -1.0, true)
+			draw_circle(s * k, 2.4, CREAM, true, -1.0, true)
+		var g: Vector2 = (m.gate[0] * k).clamp(Vector2(10, 10), size - Vector2(10, 10))
+		Ink.seal(self, g, 9.0, 0.0)
+		draw_rect(Rect2(Vector2(0.8, 0.8), size - Vector2(1.6, 1.6)), INK, false, 2.0)
 
 	func _strip(pts: Array, w: float, col: Color) -> void:
 		for i in pts.size() - 1:
-			draw_line(pts[i], pts[i + 1], col, w)
+			draw_line(pts[i], pts[i + 1], col, w, true)
 		for p in pts:
-			draw_circle(p, w / 2.0, col)
+			draw_circle(p, w / 2.0, col, true, -1.0, true)
 
 
-## Hàng 3 ngôi sao; sao chưa đạt chỉ có viền, màn đã thắng ở mức Khó thì sao màu đỏ cam.
+## Hàng 3 ngôi sao; sao chưa đạt chỉ có viền, màn đã thắng ở mức Khó thì sao màu son.
 class Stars extends Control:
 	var n := 0
 	var r := 14.0
@@ -1291,7 +1481,7 @@ class Stars extends Control:
 		s.n = count
 		s.r = radius
 		s.hard = red
-		s.custom_minimum_size = Vector2(radius * 8.0, radius * 2.3)
+		s.custom_minimum_size = Vector2(radius * 8.0, radius * 2.4)
 		s.size_flags_horizontal = SIZE_SHRINK_CENTER
 		s.mouse_filter = MOUSE_FILTER_IGNORE
 		s.tooltip_text = "%d/3 sao" % count
@@ -1299,10 +1489,13 @@ class Stars extends Control:
 
 	func _draw() -> void:
 		for i in 3:
-			var c := Vector2(size.x / 2.0 + (i - 1) * r * 2.6, size.y / 2.0 + r * 0.1)
+			var c := Vector2(size.x / 2.0 + (i - 1) * r * 2.5, size.y / 2.0 + (r * 0.12 if i != 1 else -r * 0.08))
 			var pts := PackedVector2Array()
 			for k in 10:
-				pts.append(c + Vector2.from_angle(-PI / 2 + k * PI / 5) * (r * 0.46 if k % 2 else r))
-			draw_colored_polygon(pts, (HARD if hard else Color("#ffd24a")) if i < n else Color("#3a2c1c"))
+				pts.append(c + Vector2.from_angle(-PI / 2 + k * PI / 5 + (i - 1) * 0.12) * (r * 0.50 if k % 2 else r))
+			var print_at := PackedVector2Array()
+			for p in pts:
+				print_at.append(p + Vector2(r, r) * 0.08)
+			draw_colored_polygon(print_at if i < n else pts, (HARD if hard else GOLD) if i < n else Color("#e6d2a2"))
 			pts.append(pts[0])
-			draw_polyline(pts, Color("#fff0b8") if i < n else Color("#a08a60"), 1.6, true)
+			draw_polyline(pts, INK if i < n else Color(INK, 0.45), maxf(1.6, r * 0.13), true)

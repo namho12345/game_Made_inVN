@@ -45,6 +45,8 @@ var map: Dictionary
 var paths: Array = []
 var slots: Array = []
 var font: Font
+## Chữ tiêu đề của các trang ngoài trận.
+var big: Font
 var entities: Node2D
 var view
 var stage
@@ -119,10 +121,12 @@ func _ready() -> void:
 	add_child(sfx)
 	sfx.set_volumes(save.sfx_vol, save.music_vol)
 	sfx.set_mute(save.mute)
-	var sf := SystemFont.new()
-	sf.font_names = PackedStringArray(["Segoe UI", "Arial", "Noto Sans", "DejaVu Sans"])
-	sf.font_weight = 600
-	font = sf
+	# chữ thường dùng Alegreya Sans, số để kiểu cao bằng nhau cho dễ đọc; tiêu đề dùng Protest Riot nét cọ
+	var ts := TextServerManager.get_primary_interface()
+	font = FontVariation.new()
+	font.base_font = load("res://fonts/AlegreyaSans-Bold.ttf")
+	font.opentype_features = {ts.name_to_tag("lnum"): 1}
+	big = load("res://fonts/ProtestRiot-Regular.ttf")
 	# lớp làm nét nằm trên cảnh 3D, dưới mọi hình 2D và chữ
 	var lens := CanvasLayer.new()
 	lens.layer = -1

@@ -27,9 +27,9 @@ Lần đầu vào màn 1 có hướng dẫn từng bước; muốn xem lại th�
 ## Tướng và chiêu
 Mỗi ván mang **2 tướng**. Mỗi tướng có 1 chiêu chủ động (bấm nút) và 2 chiêu bị động, mỗi chiêu 5 bậc.
 
-- **Nâng chiêu sau khi thắng màn**: mỗi sao mới giành được là **1 điểm nâng cấp**; thắng mức Khó và vài thành tựu cũng cho điểm. Tiêu điểm ở tab **Tướng** hoặc tab **Trụ** ngoài trang chính (hai tab dùng chung điểm); nâng xong giữ mãi cho các ván sau.
+- **Nâng chiêu sau khi thắng màn**: mỗi sao mới giành được là **1 điểm nâng cấp**; thắng mức Khó và vài thành tựu cũng cho điểm. Tiêu điểm ở trang **Tướng** hoặc trang **Trụ** (hai trang dùng chung điểm); nâng xong giữ mãi cho các ván sau.
 - Lên bậc N tốn N điểm. Cả game có 170 điểm (120 từ sao, 40 từ mức Khó, 10 từ thành tựu), một tướng nâng hết cần 44 điểm, một loại trụ cần 45, nên phải chọn. Bấm **Đặt lại** để lấy lại toàn bộ điểm, không mất gì.
-- Trong ván, tướng vẫn lên cấp nhờ quái gục gần mình (tối đa cấp 7), mỗi cấp thêm máu và sức đánh; cấp này tính lại từ đầu ở mỗi ván. Tab **Tướng** ghi chỉ số ở cấp 1 và cấp 7.
+- Trong ván, tướng vẫn lên cấp nhờ quái gục gần mình (tối đa cấp 7), mỗi cấp thêm máu và sức đánh; cấp này tính lại từ đầu ở mỗi ván. Trang **Tướng** ghi chỉ số ở cấp 1 và cấp 7.
 
 | Tướng | Vai trò | Chiêu chủ động | Hai chiêu bị động | Mở khoá |
 |---|---|---|---|---|
@@ -52,7 +52,7 @@ Mỗi ván mang **2 tướng**. Mỗi tướng có 1 chiêu chủ động (bấm
 Màn nào cấm riêng trụ nào thì ghi "Khóa ..." ở luật màn.
 
 ## Nâng trụ
-Tab **Trụ** ghi giá và chỉ số từng cấp, hai nhánh cuối của 6 loại trụ, và cho nâng vĩnh viễn từng loại, mỗi thứ 5 bậc:
+Trang **Trụ** ghi giá và chỉ số từng cấp, hai nhánh cuối của 6 loại trụ, và cho nâng vĩnh viễn từng loại, mỗi thứ 5 bậc:
 
 | Nâng | Tối đa |
 |---|---|
@@ -63,20 +63,20 @@ Tab **Trụ** ghi giá và chỉ số từng cấp, hai nhánh cuối của 6 lo
 Trụ chưa gặp ở màn nào thì chưa nâng được.
 
 ## Bản đồ hành trình
-Tab **Chọn màn** là bản đồ của từng vùng, mỗi nút tròn là một màn, nút có sừng là màn trùm. Trỏ vào nút thì bảng bên phải ghi số đợt, số đường, số ô xây, luật riêng, kỷ lục và các loại quái; bấm nút là vào chơi. Lần đầu vào một vùng có vài câu mở đầu, chỉ hiện một lần.
+Trang **Chọn màn** là bản đồ của từng vùng, mỗi nút tròn là một màn, nút có sừng là màn trùm. Trỏ vào nút thì bảng bên phải ghi số đợt, số đường, số ô xây, luật riêng, kỷ lục và các loại quái; bấm nút là vào chơi. Lần đầu vào một vùng có vài câu mở đầu, chỉ hiện một lần.
 
 ## Thống kê sau trận
 Bảng thắng và bảng thua ghi số quái đã giết, thời gian và năm nguồn gây sát thương nhiều nhất (trụ, tướng, phép). Trụ cùng tên gộp chung một dòng, lính tính cho trại lính, trụ đã bán vẫn được tính.
 
 ## Thành tựu
-Tab **Thành tựu** có 21 mục kèm tiến độ. Mười mục khó cho mỗi mục 1 điểm nâng cấp. Mở tệp lưu cũ thì mục nào suy ra được từ sao, mức Khó và kỷ lục Vô tận sẽ được ghi nhận luôn.
+Trang **Thành tựu** có 21 mục kèm tiến độ. Mười mục khó cho mỗi mục 1 điểm nâng cấp. Mở tệp lưu cũ thì mục nào suy ra được từ sao, mức Khó và kỷ lục Vô tận sẽ được ghi nhận luôn.
 
 ## Mức Khó, Vô tận và sổ tay quái
-Thắng một màn thì mở thêm hai cách chơi của màn đó, chọn ở cuối tab **Chọn màn**:
+Thắng một màn thì mở thêm hai cách chơi của màn đó, chọn ở cuối trang **Chọn màn**:
 - **Khó**: quái trâu hơn 20%, vàng khởi đầu ít hơn 10%. Thắng thì sao của màn đổi sang màu đỏ cam. Lần đầu thắng mức Khó ở mỗi màn được thêm 1 điểm nâng cấp.
 - **Vô tận**: hết các đợt có sẵn thì quái vẫn ra tiếp, mỗi đợt một đông và trâu hơn, cứ 5 đợt có một trùm. Game nhớ đợt xa nhất của từng màn.
 
-Tab **Quái** ngoài trang chính ghi chỉ số và cách khắc chế của những loại quái đã gặp.
+Trang **Quái** ghi chỉ số và cách khắc chế của những loại quái đã gặp.
 
 ## Quái núi tuyết và trùm
 - **Tê Tê Tinh** (từ màn 16) chui xuống đất chạy qua hàng lính, lúc ở dưới thì không bắn, không chặn được.
@@ -104,6 +104,10 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/tower.gd`, `enemy.gd`, `unit.gd` | Luật của tháp / quái / lính và tướng (không vẽ gì) |
 | `scripts/rage.gd` | Giai đoạn hai của năm trùm |
 | `scripts/hud.gd`, `menus.gd` | Giao diện trong trận / các màn menu |
+| `scripts/menu_art.gd`, `ink.gd` | Các mảnh trang trí ngoài trận (nền, logo, cột biển gỗ, sổ, tranh cuộn, triện) / nét mực dùng chung |
+| `scripts/woodcut.gd` | Khung nút, bảng kiểu khắc gỗ in giấy dó: màu, chất liệu, độ run nét viền |
+| `scripts/showcase.gd`, `shaders/print.gdshader` | Dựng mô hình 3D cho trang chính, tướng, quái / đổi hình 3D thành tranh in mộc bản |
+| `ui/paper.png`, `ui/wood.png` | Giấy dó và vân gỗ, vẽ bằng `tools/make_ui.py` |
 | `scripts/trail_map.gd` | Bản đồ hành trình của từng vùng: đường mòn, tranh nền, nút màn |
 | `scripts/stats.gd` | Thống kê một ván: số quái, sát thương theo nguồn |
 | `scripts/feats.gd`, `toast.gd` | Danh sách thành tựu, tiến độ, điểm thưởng / thông báo khi đạt |
@@ -172,6 +176,9 @@ Code vào tới `main` và test đạt thì GitHub tự đóng gói rồi thay b
 ```
 godot --headless --path . --export-release "Windows" build/ThanhLuyCuoiCung.exe
 ```
+
+## Phông chữ
+Tên và tiêu đề: Protest Riot. Chữ thường: Alegreya Sans Bold. Cả hai theo giấy phép SIL Open Font License 1.1, bản đầy đủ trong `fonts/`.
 
 ## Nguồn mô hình
 Thân và động tác nhân vật: KayKit Adventurers và KayKit Skeletons của Kay Lousberg, giấy phép CC0 (dùng tự do, kể cả thương mại).

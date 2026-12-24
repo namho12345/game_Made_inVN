@@ -76,7 +76,7 @@ const POISON_RES := 0.5
 const SPREAD_R := 80.0
 const SPREAD_KEEP := 0.7
 
-## Nâng trụ vĩnh viễn (tab Trụ), dùng chung điểm sao với tướng: phần trăm cộng thêm ở từng bậc. Bậc n tốn n điểm.
+## Nâng trụ vĩnh viễn (trang Trụ), dùng chung điểm sao với tướng: phần trăm cộng thêm ở từng bậc. Bậc n tốn n điểm.
 const PERK_MAX := 5
 const PERKS := {
 	"dmg": {"name": "Sát thương", "val": [4, 8, 12, 16, 20], "info": "+%d%% sát thương"},

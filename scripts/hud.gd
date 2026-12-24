@@ -8,6 +8,8 @@ const Waves = preload("res://scripts/waves.gd")
 const Sprites = preload("res://scripts/sprites.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const SkillIcons = preload("res://scripts/skill_icons.gd")
+const Woodcut = preload("res://scripts/woodcut.gd")
+const Ink = preload("res://scripts/ink.gd")
 
 const GOLD := Color("#d9b25a")
 const CREAM := Color("#f0e4c8")
@@ -16,22 +18,25 @@ const GREEN := Color("#5fd35f")
 const PANEL_W := 300.0
 
 var game
-var panel_sb: StyleBoxFlat
-var bubble_sb: StyleBoxFlat
+## Ván gỗ sẫm viền mực cho các bảng, sơn đỏ cho thông báo lớn, giấy dó cho lời nói.
+var panel_sb: Woodcut
+var bubble_sb: Woodcut
+var paper_sb: Woodcut
 var draw_count := 0
 var _shown_gold := 0.0
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	panel_sb = StyleBoxFlat.new()
-	panel_sb.bg_color = Color(0.1, 0.063, 0.03, 0.92)
-	panel_sb.border_color = GOLD
-	panel_sb.set_border_width_all(2)
-	panel_sb.set_corner_radius_all(10)
-	bubble_sb = StyleBoxFlat.new()
-	bubble_sb.set_border_width_all(2)
-	bubble_sb.set_corner_radius_all(12)
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	panel_sb = Woodcut.make(Color(0.31, 0.20, 0.125, 0.97), Woodcut.Wood, 3)
+	panel_sb.rough = 0.9
+	panel_sb.inner = 3.5
+	panel_sb.trim = Color(GOLD, 0.75)
+	bubble_sb = panel_sb.but({"fill": Woodcut.RED, "trim": Color(Woodcut.CREAM, 0.7)})
+	paper_sb = Woodcut.make(Woodcut.SHEET, Woodcut.Paper, 6)
+	paper_sb.pen = 1.8
+	paper_sb.shadow = 0.0
 
 
 func _process(delta: float) -> void:
@@ -63,7 +68,7 @@ func _draw() -> void:
 	_round_btn(P, Data.BTN_SOUND, 20.0, false)
 	_speaker(P, Data.BTN_SOUND, not g.save.mute)
 	_round_btn(P, Data.BTN_SPEED, 20.0, g.speed == 2)
-	P.text(f, "x%d" % g.speed, Data.BTN_SPEED, 14, Color.WHITE, "center")
+	P.text(f, "x%d" % g.speed, Data.BTN_SPEED, 15, Color.WHITE, "center")
 	var bp: Vector2 = Data.BTN_PAUSE
 	_round_btn(P, bp, 20.0, g.paused)
 	P.rect(Rect2(bp.x - 6, bp.y - 7, 4, 14), Color.WHITE)
@@ -71,9 +76,9 @@ func _draw() -> void:
 
 	if g.mode != "":
 		var s: String = "Mức Khó" if g.mode == "hard" else "Vô tận, kỷ lục đợt %d" % g.save.best_of(g.level)
-		var r := Rect2(10, 55, f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 24.0, 24)
+		var r := Rect2(10, 55, f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 24.0, 24)
 		P.box(panel_sb, r)
-		P.text(f, s, r.get_center(), 13, Color("#ffb08a"), "center")
+		P.text(f, s, r.get_center(), 15, Color("#ffb08a"), "center")
 	_boss_bar(P, f)
 	_abilities(P, f)
 	if not g.over and not g.win and not g.paused:
@@ -106,7 +111,7 @@ func _faint(P, h) -> void:
 		P.poly(pts, Color("#ffe066"))
 	P.circle(c, 12.0, Color(0.08, 0.05, 0.03, 0.78))
 	P.ring(c, 12.0, Color("#ffd24a"), 2.6, -PI / 2, -PI / 2 + TAU * clampf(1.0 - h.respawn / h.HERO_DOWN, 0.01, 1.0))
-	P.text(game.font, str(ceili(h.respawn)), c, 13, Color.WHITE, "center")
+	P.text(game.font, str(ceili(h.respawn)), c, 15, Color.WHITE, "center")
 
 
 func _foe_bar(P, p: Vector2, up: float, flying: bool, big: bool, left: float) -> void:
@@ -159,7 +164,7 @@ func _floaters(P, f: Font) -> void:
 	for q in game.fx.texts:
 		var c: Vector2 = game.scr(q.p, q.up)
 		var a := clampf(q.life * 2.0, 0.0, 1.0)
-		P.text(f, q.s, c, 15, Color(q.col, a), "center")
+		P.text(f, q.s, c, 16, Color(q.col, a), "center")
 
 
 func _boss_bar(P, f: Font) -> void:
@@ -203,7 +208,7 @@ func _boss_hp(P, f: Font, title: String, left: float, angry := false) -> void:
 	var w := 300.0
 	var r := Rect2(480 - w / 2 + 30, 34, w, 12)
 	P.box(panel_sb, r.grow_individual(12, 26, 12, 8))
-	P.text(f, title, Vector2(r.position.x + w / 2, 21), 15, Color("#ffb0a0"), "center")
+	P.text(f, title, Vector2(r.position.x + w / 2, 21), 16, Color("#ffb0a0"), "center")
 	P.lit = false
 	P.rect(r, Color("#2b120e"))
 	P.rect(Rect2(r.position, Vector2(w * clampf(left, 0.0, 1.0), r.size.y)), Color("#ff7a1f") if angry else Color("#d8402f"))
@@ -219,8 +224,8 @@ func _notice(P, f: Font) -> void:
 	var a := clampf(q.life / 0.4, 0.0, 1.0)
 	var w := f.get_string_size(q.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 44.0
 	var r := Rect2(Data.W / 2 - w / 2, 84, w, 40)
-	bubble_sb.bg_color = Color(0.36, 0.08, 0.05, 0.94 * a)
-	bubble_sb.border_color = Color(1.0, 0.8, 0.4, a)
+	bubble_sb.fill = Color(Woodcut.RED, a)
+	bubble_sb.ink = Color(Woodcut.INK, a)
 	P.box(bubble_sb, r)
 	P.text(f, q.text, r.get_center(), 18, Color(1.0, 0.95, 0.8, a), "center")
 
@@ -262,25 +267,25 @@ func _wave_preview(P, f: Font, c: Vector2) -> void:
 	var tide := "Nước ngập %s, quái đi %s" % [g.map.flood.name, g.map.flood.alt] if wet else ""
 	var foot := "Gọi sớm +%d vàng" % ceili(g.countdown) if g.countdown > 0.0 else "Bấm để gọi quái"
 	var wide := func(s: String, fs: int) -> float: return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var w := maxf(wide.call(foot, 12), wide.call(tide, 12)) + 28.0
+	var w := maxf(wide.call(foot, 14), wide.call(tide, 14)) + 28.0
 	for q in rows:
-		w = maxf(w, maxf(wide.call("%d %s" % [q[1], Data.ENEMIES[q[0]].name], 14), wide.call(Data.ENEMIES[q[0]].desc, 11)) + 68.0)
+		w = maxf(w, maxf(wide.call("%d %s" % [q[1], Data.ENEMIES[q[0]].name], 15), wide.call(Data.ENEMIES[q[0]].desc, 13)) + 68.0)
 	var h := 40.0 + rows.size() * 34.0 + 24.0 + (20.0 if wet else 0.0)
 	var x := clampf(c.x + 34.0, 8.0, Data.W - w - 8.0)
 	if x < c.x + 28.0 and c.x > Data.W / 2:
 		x = c.x - w - 34.0
 	var y := clampf(c.y - 30.0, 58.0, Data.H - h - 60.0)
 	P.box(panel_sb, Rect2(x, y, w, h))
-	P.text(f, "Đợt %d" % (g.wave + 1), Vector2(x + 14, y + 20), 15, YELLOW)
+	P.text(f, "Đợt %d" % (g.wave + 1), Vector2(x + 14, y + 20), 16, YELLOW)
 	for i in rows.size():
 		var d: Dictionary = Data.ENEMIES[rows[i][0]]
 		var yy := y + 54.0 + i * 34.0
 		g.icons.draw(self, rows[i][0], Vector2(x + 30, yy), 19.0)
-		P.text(f, "%d %s" % [rows[i][1], d.name], Vector2(x + 54, yy - 7), 14, Color("#ffb0a0") if d.get("boss", false) else Color.WHITE)
-		P.text(f, d.desc, Vector2(x + 54, yy + 9), 11, CREAM)
+		P.text(f, "%d %s" % [rows[i][1], d.name], Vector2(x + 54, yy - 7), 15, Color("#ffb0a0") if d.get("boss", false) else Color.WHITE)
+		P.text(f, d.desc, Vector2(x + 54, yy + 9), 13, CREAM)
 	if wet:
-		P.text(f, tide, Vector2(x + 14, y + h - 35), 12, Color("#9fe0ff"))
-	P.text(f, foot, Vector2(x + 14, y + h - 15), 12, YELLOW)
+		P.text(f, tide, Vector2(x + 14, y + h - 35), 14, Color("#9fe0ff"))
+	P.text(f, foot, Vector2(x + 14, y + h - 15), 14, YELLOW)
 
 
 func _abilities(P, f: Font) -> void:
@@ -321,13 +326,13 @@ func _abilities(P, f: Font) -> void:
 			var pts := PackedVector2Array([c])
 			pts.append_array(Painter.arc_pts(c, 22.0, -PI / 2, -PI / 2 + TAU * minf(frac, 0.99), 24))
 			P.poly(pts, Color(0, 0, 0, 0.62))
-			P.text(f, "%ds" % ceili(left), c, 14, Color.WHITE, "center")
+			P.text(f, "%ds" % ceili(left), c, 15, Color.WHITE, "center")
 		if id == "hero":
 			P.hp_bar(c + Vector2(0, 31), 42.0, clampf(h.hp_seen() / h.max_hp, 0.0, 1.0), Color("#ffd24a"))
 			P.rect(Rect2(c.x - 21, c.y + 36, 42, 2), Color(0, 0, 0, 0.6))
 			P.rect(Rect2(c.x - 21, c.y + 36, 42 * h.xp_progress(), 2), Color("#7fd0ff"))
 			P.circle(c + Vector2(20, -19), 9.0, Color("#123247"))
-			P.text(f, str(h.level), c + Vector2(20, -19), 12, Color("#bfe8ff"), "center")
+			P.text(f, str(h.level), c + Vector2(20, -19), 14, Color("#bfe8ff"), "center")
 		if g.mouse.distance_to(c) < 27.0:
 			tip_x = c.x
 			match id:
@@ -362,10 +367,10 @@ func _hint(P, f: Font) -> void:
 	elif g.wave == 0 and g.towers.is_empty() and g.menu.is_empty() and not g.guide.active():
 		s = "Bấm ô đá để xây trụ, bấm đầu lâu để gọi quái"
 	if s != "":
-		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 28.0
+		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 28.0
 		var r := Rect2(clampf(600 - w / 2, 388.0, Data.W - w - 8.0), 592, w, 32)
 		P.box(panel_sb, r)
-		P.text(f, s, r.get_center(), 14, YELLOW, "center")
+		P.text(f, s, r.get_center(), 15, YELLOW, "center")
 
 
 ## Vòng sáng quanh chỗ cần bấm ở bước đang dạy, nằm trên cả vòng nút tháp.
@@ -387,15 +392,15 @@ func _guide(P, f: Font) -> void:
 		return
 	var r: Rect2 = q.BOX
 	P.box(panel_sb, r)
-	P.text(f, "Hướng dẫn %d/%d" % [q.step() + 1, q.TEXT.size()], r.position + Vector2(14, 20), 13, Color("#9fe0ff"))
+	P.text(f, "Hướng dẫn %d/%d" % [q.step() + 1, q.TEXT.size()], r.position + Vector2(14, 20), 15, Color("#9fe0ff"))
 	var sk: Rect2 = q.skip_rect()
 	var hot := sk.has_point(game.mouse)
 	P.rect(sk, Color("#4a3722") if hot else Color("#2c1f12"))
 	P.rect_line(sk, GOLD, 1.0)
-	P.text(f, "Bỏ qua", sk.get_center(), 13, Color.WHITE if hot else CREAM, "center")
-	var lines := Painter.wrap(f, q.TEXT[q.step()], 14, r.size.x - 28.0)
+	P.text(f, "Bỏ qua", sk.get_center(), 15, Color.WHITE if hot else CREAM, "center")
+	var lines := Painter.wrap(f, q.TEXT[q.step()], 15, r.size.x - 28.0)
 	for i in lines.size():
-		P.text(f, lines[i], r.position + Vector2(14, 45 + i * 20), 14, YELLOW)
+		P.text(f, lines[i], r.position + Vector2(14, 45 + i * 20), 15, YELLOW)
 
 
 func _menu(P, f: Font) -> void:
@@ -435,7 +440,7 @@ func _menu(P, f: Font) -> void:
 			P.rect(rr, Color("#1d140c"))
 			P.rect_line(rr, GOLD, 1.0)
 			P.lit = true
-			P.text(f, ("+%d" if icon == "sell" else "%d") % b.cost, Vector2(c.x, c.y + 23), 12, Color("#ffd84a") if b.ok else Color("#ff9a8a"), "center")
+			P.text(f, ("+%d" if icon == "sell" else "%d") % b.cost, Vector2(c.x, c.y + 23), 14, Color("#ffd84a") if b.ok else Color("#ff9a8a"), "center")
 	var title := ""
 	var line1 := ""
 	var line2 := ""
@@ -455,49 +460,54 @@ func _menu(P, f: Font) -> void:
 			line1 = "Trụ bắn nhanh +%d%%" % roundi(tw.haste() * 100)
 			if tw.might() > 0.0:
 				line1 += ", sát thương +%d%%" % roundi(tw.might() * 100)
-			line2 = "Sát thương %d-%d, nhịp %s giây" % [dm[0], dm[1], ("%.1f" % tw.pace())]
+			line2 = "Sát thương %d-%d, nhịp %s giây" % [dm[0], dm[1], ("%.1f" % tw.pace()).replace(".", ",")]
 			col2 = CREAM
 		elif tw.kind == "poison":
-			line1 = "Độc %d mỗi giây, tốc độ %.1f giây" % [roundi(tw.venom()), tw.pace()]
+			line1 = "Độc %d mỗi giây, tốc độ %s giây" % [roundi(tw.venom()), ("%.1f" % tw.pace()).replace(".", ",")]
 			line2 = "Ưu tiên %s" % tw.AIMS[tw.aim][1]
 			col2 = Color("#9fe0ff")
 		elif tw.kind == "barracks":
 			line1 = "3 lính, máu %d, sát thương %d-%d" % [tw.stat("hp"), dm[0], dm[1]]
 		else:
-			line1 = "Sát thương %d-%d, tốc độ %.1f giây" % [dm[0], dm[1], tw.pace()]
+			line1 = "Sát thương %d-%d, tốc độ %s giây" % [dm[0], dm[1], ("%.1f" % tw.pace()).replace(".", ",")]
 			line2 = "Ưu tiên %s" % tw.AIMS[tw.aim][1]
 			col2 = Color("#9fe0ff")
 	if title == "":
 		return
 	var w := 236.0
+	for q in [[title, 16], [line1, 14], [line2, 14]]:
+		w = maxf(w, f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, q[1]).x + 24.0)
 	var h := 50.0 if line2 == "" else 68.0
 	var x := clampf(mc.x - w / 2, 8.0, Data.W - w - 8.0)
 	var y := mc.y - 106.0 - h
 	if y < 56.0:
 		y = mc.y + (102.0 if g.menu.kind != "build" else 112.0)
 	P.box(panel_sb, Rect2(x, y, w, h))
-	P.text(f, title, Vector2(x + 12, y + 16), 15, YELLOW)
-	P.text(f, line1, Vector2(x + 12, y + 35), 12, CREAM)
+	P.text(f, title, Vector2(x + 12, y + 16), 16, YELLOW)
+	P.text(f, line1, Vector2(x + 12, y + 35), 14, CREAM)
 	if line2 != "":
-		P.text(f, line2, Vector2(x + 12, y + 53), 12, col2)
+		P.text(f, line2, Vector2(x + 12, y + 53), 14, col2)
 
 
 # ---------------------------------------------------------------- icon
 
 ## Bong bóng lời thoại có đuôi chỉ xuống người nói.
 func _bubble(P, f: Font, anchor: Vector2, text: String, a: float) -> void:
-	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 22.0
+	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 24.0
 	var h := 28.0
 	var x := clampf(anchor.x - w / 2, 6.0, Data.W - w - 6.0)
 	var y := clampf(anchor.y - h, 56.0, Data.H - h - 70.0)
-	var paper := Color(0.16, 0.1, 0.05, 0.92 * a)
-	bubble_sb.bg_color = paper
-	bubble_sb.border_color = Color(0.85, 0.7, 0.35, a)
+	var paper := Color(Woodcut.SHEET, a)
+	paper_sb.fill = paper
+	paper_sb.ink = Color(Woodcut.INK, a)
 	var tx := clampf(anchor.x, x + 14.0, x + w - 14.0)
-	P.tri(Vector2(tx - 7, y + h - 3), Vector2(tx + 7, y + h - 3), Vector2(tx, y + h + 9), Color(0.85, 0.7, 0.35, a))
-	P.box(bubble_sb, Rect2(x, y, w, h))
-	P.tri(Vector2(tx - 5, y + h - 3), Vector2(tx + 5, y + h - 3), Vector2(tx, y + h + 6), paper)
-	P.text(f, text, Vector2(x + w / 2, y + h / 2), 14, Color(1.0, 0.86, 0.45, a), "center")
+	P.box(paper_sb, Rect2(x, y, w, h))
+	P.lit = false
+	P.poly(PackedVector2Array([Vector2(tx - 6, y + h - 2), Vector2(tx + 6, y + h - 2), Vector2(tx, y + h + 8)]), paper)
+	P.polyline(PackedVector2Array([Vector2(tx - 6, y + h - 1), Vector2(tx, y + h + 8), Vector2(tx + 6, y + h - 1)]), Color(Woodcut.INK, a), 1.8)
+	P.lit = true
+	P.reset()
+	Ink.write(self, f, text, Vector2(x + w / 2, y + h / 2), 15, Color(Woodcut.INK, a), "center")
 
 
 ## Kiểu ưu tiên bắn: tâm ngắm, ở giữa là cổng thành, con to, con nhỏ hoặc đôi cánh.
@@ -532,9 +542,9 @@ func _speaker(P, c: Vector2, on: bool) -> void:
 
 
 func _tip(P, f: Font, pos: Vector2, label: String) -> void:
-	var w := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 18.0
+	var w := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0
 	P.box(panel_sb, Rect2(pos, Vector2(w, 26)))
-	P.text(f, label, pos + Vector2(9, 13), 12, YELLOW)
+	P.text(f, label, pos + Vector2(9, 13), 14, YELLOW)
 
 
 func _round_btn(P, c: Vector2, r: float, active: bool) -> void:
