@@ -10,7 +10,20 @@ uniform vec2 region_pos = vec2(-260.0, -460.0);
 uniform int dec_n = 0;
 uniform vec4 dec[24];
 uniform vec4 dec_col[24];
+uniform float cloud = 0.0;           // bóng mây đậm cỡ nào, 0 là không có
+varying float shade;
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 void vertex() {
+	// mây to và mờ nên tính theo đỉnh lưới là đủ mịn, rẻ hơn nhiều so với từng điểm ảnh
+	shade = 1.0;
+	if (cloud > 0.0) {
+		vec2 q = (UV * region_size * px + TIME * vec2(0.55, 0.16)) * 0.13;
+		shade = 1.0 - cloud * smoothstep(0.50, 0.74, noise(q) * 0.72 + noise(q * 2.7 + 7.0) * 0.28);
+	}
 	VERTEX.y = texture(height_map, UV).r * px;
 	NORMAL = textureLod(normal_map, UV, 0.0).rgb * 2.0 - 1.0;
 }
@@ -43,7 +56,7 @@ void fragment() {
 		em += kc * line * k.a * 0.55;
 	}
 	EMISSION = em;
-	ALBEDO = c;
+	ALBEDO = c * vec3(shade, shade, mix(1.0, shade, 0.7));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ROUGHNESS = 1.0;
 }

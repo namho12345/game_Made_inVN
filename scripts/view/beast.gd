@@ -22,14 +22,43 @@ const SERPENT := [["body", -1, Vector3(0, 0.17, 0)], ["neck1", 0, Vector3(0, 0.3
 	["t1", 0, Vector3(0, 0.15, -0.22)], ["t2", 5, Vector3(0, 0.14, -0.44)], ["t3", 6, Vector3(0, 0.13, -0.66)], ["t4", 7, Vector3(0, 0.11, -0.87)], ["t5", 8, Vector3(0, 0.09, -1.06)], ["t6", 9, Vector3(0, 0.07, -1.24)], ["t7", 10, Vector3(0, 0.05, -1.40)]]
 
 static var _cache := {}
+## Bộ ngẫu nhiên riêng: phần hình không được đụng vào randf() chung của luật chơi.
+static var _rng := RandomNumberGenerator.new()
+
+## Đớp: há miệng chồm tới, ngoạm trúng đúng lúc Moves.BITE rồi rút về (giây).
+const SNAP := 0.16
+const BITE_LEN := 0.46
+const HIT_LEN := 0.32
+const HIT_GAP := 0.5
+## Mõm dài hơn khoảng cách giao chiến, nên lúc đánh nhau thì lùi lại chừng này (đơn vị của con vật) kẻo đầu chui vào người ta.
+const BACK := {"wolf": 0.18, "wolfking": 0.34, "serpent": 0.42, "bat": 0.0}
+## Tâm thân sói lúc đứng, và độ cao tâm lúc nằm nghiêng.
+const MID := Vector3(0, 0.42, 0)
+const LIE := 0.17
 
 var kind := ""
 var body: MeshInstance3D
 var sk: Skeleton3D
+## Dơi chết thì tự rơi chừng này mét (Actor không hạ độ cao giúp).
+var drop := 1.15
 var ph := 0.0
-var _bite := 0.0
-var _dead := -1.0
+## Đang giáp mặt đối thủ (Actor đặt mỗi khung).
+var fights := false
+var _off := 0.0
 var _t := 0.0
+var _bite := -1.0
+var _cast := 9.0
+var _hit := 9.0
+var _push := Vector3.ZERO   # hướng đòn đẩy tới, theo trục của con vật
+var _force := 1.0
+var _dead := -1.0
+var _way := 0               # biến thể gục: 0 ngã trái, 1 ngã phải, 2 chúi đầu
+var _side := 1.0
+var _cause := ""
+var _heavy := false
+var _from: Array[Quaternion] = []
+var _from_at := Transform3D.IDENTITY
+var _mix := 1.0
 
 
 func setup(k: String) -> void:
@@ -58,101 +87,289 @@ func setup(k: String) -> void:
 	body.skin = _cache[k][1]
 	sk.add_child(body)
 	body.skeleton = NodePath("..")
-	ph = randf() * TAU
-	_t = randf() * 9.0
+	ph = _rng.randf() * TAU
+	_t = _rng.randf() * 9.0
+	_way = _rng.randi() % 3
 
 
 func bite() -> void:
-	_bite = 1.0
+	_bite = 0.0
 
 
-func die() -> void:
+## Ra chiêu riêng: Sói Tinh ngửa cổ tru, Thuồng Luồng quất đuôi.
+func cast() -> void:
+	_cast = 0.0
+
+
+## from_yaw_local: hướng đòn đẩy tới, so với hướng con vật đang nhìn.
+func hit(from_yaw_local: float, heavy: bool) -> void:
+	if _dead >= 0.0 or _hit < HIT_GAP or (_bite >= 0.0 and _bite < SNAP + 0.08):
+		return
+	if not heavy and (kind == "wolfking" or kind == "serpent"):
+		return
+	_hit = 0.0
+	_push = Vector3(sin(from_yaw_local), 0, cos(from_yaw_local))
+	_force = 1.35 if heavy else 1.0
+
+
+func die(cause := "", push_local := 0.0, heavy := false) -> void:
+	if _dead >= 0.0:
+		return
+	_from.clear()
+	for i in sk.get_bone_count():
+		_from.append(sk.get_bone_pose_rotation(i))
+	_from_at = transform
 	_dead = 0.0
+	_mix = 0.0
+	_cause = cause
+	_heavy = heavy
+	_push = Vector3(sin(push_local), 0, cos(push_local))
+	_side = -1.0 if _way == 0 else 1.0
+	if absf(_push.x) > 0.35:   # đòn từ bên hông thì ngã theo đòn
+		_side = signf(_push.x)
 
 
 func _rot(i: int, x := 0.0, y := 0.0, z := 0.0) -> void:
-	sk.set_bone_pose_rotation(i, Quaternion.from_euler(Vector3(x, y, z)))
+	var q := Quaternion.from_euler(Vector3(x, y, z))
+	sk.set_bone_pose_rotation(i, q if _mix >= 1.0 else _from[i].slerp(q, _mix))
+
+
+## Đặt cả con: xoay quanh pivot, pivot nằm ở at.
+func _put(b: Basis, at: Vector3, pivot := Vector3.ZERO) -> void:
+	var x := Transform3D(b, at - b * pivot - Vector3(0, 0, _off))
+	transform = x if _mix >= 1.0 else _from_at.interpolate_with(x, _mix)
+
+
+## Rơi nhanh dần từ 0 tới 1 rồi nảy nhẹ một cái.
+static func _land(u: float, bounce := 0.10) -> float:
+	if u < 1.0:
+		return maxf(u, 0.0) * maxf(u, 0.0)
+	return 1.0 - bounce * sin(minf((u - 1.0) / 0.5, 1.0) * PI)
+
+
+## Đổi mét ngoài trận ra đơn vị của con vật (Actor phóng to thu nhỏ cả con).
+func _unit() -> float:
+	return 1.0 / maxf(get_parent().scale.y, 0.01)
 
 
 func tick(dt: float, speed: float) -> void:
 	_t += dt
-	_bite = maxf(0.0, _bite - dt * 3.2)
-	if kind == "bat":
-		_tick_bat(dt)
-		return
-	if kind == "serpent":
-		_tick_serpent(dt, speed)
-		return
 	if _dead >= 0.0:
-		_dead = minf(1.0, _dead + dt * 3.4)
-		var k := ease(_dead, 0.5)
-		rotation.z = k * 1.45
-		position.y = sin(k * PI) * 0.16 + k * 0.10
-		for i in [6, 8, 10, 12]:
-			_rot(i, 0.5 * k * (1.0 if i < 10 else -1.0))
-		_rot(2, 0.35 * k)
+		_dead += dt
+		_mix = smoothstep(0.0, 0.12, _dead)
+		match kind:
+			"bat": _die_bat()
+			"serpent": _die_serpent()
+			_: _die_wolf()
 		return
+	var was := _off
+	_off = lerpf(_off, BACK[kind] if fights else 0.0, 1.0 - exp(-dt * 4.0))
+	speed = maxf(speed, absf(_off - was) / dt)   # lùi thì chân cũng phải bước
+	# lấy đà ngả ra sau, bổ tới; hàm há to rồi khép lại đúng lúc chạm
+	var back := 0.0
+	var lunge := 0.0
+	var gape := 0.0
+	if _bite >= 0.0:
+		_bite += dt
+		back = sin(clampf(_bite / 0.11, 0.0, 1.0) * PI)
+		lunge = pow(clampf((_bite - 0.05) / (SNAP - 0.05), 0.0, 1.0), 1.6) * (1.0 - smoothstep(SNAP + 0.04, BITE_LEN, _bite))
+		gape = smoothstep(0.0, 0.09, _bite) * (1.0 - smoothstep(SNAP - 0.035, SNAP + 0.01, _bite))
+		if _bite >= BITE_LEN:
+			_bite = -1.0
+	_hit += dt
+	_cast += dt
+	var jolt := 0.0
+	if _hit < HIT_LEN:
+		jolt = _force * smoothstep(0.0, 0.05, _hit) * (1.0 - smoothstep(0.08, HIT_LEN, _hit)) * (1.0 - maxf(lunge, back))
+	match kind:
+		"bat": _tick_bat(dt, lunge, back, jolt)
+		"serpent": _tick_serpent(dt, speed, lunge, back, gape, jolt)
+		_: _tick_wolf(dt, speed, lunge, back, gape, jolt)
+
+
+func _tick_wolf(dt: float, speed: float, lunge: float, back: float, gape: float, jolt: float) -> void:
 	var run := clampf(speed / 1.4, 0.0, 1.0)
+	var calm := 1.0 - run
 	ph = fposmod(ph + dt * maxf(speed * 4.6, 0.0), TAU)
 	var s := sin(ph)
 	var c := cos(ph)
-	var br := sin(_t * 2.6) * 0.02 * (1.0 - run)
+	var br := sin(_t * 3.4) * calm
+	var howl := smoothstep(0.0, 0.22, _cast) * (1.0 - smoothstep(0.95, 1.3, _cast))
+	# trúng đòn: khuỵu chân, người dạt và nghiêng theo đòn, cổ rụt, đầu văng theo
+	var duck := 0.07 * jolt + 0.03 * back
+	position = Vector3(_push.x * 0.08 * jolt, absf(s) * 0.10 * run - duck + absf(_push.x) * 0.022 * jolt, _push.z * 0.08 * jolt + lunge * 0.27 - back * 0.07 - _off)
+	rotation = Vector3(0, 0, -_push.x * 0.20 * jolt)
 	# phi nước đại: lưng gập duỗi, hai chân trước và hai chân sau lệch nhịp
-	position.y = absf(sin(ph)) * 0.10 * run + br
-	var lunge := sin(_bite * PI) * 0.5
-	position.z = lunge * 0.22
-	_rot(0, c * 0.14 * run - lunge * 0.10)
-	_rot(1, -c * 0.24 * run + br)
-	_rot(2, c * 0.14 * run + sin(_t * 1.3) * 0.05 * (1.0 - run) - lunge * 0.25, sin(_t * 0.8) * 0.14 * (1.0 - run))
-	_rot(3, 0.10 + 0.55 * lunge + 0.10 * run)
-	_rot(4, -0.25 + s * 0.22 * run, sin(_t * 3.0) * 0.25)
-	_rot(5, -0.15 + c * 0.25 * run, sin(_t * 3.0 - 0.7) * 0.3)
+	_rot(0, c * 0.14 * run - lunge * 0.06)
+	_rot(1, -c * 0.24 * run + br * 0.045 - back * 0.12 + lunge * 0.10 + _push.z * 0.14 * jolt - 0.30 * howl, 0.0, br * 0.02)
+	_rot(2, c * 0.14 * run + sin(_t * 1.3) * 0.07 * calm - back * 0.30 + lunge * 0.16 + (0.20 + _push.z * 0.45) * jolt - 0.85 * howl,
+		sin(_t * 0.8) * 0.18 * calm + _push.x * 0.65 * jolt, -_push.x * 0.30 * jolt)
+	_rot(3, 0.08 + 0.75 * gape + 0.10 * run + (0.05 + br * 0.05) * calm + 0.30 * jolt + 0.40 * howl)
+	var wag := sin(_t * (3.0 + calm * 2.0))
+	_rot(4, -0.25 + s * 0.22 * run + 0.35 * jolt, wag * 0.28)
+	_rot(5, -0.15 + c * 0.25 * run, sin(_t * (3.0 + calm * 2.0) - 0.8) * 0.38)
+	var bend := sqrt(duck * 10.7)   # gập gối đúng bằng độ khuỵu để bàn chân vẫn trên mặt đất
 	var off := [[6, 0.0], [8, 0.55], [10, 2.7], [12, 3.25]]
 	for o in off:
 		var a: float = ph + o[1]
-		_rot(o[0], -sin(a) * 0.85 * run)
-		_rot(o[0] + 1, maxf(0.0, cos(a)) * 1.05 * run * (1.0 if o[0] < 10 else 0.9))
+		var b := bend if o[0] < 10 else bend * 1.35   # đầu gối sau lệch ra sau nên phải gập nhiều hơn
+		_rot(o[0], -sin(a) * 0.85 * run - b - lunge * (0.32 if o[0] < 10 else -0.42))
+		_rot(o[0] + 1, maxf(0.0, cos(a)) * 1.05 * run * (1.0 if o[0] < 10 else 0.9) + b)
 
 
-## Trườn: sóng chạy dọc đuôi, cổ vươn cao đung đưa, đớp thì bổ đầu xuống.
-func _tick_serpent(dt: float, speed: float) -> void:
-	if _dead >= 0.0:
-		_dead = minf(1.0, _dead + dt * 1.1)
-		var k := ease(_dead, 2.2)
-		_rot(1, 0.55 * k, 0.0, 0.5 * k)
-		_rot(2, 0.75 * k, 0.0, 0.5 * k)
-		_rot(3, 0.25 * k, 0.4 * k)
-		_rot(4, 0.6 * k)
-		return
+## Trườn: sóng chạy dọc đuôi, cổ vươn cao đung đưa, đớp thì bổ đầu xuống, trúng đòn nặng thì cổ bật ngược.
+func _tick_serpent(dt: float, speed: float, lunge: float, back: float, gape: float, jolt: float) -> void:
 	ph = fposmod(ph + dt * (1.5 + speed * 3.2), TAU)
-	var lunge := sin(_bite * PI)
+	var br := sin(_t * 2.1) * 0.035
+	position = _push * 0.07 * jolt - Vector3(0, 0, _off)
 	_rot(0, 0.0, sin(ph) * 0.12)
-	_rot(1, 0.30 * lunge - 0.05, sin(ph + 0.9) * 0.12)
-	_rot(2, 0.75 * lunge - 0.06 + sin(_t * 1.7) * 0.05, sin(ph + 1.7) * 0.10)
-	_rot(3, -0.30 * lunge + sin(_t * 1.1) * 0.06, sin(_t * 0.9) * 0.16)
-	_rot(4, 0.12 + 0.6 * lunge + 0.06 * sin(_t * 2.3))
+	_rot(1, 0.32 * lunge - 0.05 - 0.14 * back + br - 0.26 * jolt, sin(ph + 0.9) * 0.12, -_push.x * 0.22 * jolt)
+	_rot(2, 0.75 * lunge - 0.06 - 0.24 * back + sin(_t * 1.7) * 0.06 - br - 0.42 * jolt, sin(ph + 1.7) * 0.10, -_push.x * 0.25 * jolt)
+	_rot(3, -0.35 * lunge + 0.12 * back + sin(_t * 1.1) * 0.07 + 0.25 * jolt, sin(_t * 0.9) * 0.20 + _push.x * 0.35 * jolt)
+	_rot(4, 0.10 + 0.75 * gape + 0.06 * sin(_t * 2.3) + 0.45 * jolt)
+	var whip := 0.42 * (1.0 - smoothstep(0.35, 0.8, _cast))   # quất một vòng sang hai bên, sóng dồn ra chót đuôi
 	for i in 7:
-		_rot(5 + i, 0.0, sin(ph - i * 0.85) * (0.26 + i * 0.03))
+		_rot(5 + i, 0.0, sin(ph - i * 0.85) * (0.26 + i * 0.03) * (1.0 + 0.5 * jolt) + sin(clampf(_cast - i * 0.02, 0.0, 0.8) * TAU / 0.55) * whip)
 
 
-func _tick_bat(dt: float) -> void:
-	if _dead >= 0.0:
-		_dead = minf(1.0, _dead + dt * 1.6)
-		rotation.z = _dead * 2.4
-		rotation.x = _dead * 1.2
-		_rot(1, 0, 0, 0.9)
-		_rot(3, 0, 0, -0.9)
-		_rot(2, 0, 0, -1.6)
-		_rot(4, 0, 0, 1.6)
-		return
-	ph = fposmod(ph + dt * 13.0, TAU)
+func _tick_bat(dt: float, lunge: float, back: float, jolt: float) -> void:
+	ph = fposmod(ph + dt * (13.0 + 9.0 * jolt), TAU)
 	var f := sin(ph)
-	position.y = -f * 0.05
-	_rot(0, 0.22)
-	_rot(1, 0, 0, 0.15 + f * 0.70)
-	_rot(2, 0, 0, -0.10 + sin(ph - 0.9) * 0.62)
-	_rot(3, 0, 0, -0.15 - f * 0.70)
-	_rot(4, 0, 0, 0.10 - sin(ph - 0.9) * 0.62)
+	var sway := sin(_t * 1.9)
+	# trúng đòn: tụt xuống, chao nghiêng, hai cánh lệch nhau rồi mới lấy lại thăng bằng
+	position = Vector3(sway * 0.06, -f * 0.05 + sin(_t * 2.7) * 0.05 - 0.24 * jolt - 0.10 * lunge, lunge * 0.30 - back * 0.08) + _push * 0.16 * jolt
+	rotation = Vector3(_push.z * 0.40 * jolt, 0, -sway * 0.10 - _push.x * 0.60 * jolt)
+	_rot(0, 0.22 + 0.45 * lunge - 0.35 * back)
+	var tuck := 0.45 * jolt
+	_rot(1, 0, 0, 0.15 + f * 0.70 + tuck * (1.0 + _push.x) + 0.35 * back)
+	_rot(2, 0, 0, -0.10 + sin(ph - 0.9) * 0.62 - tuck)
+	_rot(3, 0, 0, -0.15 - f * 0.70 - tuck * (1.0 - _push.x) - 0.35 * back)
+	_rot(4, 0, 0, 0.10 - sin(ph - 0.9) * 0.62 + tuck)
+
+
+# ------------------------------------------------------------ gục (xong trong 1,2 giây, sau đó Actor cho chìm)
+
+func _die_wolf() -> void:
+	var big := kind == "wolfking"
+	var m := _unit()
+	if _cause == "blast" and not big:
+		_fling(m)
+		return
+	var t := _dead * (0.7 if big else 1.0)   # con to đổ chậm hơn
+	var slide := _push * 0.10 * minf(t / 0.4, 1.0)
+	if _cause == "blast":
+		var u := minf(t / 0.36, 1.0)
+		slide = _push * 0.45 * m * u * (2.0 - u) + Vector3(0, sin(u * PI) * 0.22 * m, 0)
+	if _way == 2 and _cause != "blast":
+		# chúi đầu: hai chân trước sụm trước, mông đổ theo sau
+		var a := _land(t / 0.24, 0.06)
+		var b := _land((t - 0.13) / 0.32, 0.14)
+		_put(Basis.from_euler(Vector3((a - b) * 0.55, 0, -_side * 0.22 * b)), Vector3(0, 0.42 - (a + b) * 0.105, 0.28 * minf(t / 0.45, 1.0)) + slide, MID)
+		_rot(0)
+		_rot(1, 0.10 * a)
+		_rot(2, 0.42 * a - 0.30 * b, _side * 0.45 * b, -_side * 0.25 * b)
+		_rot(3, 0.25 * b)
+		_rot(4, 0.35 * (a - b) - 0.10 * b, 0.3 * _side * b)
+		_rot(5, 0.10 * b, 0.4 * _side * b)
+		for i in [6, 8]:
+			_rot(i, -1.25 * a - 0.75 * (a - b), 0.0, 0.25 * a * (1.0 if i == 6 else -1.0))
+			_rot(i + 1, -0.15 * a)
+		for i in [10, 12]:
+			_rot(i, 1.15 * b, 0.0, 0.30 * b * (1.0 if i == 10 else -1.0))
+			_rot(i + 1, 0.35 * b)
+		return
+	var k := _land(t / 0.40, 0.09)
+	var r := 1.48 * k
+	_put(Basis.from_euler(Vector3(0, _side * 0.30 * k, -_side * r)), Vector3(_side * 0.16 * k, MID.y * cos(r) + LIE * sin(r), 0) + slide, MID)
+	_limp(k, t)
+
+
+## Người mềm oặt khi nằm nghiêng: chân duỗi so le, còn đạp nhẹ vài cái rồi thôi.
+func _limp(k: float, t: float) -> void:
+	var kick := sin(t * 26.0) * 0.16 * k * (1.0 - smoothstep(0.45, 0.95, t))
+	_rot(0, 0.06 * k)
+	_rot(1, -0.10 * k)
+	_rot(2, 0.30 * k, _side * 0.16 * k)
+	_rot(3, 0.35 * k)
+	_rot(4, -0.10 - 0.35 * k, _side * 0.12 * k)
+	_rot(5, 0.15 * k, _side * 0.10 * k)
+	_rot(6, -0.55 * k + kick)
+	_rot(7, 0.45 * k)
+	_rot(8, -0.15 * k - kick)
+	_rot(9, 0.70 * k)
+	_rot(10, 0.60 * k - kick)
+	_rot(11, 0.30 * k)
+	_rot(12, 0.20 * k + kick)
+	_rot(13, 0.55 * k)
+
+
+## Trúng đá, đạn pháo: văng theo hướng nổ, lộn vòng, rơi nằm nghiêng rồi nảy một cái.
+func _fling(m: float) -> void:
+	var far := (1.05 if _heavy else 0.75) * m
+	var high := (0.62 if _heavy else 0.42) * m
+	var u := minf(_dead / 0.50, 1.0)
+	var v := clampf((_dead - 0.50) / 0.24, 0.0, 1.0)
+	var k := smoothstep(0.0, 0.9, u)
+	var at := _push * far * (u + 0.20 * v * (2.0 - v))
+	at.y = lerpf(MID.y, LIE, u) + 4.0 * high * (u * (1.0 - u) + 0.13 * v * (1.0 - v))
+	var spin := TAU * u if _heavy else 0.9 * sin(u * PI)
+	var tip := Basis(Vector3.UP.cross(_push).normalized(), spin + 0.18 * sin(v * PI))
+	_put(tip * Basis.from_euler(Vector3(0, _side * 0.5 * v, -_side * 1.48 * k)), at, MID)
+	_limp(k, _dead)
+
+
+## Cổ ngóc lên lần cuối rồi đổ vật sang bên; đuôi quẫy yếu dần.
+func _die_serpent() -> void:
+	var blast := _cause == "blast"
+	var up := sin(clampf(_dead / 0.26, 0.0, 1.0) * PI) * (1.6 if blast else 1.0)
+	var k := _land((_dead - 0.10) / 0.62, 0.07)
+	var u := minf(_dead / 0.45, 1.0)
+	var at := _push * (0.35 * _unit() * u * (2.0 - u) if blast else 0.0)
+	at.y = sin(u * PI) * 0.12 * _unit() if blast else 0.0
+	_put(Basis.IDENTITY, at)
+	var z := -_side * k
+	_rot(0, 0.0, _side * 0.15 * k)
+	_rot(1, 0.95 * k - 0.22 * up, 0.0, 0.40 * z)
+	_rot(2, 0.72 * k - 0.30 * up, 0.0, 0.25 * z)
+	_rot(3, 0.20 * up - 1.35 * k, _side * 0.30 * k, 0.50 * z)
+	_rot(4, 0.55 * k + 0.40 * up)
+	var fade := 1.0 - smoothstep(0.25, 1.15, _dead)
+	for i in 7:
+		_rot(5 + i, 0.0, sin(ph + _dead * 13.0 - i * 0.85) * (0.30 + i * 0.04) * fade * (1.3 if blast else 1.0) + _side * 0.20 * (1.0 - fade))
+
+
+func _die_bat() -> void:
+	var m := _unit()
+	var fall := drop * m - 0.14   # thân dừng lại khi vừa chạm đất
+	var shot := _cause == "arrow" or _cause == "blast"
+	var u := minf(_dead / (0.72 if shot else 0.50), 1.0)
+	var v := clampf((_dead - (0.72 if shot else 0.50)) / 0.24, 0.0, 1.0)
+	var hop := sin(v * PI) * 0.09 * m
+	var flat := smoothstep(0.80, 1.0, u)   # chạm đất thì cánh xoè bẹt ra
+	if shot:
+		# xoáy như chong chóng: một cánh gập, cánh kia còn đập
+		var turn := _side * TAU * 1.75 * u
+		var wide := 0.26 * m * sin(u * PI)
+		var at := Vector3(sin(turn) * wide, -fall * pow(u, 1.7) + hop, cos(turn) * wide - wide)
+		if _cause == "blast":
+			at += _push * (0.95 if _heavy else 0.65) * m * (u * (1.6 - 0.6 * u) + 0.12 * v)
+			at.y += 0.9 * m * u * (1.0 - u)
+		_put(Basis.from_euler(Vector3(lerpf(0.5, -1.35, smoothstep(0.35, 1.0, u)), turn, _side * 0.75 * sin(u * PI))), at)
+		var beat := sin(_dead * 38.0) * 0.55
+		_wings(1.35 * flat, lerpf(0.95 if _side > 0.0 else beat, 0.06, flat), lerpf(0.95 if _side < 0.0 else -beat, 0.10, flat), lerpf(0.9, 0.05, flat))
+		return
+	# gục: cánh hất ngược lên, cắm đầu rơi thẳng, nằm sấp
+	_put(Basis.from_euler(Vector3(1.25 * smoothstep(0.0, 0.9, u), _side * 0.9 * u, _side * 0.25 * sin(u * PI))), Vector3(0, -fall * u * u + hop, 0) + _push * 0.22 * m * u)
+	_wings(-1.25 * flat, lerpf(1.05, 0.10, flat), lerpf(1.05, 0.02, flat), lerpf(0.35, 0.08, flat))
+
+
+## twist: vặn cánh cho nằm bẹt trên đất dù thân ngửa hay sấp; l, r: độ giơ cánh; fold: gập đầu cánh.
+func _wings(twist: float, l: float, r: float, fold: float) -> void:
+	_rot(0)
+	_rot(1, twist, 0, l)
+	_rot(2, 0, 0, -fold)
+	_rot(3, twist, 0, -r)
+	_rot(4, 0, 0, fold)
 
 
 # ------------------------------------------------------------ dựng lưới

@@ -252,7 +252,7 @@ func say(key: String, who) -> void:
 		return
 	_last_say = key
 	_last_say_ms = now
-	var idx := randi() % lines.size()
+	var idx: int = fx.rng.randi() % lines.size()
 	var life := maxf(1.8, sfx.speak(key, idx) + 0.3)
 	speech = [{"text": lines[idx], "who": who, "up": 1.15 if heroes.has(who) else 2.3, "life": life}]
 
@@ -336,11 +336,15 @@ func _volcano(dt: float) -> void:
 
 ## Quỷ Lửa gục thì nổ, làm bỏng lính và tướng đứng gần.
 func imp_burst(e) -> void:
-	fx.explosion(e.position, e.def.burst[0], true)
-	sfx.play("boom", 0.12, 0.1, -5.0)
+	var at: Vector2 = e.position
+	var R: float = e.def.burst[0]
+	var lag := maxf(0.0, e.end.get("when", t) - t)
+	fx.after(lag, func():
+		fx.explosion(at, R, true)
+		sfx.play("boom", 0.12, 0.1, -5.0))
 	for u in units:
 		if not u.dead and u.position.distance_to(e.position) <= e.def.burst[0]:
-			u.hurt(e.def.burst[1])
+			u.hurt(e.def.burst[1], null, {"cause": "blast", "from": at, "lag": lag})
 
 
 func spawn_enemy(kind: String, wave_idx: int, path_idx := 0):
@@ -363,13 +367,21 @@ func on_enemy_killed(e) -> void:
 	for h in heroes:
 		if not h.dead and h.position.distance_to(e.position) < Heroes.XP_NEAR:
 			h.gain_xp(e.gold * 0.8 * map.xp)
-	fx.text(e.position, "+%d" % e.gold, Color("#ffd84a"), e.up() + 0.6)
-	fx.burst(e.position, e.col, 10, 110.0, e.up())
-	fx.smoke(e.position, 2.0 if e.def.get("big", false) else 1.0, e.up() * 0.6)
-	sfx.play("die_" + e.snd, 0.05, 0.1, -2.0)
-	sfx.play("coin", 0.09, 0.05, -6.0)
-	if e.def.get("big", false):
-		shake = 12.0 if e.boss else 7.0
+	# tiếng và khói chờ tới lúc lưỡi đao chạm
+	var at: Vector2 = e.position
+	var up: float = e.up()
+	var pay: int = e.gold
+	var col: Color = e.col
+	var cry: String = "die_" + e.snd
+	var jolt := 0.0 if not e.def.get("big", false) else (12.0 if e.boss else 7.0)
+	fx.after(e.end.get("when", t) - t, func():
+		fx.text(at, "+%d" % pay, Color("#ffd84a"), up + 0.6)
+		fx.burst(at, col, 10, 110.0, up)
+		fx.smoke(at, 2.0 if jolt > 0.0 else 1.0, up * 0.6)
+		sfx.play(cry, 0.05, 0.1, -2.0)
+		sfx.play("coin", 0.09, 0.05, -6.0)
+		if jolt > 0.0:
+			shake = jolt)
 
 
 func on_enemy_escaped(e) -> void:
@@ -511,7 +523,7 @@ func _lightning(tw, first, dr: Array) -> void:
 		hit.append(cur)
 		from = cur.position
 		h = cur.up()
-		cur.hurt(dmg, "magic")
+		cur.hurt(dmg, "magic", 0.0, {"cause": "shock", "from": from})
 		dmg *= 0.78
 		var best = null
 		for e in enemies:
@@ -529,7 +541,7 @@ func explode(p: Vector2, q: Dictionary) -> void:
 			continue
 		var dd: float = p.distance_to(e.position)
 		if dd <= R:
-			e.hurt(q.dmg * (1.0 if dd < R * 0.4 else 0.65), q.dtype)
+			e.hurt(q.dmg * (1.0 if dd < R * 0.4 else 0.65), q.dtype, 0.0, {"cause": "blast", "from": p, "heavy": true})
 			if not e.dead:
 				if q.get("burn", 0.0) > 0.0:
 					e.burn(q.burn, 4.0)
@@ -538,7 +550,7 @@ func explode(p: Vector2, q: Dictionary) -> void:
 	if q.k == "lava":
 		for u in units:
 			if not u.dead and p.distance_to(u.position) <= R:
-				u.hurt(map.erupt.ally)
+				u.hurt(map.erupt.ally, null, {"cause": "blast", "from": p, "heavy": true})
 	var hot: bool = q.k != "shell"
 	fx.explosion(p, R, hot)
 	sfx.play("meteor_boom" if q.k == "meteor" or q.k == "lava" else "boom", 0.08 if q.k == "meteor" else 0.12)
@@ -601,7 +613,7 @@ func _process(delta: float) -> void:
 		fx.update(dt)
 		sim = dt
 		shake = maxf(0.0, shake - dt * 30.0)
-	view.shake = shake if save.shake else 0.0
+	view.shake = shake if save.shake and not paused else 0.0
 	view.drift = screen != "play"
 	stage.sync(sim)
 	if (over or win) and screen == "play":
@@ -727,16 +739,17 @@ func _hit(p: Dictionary, e) -> void:
 		for q in enemies:
 			if not q.dead and q.position.distance_to(p.lp) < p.R:
 				q.slow(p.slow, p.slow_t)
-				q.hurt(p.dmg if q == e else p.dmg * 0.4, "magic")
+				q.hurt(p.dmg if q == e else p.dmg * 0.4, "magic", 0.0, {"cause": "ice", "from": p.p})
 		return
+	var how := {"cause": "magic" if p.k == "bolt" else "arrow", "from": p.p, "heavy": p.k == "heavy"}
 	if alive(e):
 		var by = p.get("by")
 		if by != null and is_instance_valid(by):
-			by.strike(e, p.dmg, p.dtype, p.pierce)
+			by.strike(e, p.dmg, p.dtype, p.pierce, how)
 			if p.jump > 0:
 				_jump(p, e)
 		else:
-			e.hurt(p.dmg, p.dtype, p.get("pierce", 0.0))
+			e.hurt(p.dmg, p.dtype, p.get("pierce", 0.0), how)
 		if p.k == "bolt":
 			sfx.play("crystal_hit", 0.06, 0.1, -5.0)
 		else:
@@ -747,7 +760,7 @@ func _hit(p: Dictionary, e) -> void:
 		fx.burst(p.lp, Color("#fff0c0"), 6, 90.0, p.h1)
 		for q in enemies:
 			if not q.dead and q != e and q.position.distance_to(p.lp) < 34.0:
-				q.hurt(p.dmg * 0.5, p.dtype, p.pierce)
+				q.hurt(p.dmg * 0.5, p.dtype, p.pierce, how)
 
 
 ## Tia phép của Bạch Vân nảy sang con quái gần nhất chưa trúng.
@@ -772,9 +785,9 @@ func _rain_hit(p: Dictionary) -> void:
 	for e in enemies:
 		if not e.dead and e.d > 0.0 and e.position.distance_to(p.to) <= p.R:
 			if is_instance_valid(p.by):
-				p.by.strike(e, p.dmg, p.dtype, p.pierce)
+				p.by.strike(e, p.dmg, p.dtype, p.pierce, {"cause": "arrow"})
 			else:
-				e.hurt(p.dmg, p.dtype, p.pierce)
+				e.hurt(p.dmg, p.dtype, p.pierce, {"cause": "arrow"})
 
 
 ## Vị trí 3D (mét) của đạn bay vòng cung.

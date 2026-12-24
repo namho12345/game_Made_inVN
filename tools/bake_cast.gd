@@ -15,6 +15,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var knight = load("res://models/kaykit/Knight.glb").instantiate()
 	var skel: Skeleton3D = knight.find_children("*", "Skeleton3D", true, false)[0]
+	_measure(skel)
 	var skin := _skin_of(skel)
 	# Có thể ghi tên nhân vật sau dấu -- để chỉ đúc vài nhân vật
 	var only := OS.get_cmdline_user_args()
@@ -30,7 +31,7 @@ func _initialize() -> void:
 func _skin_of(skel: Skeleton3D) -> Skin:
 	var s := Skin.new()
 	for i in skel.get_bone_count():
-		s.add_bind(i, skel.get_bone_global_rest(i).affine_inverse())
+		s.add_bind(i, _new[i].affine_inverse())
 	return s
 
 
@@ -48,7 +49,7 @@ func _save_rig(knight: Node, skel: Skeleton3D, skin: Skin) -> void:
 		sk.add_bone(skel.get_bone_name(i))
 	for i in skel.get_bone_count():
 		sk.set_bone_parent(i, skel.get_bone_parent(i))
-		sk.set_bone_rest(i, skel.get_bone_rest(i))
+		sk.set_bone_rest(i, _rest[i])
 	sk.reset_bone_poses()
 	rig.add_child(sk)
 	var mi := MeshInstance3D.new()
@@ -67,6 +68,10 @@ func _save_rig(knight: Node, skel: Skeleton3D, skin: Skin) -> void:
 			var b := skel.find_bone(String(an.track_get_path(t).get_concatenated_subnames()))
 			if b < 0 or b >= KEEP_BONES or an.track_get_type(t) == Animation.TYPE_SCALE_3D:
 				an.remove_track(t)
+		if Cast.ANIMS[n].size() > 2:
+			_trim(an, Cast.ANIMS[n][2])
+		_probe = _bones if n in ["death_s", "rise"] else _man
+		_refit(an, skel)
 		an.loop_mode = Animation.LOOP_LINEAR if Cast.ANIMS[n][1] else Animation.LOOP_NONE
 		lib.add_animation(n, an)
 	var ap := AnimationPlayer.new()
@@ -80,6 +85,195 @@ func _save_rig(knight: Node, skel: Skeleton3D, skin: Skin) -> void:
 	ps.pack(root)
 	print("RIG save=", ResourceSaver.save(ps, DIR + "rig.scn", ResourceSaver.FLAG_COMPRESS), " anims=", lib.get_animation_list_size())
 	minion.free()
+
+
+# ---------------------------------------------------------------- nắn dáng người (Cast.BUILD)
+
+var _old: Array[Transform3D] = []    # thế nghỉ gốc của từng xương, toạ độ người
+var _new: Array[Transform3D] = []    # thế nghỉ sau khi nắn
+var _rest: Array[Transform3D] = []   # như _new nhưng so với xương cha
+var _warp: Array[Transform3D] = []   # đưa đỉnh từ dáng gốc sang dáng mới
+var _man: Array                      # [xương, điểm] trên da người mẫu, để dò chỗ thấp nhất của một dáng
+var _bones: Array                    # như trên nhưng của bộ xương: mảnh hơn nên phải nằm thấp hơn
+var _probe: Array
+
+
+func _measure(skel: Skeleton3D) -> void:
+	for i in skel.get_bone_count():
+		var pa := skel.get_bone_parent(i)
+		var r := skel.get_bone_rest(i)
+		if pa >= 0:
+			r.origin *= _build(skel, pa)
+		_rest.append(r)
+		_old.append(skel.get_bone_global_rest(i))
+		_new.append(_new[pa] * r if pa >= 0 else r)
+	# hông nhấc lên cho bàn chân vẫn đứng đúng mặt đất
+	var foot := skel.find_bone("foot.l")
+	var hips := skel.find_bone("hips")
+	var lift := _old[foot].origin.y - _new[foot].origin.y
+	_rest[hips].origin.y += lift
+	for i in skel.get_bone_count():
+		var pa := skel.get_bone_parent(i)
+		_new[i] = _new[pa] * _rest[i] if pa >= 0 else _rest[i]
+		_warp.append(_new[i] * Transform3D(Basis.from_scale(_build(skel, i)), Vector3.ZERO) * _old[i].affine_inverse())
+	_man = _points(skel, "Rogue")
+	_bones = _points(skel, "Skeleton_Minion")
+
+
+## Lấy thưa các điểm trên da một người mẫu: [xương, điểm].
+func _points(skel: Skeleton3D, base: String) -> Array:
+	var out := []
+	var man = load("res://models/kaykit/%s.glb" % base).instantiate()
+	for m in man.find_children("*", "MeshInstance3D", true, false):
+		if not m.skin or String(m.name).contains("Cape") or String(m.name).contains("Cloak"):
+			continue
+		var a: Array = m.mesh.surface_get_arrays(0)
+		var per: int = a[Mesh.ARRAY_BONES].size() / a[Mesh.ARRAY_VERTEX].size()
+		for i in range(0, a[Mesh.ARRAY_VERTEX].size(), 7):
+			var best := 0
+			for j in per:
+				if a[Mesh.ARRAY_WEIGHTS][i * per + j] > a[Mesh.ARRAY_WEIGHTS][i * per + best]:
+					best = j
+			var q: int = a[Mesh.ARRAY_BONES][i * per + best]
+			var bn: StringName = m.skin.get_bind_name(q)
+			out.append([skel.find_bone(bn) if bn != &"" else m.skin.get_bind_bone(q), a[Mesh.ARRAY_VERTEX][i]])
+	man.free()
+	return out
+
+
+func _build(skel: Skeleton3D, i: int) -> Vector3:
+	return Cast.BUILD.get(String(skel.get_bone_name(i)), Vector3.ONE)
+
+
+## Nắn lưới vừa gom (V, N) sang dáng mới, hoà theo trọng số xương.
+func _reshape() -> void:
+	for i in V.size():
+		var p := Vector3.ZERO
+		var n := Vector3.ZERO
+		for j in 4:
+			var w := W[i * 4 + j]
+			if w > 0.0:
+				var t := _warp[B[i * 4 + j]]
+				p += t * V[i] * w
+				n += t.basis.inverse().transposed() * N[i] * w
+		V[i] = p
+		N[i] = n.normalized()
+
+
+## Chân dài ra thì hông phải cao lên, nhưng lúc nằm, lúc nhảy lại khác: từng thời điểm dò điểm thấp nhất
+## của người ở dáng gốc rồi đặt hông sao cho dáng mới cũng thấp đúng tới đó.
+func _refit(an: Animation, skel: Skeleton3D) -> void:
+	var rot := {}
+	var pos := {}
+	for t in an.get_track_count():
+		var b := skel.find_bone(String(an.track_get_path(t).get_concatenated_subnames()))
+		(rot if an.track_get_type(t) == Animation.TYPE_ROTATION_3D else pos)[b] = t
+	var hips := skel.find_bone("hips")
+	var steps := maxi(1, ceili(an.length * 30.0))
+	var keys := []
+	var bent := {}   # xương gốc tay chân → {thứ tự khung: góc xoay mới}
+	for s in steps + 1:
+		var time := an.length * s / steps
+		var a: Array[Transform3D] = []
+		var b: Array[Transform3D] = []
+		var hip := Vector3.ZERO
+		for i in KEEP_BONES:
+			var pa := skel.get_bone_parent(i)
+			var r := skel.get_bone_rest(i)
+			if rot.has(i):
+				r.basis = Basis(an.rotation_track_interpolate(rot[i], time))
+			if pos.has(i):
+				r.origin = an.position_track_interpolate(pos[i], time)
+			var q := r
+			if i == hips:
+				q.origin *= Vector3(Cast.LEG, 1.0, Cast.LEG)   # bước dài ra bao nhiêu thì hông đưa theo bấy nhiêu, chân trụ mới không trượt
+				hip = q.origin
+			elif pa >= 0:
+				q.origin *= _build(skel, pa)
+			a.append(a[pa] * r if pa >= 0 else r)
+			b.append(b[pa] * q if pa >= 0 else q)
+		var low_a := Vector2.INF   # x: tay chân, y: thân và đầu
+		var low_b := Vector2.INF
+		for q in _probe:
+			var core := 1 if q[0] < 4 or q[0] == 14 else 0
+			low_a[core] = minf(low_a[core], (a[q[0]] * (_old[q[0]].affine_inverse() * q[1])).y)
+			low_b[core] = minf(low_b[core], (b[q[0]] * (_new[q[0]].affine_inverse() * (_warp[q[0]] * q[1]))).y)
+		# thân đã nằm sát đất thì đặt theo thân, nếu không tay chân dài sẽ chống cả cái xác lên
+		var stand := smoothstep(0.03, 0.20, low_a.y)
+		var want := minf(low_a.x, low_a.y)
+		var up := want - lerpf(low_b.y, minf(low_b.x, low_b.y), stand)
+		keys.append([time, hip + Vector3(0, up, 0)])
+		if stand < 1.0:
+			_lay_limbs(b, up, want, 1.0 - stand, skel, bent, s)
+	for i in bent:
+		var t: int = rot[i]
+		var qs := []
+		for s in steps + 1:
+			var time := an.length * s / steps
+			qs.append([time, bent[i].get(s, an.rotation_track_interpolate(t, time))])
+		while an.track_get_key_count(t) > 0:
+			an.track_remove_key(t, 0)
+		for k in qs:
+			an.rotation_track_insert_key(t, k[0], k[1])
+	for b in pos:
+		var t: int = pos[b]
+		if b == hips:
+			while an.track_get_key_count(t) > 0:
+				an.track_remove_key(t, 0)
+			for k in keys:
+				an.position_track_insert_key(t, k[0], k[1])
+		elif skel.get_bone_parent(b) >= 0:
+			for i in an.track_get_key_count(t):
+				an.track_set_key_value(t, i, an.track_get_key_value(t, i) * _build(skel, skel.get_bone_parent(b)))
+
+
+## Lúc nằm, tay chân nào thọc xuống đất thì gập lên tại vai hoặc háng cho vừa nằm trên mặt đất.
+func _lay_limbs(b: Array[Transform3D], up: float, floor_y: float, k: float, skel: Skeleton3D, bent: Dictionary, s: int) -> void:
+	for limb in [[4, 8], [9, 13], [15, 18], [19, 22]]:
+		var o: Vector3 = b[limb[0]].origin
+		var turn := Basis.IDENTITY
+		for n in 4:
+			var low := Vector3.INF
+			for q in _probe:
+				if q[0] < limb[0] or q[0] > limb[1]:
+					continue
+				var p: Vector3 = o + turn * (b[q[0]] * (_new[q[0]].affine_inverse() * (_warp[q[0]] * q[1])) - o)
+				if p.y < low.y:
+					low = p
+			var arm := low - o
+			var axis := arm.cross(Vector3.UP)
+			var miss := floor_y - (low.y + up)
+			if miss < 0.004 or axis.length() < 0.02:
+				break
+			var l := arm.length()
+			turn = Basis(axis.normalized(), minf(asin(clampf((arm.y + miss) / l, -1.0, 1.0)) - asin(clampf(arm.y / l, -1.0, 1.0)), 0.9)) * turn
+		if turn.is_equal_approx(Basis.IDENTITY):
+			continue
+		var pa := b[skel.get_bone_parent(limb[0])].basis
+		var was := (pa.inverse() * b[limb[0]].basis).get_rotation_quaternion()
+		var now := (pa.inverse() * turn * b[limb[0]].basis).get_rotation_quaternion()
+		if not bent.has(limb[0]):
+			bent[limb[0]] = {}
+		bent[limb[0]][s] = was.slerp(now, k)
+
+
+## Cắt bỏ `from` giây đầu của động tác.
+func _trim(an: Animation, from: float) -> void:
+	for t in an.get_track_count():
+		var turn := an.track_get_type(t) == Animation.TYPE_ROTATION_3D
+		var first = an.rotation_track_interpolate(t, from) if turn else an.position_track_interpolate(t, from)
+		var keys := [[0.0, first]]
+		for i in an.track_get_key_count(t):
+			if an.track_get_key_time(t, i) > from + 0.001:
+				keys.append([an.track_get_key_time(t, i) - from, an.track_get_key_value(t, i)])
+		while an.track_get_key_count(t) > 0:
+			an.track_remove_key(t, 0)
+		for k in keys:
+			if turn:
+				an.rotation_track_insert_key(t, k[0], k[1])
+			else:
+				an.position_track_insert_key(t, k[0], k[1])
+	an.length -= from
 
 
 func _sample(mat: Material, uv: Vector2) -> Color:
@@ -114,7 +308,7 @@ var C: PackedColorArray
 var B: PackedInt32Array
 var W: PackedFloat32Array
 var I: PackedInt32Array
-var U: PackedVector2Array   # độ ánh kim, xem mesh_kit.gd
+var U: PackedVector2Array   # x: độ ánh kim, y: độ mềm của vải; xem mesh_kit.gd
 
 
 func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin) -> void:
@@ -139,6 +333,7 @@ func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin) -> void:
 		for i in k.v.size():
 			_vert(to * k.v[i], (to.basis * k.n[i]).normalized(), k.c[i], [bone, 0, 0, 0], [1.0, 0.0, 0.0, 0.0], k.sheen[i])
 			I.append(base + i)
+	_reshape()
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = V
@@ -152,6 +347,10 @@ func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin) -> void:
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
 	im.generate_lods(60.0, 25.0, [])
 	var mesh := im.get_mesh()
+	for u in U:
+		if u.y > 0.0:
+			mesh.set_meta("cloth", true)   # actor.gd chỉ tính lò xo cho người có vải
+			break
 	print("%s verts=%d tris=%d lods=%d save=%d" % [key, V.size(), I.size() / 3, im.get_surface_lod_count(0), ResourceSaver.save(mesh, DIR + key + ".res", ResourceSaver.FLAG_COMPRESS)])
 
 
@@ -164,7 +363,16 @@ func _vert(p: Vector3, n: Vector3, c: Color, b: Array, w: Array, shine := Vector
 	W.append_array(w)
 
 
+## Độ mềm của áo choàng: 0 ở vai, 1 ở gấu. Áo trùm xương (Cloak) ngắn và ôm cả ngực nên chỉ mềm ở lưng,
+## phía trước gần như cứng để khỏi lún vào sườn.
+func _soft(part: String, p: Vector3, box: AABB) -> float:
+	var k := clampf(((box.end.y - p.y) / box.size.y - 0.12) / 0.88, 0.0, 1.0)
+	return k if part.contains("Cape") else k * lerpf(0.75, 0.2, smoothstep(-0.2, 0.15, p.z))
+
+
 func _add_part(m: MeshInstance3D, part: String, rules: Array, skel: Skeleton3D, bone_name: String, xf: Transform3D) -> void:
+	var cloth := part.contains("Cape") or part.contains("Cloak")
+	var box: AABB = m.mesh.get_aabb()
 	for s in m.mesh.get_surface_count():
 		var a: Array = m.mesh.surface_get_arrays(s)
 		var mat: Material = m.mesh.surface_get_material(s)
@@ -178,8 +386,9 @@ func _add_part(m: MeshInstance3D, part: String, rules: Array, skel: Skeleton3D, 
 		for i in a[Mesh.ARRAY_VERTEX].size():
 			var c := _dye(part, _sample(mat, a[Mesh.ARRAY_TEX_UV][i]), rules)
 			c.a = 0.12 if part.ends_with("Eyes") else 1.0
+			var shine := Vector2(0.0, _soft(part, a[Mesh.ARRAY_VERTEX][i], box) if cloth else 0.0)
 			if bone >= 0:
-				_vert(to * a[Mesh.ARRAY_VERTEX][i], (to.basis * a[Mesh.ARRAY_NORMAL][i]).normalized(), c, [bone, 0, 0, 0], [1.0, 0.0, 0.0, 0.0])
+				_vert(to * a[Mesh.ARRAY_VERTEX][i], (to.basis * a[Mesh.ARRAY_NORMAL][i]).normalized(), c, [bone, 0, 0, 0], [1.0, 0.0, 0.0, 0.0], shine)
 			else:
 				var bi := []
 				var bw := []
@@ -188,6 +397,6 @@ func _add_part(m: MeshInstance3D, part: String, rules: Array, skel: Skeleton3D, 
 					var bn := m.skin.get_bind_name(q)
 					bi.append(skel.find_bone(bn) if bn != &"" else m.skin.get_bind_bone(q))
 					bw.append(a[Mesh.ARRAY_WEIGHTS][i * per + j])
-				_vert(a[Mesh.ARRAY_VERTEX][i], a[Mesh.ARRAY_NORMAL][i], c, bi, bw)
+				_vert(a[Mesh.ARRAY_VERTEX][i], a[Mesh.ARRAY_NORMAL][i], c, bi, bw, shine)
 		for i in a[Mesh.ARRAY_INDEX]:
 			I.append(base + i)

@@ -11,6 +11,17 @@ const WOOD := Color("#7d5230")
 const STRAW := Color("#f3cf74")
 const RED := Color("#c5362a")
 
+## Dáng người: bộ KayKit gốc đầu to bằng nửa thân, ở đây thu đầu, kéo dài chân tay và thân khi đúc.
+## Mỗi xương: co giãn theo trục riêng (y = dọc xương). Chiều cao tổng giữ như cũ. Sửa thì phải đúc lại TẤT CẢ, kể cả rig.
+const HEAD := 0.56
+const LEG := 1.75
+const TRUNK := 1.16
+const ARM := 1.22
+const SLIM := 0.90
+const BUILD := {"hips": Vector3(SLIM, 1.0, SLIM), "spine": Vector3(SLIM, TRUNK, SLIM), "chest": Vector3(SLIM, TRUNK, SLIM), "head": Vector3.ONE * HEAD,
+	"upperarm.l": Vector3(SLIM, ARM, SLIM), "upperarm.r": Vector3(SLIM, ARM, SLIM), "lowerarm.l": Vector3(SLIM, ARM, SLIM), "lowerarm.r": Vector3(SLIM, ARM, SLIM),
+	"upperleg.l": Vector3(SLIM, LEG, SLIM), "upperleg.r": Vector3(SLIM, LEG, SLIM), "lowerleg.l": Vector3(SLIM, LEG, SLIM), "lowerleg.r": Vector3(SLIM, LEG, SLIM)}
+
 ## Luật đổi màu: [mảnh ("" = mọi mảnh), sắc độ từ, đến (hoặc -1,-1 = vùng xám), màu mới]
 const CAST := {
 	"soldier_0": {"base": "Rogue", "scale": 0.45, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg"],
@@ -63,13 +74,17 @@ const CAST := {
 }
 
 ## Tên động tác trong game → tên gốc của KayKit, có lặp hay không.
+## Số thứ ba (nếu có): bỏ từng này giây đầu, vd "aim" mở đầu bằng cú nâng nỏ, để nguyên thì lặp lại là hạ nỏ xuống.
 const ANIMS := {
 	"idle": ["Idle", true], "ready": ["2H_Melee_Idle", true], "walk": ["Walking_A", true], "walk_c": ["Walking_C", true], "walk_s": ["Walking_D_Skeletons", true],
 	"run": ["Running_A", true], "chop": ["1H_Melee_Attack_Chop", false], "slice": ["1H_Melee_Attack_Slice_Diagonal", false], "slice_h": ["1H_Melee_Attack_Slice_Horizontal", false],
 	"stab": ["1H_Melee_Attack_Stab", false], "chop2": ["2H_Melee_Attack_Chop", false], "slice2": ["2H_Melee_Attack_Slice", false], "spin2": ["2H_Melee_Attack_Spin", false],
-	"dual": ["Dualwield_Melee_Attack_Slice", false], "shoot": ["2H_Ranged_Shoot", false], "aim": ["2H_Ranged_Aiming", true], "cast": ["Spellcast_Raise", false], "zap": ["Spellcast_Shoot", false],
+	"dual": ["Dualwield_Melee_Attack_Slice", false], "shoot": ["2H_Ranged_Shoot", false], "aim": ["2H_Ranged_Aiming", true, 0.3], "cast": ["Spellcast_Raise", false], "zap": ["Spellcast_Shoot", false],
 	"death_a": ["Death_A", false], "death_b": ["Death_B", false], "death_s": ["Death_C_Skeletons", false], "rise": ["Skeletons_Awaken_Floor", false],
 	"cheer": ["Cheer", true], "hit": ["Hit_A", false], "dodge": ["Dodge_Left", false], "land": ["Jump_Land", false],
+	"hit_b": ["Hit_B", false], "block": ["Block_Hit", false], "jump_chop": ["1H_Melee_Attack_Jump_Chop", false], "stab2": ["2H_Melee_Attack_Stab", false],
+	"dual_chop": ["Dualwield_Melee_Attack_Chop", false], "dual_stab": ["Dualwield_Melee_Attack_Stab", false], "kick": ["Unarmed_Melee_Attack_Kick", false],
+	"idle_b": ["Idle_B", true], "idle_c": ["Idle_Combat", true], "taunt": ["Taunt", true],
 }
 
 
@@ -107,7 +122,7 @@ static func gear(k: Kit, name: String) -> String:
 			var h := 0.62 if name == "helm_hero" else 0.36
 			for i in 7:
 				var a := -0.5 + i * 0.16
-				k.tube([Vector3(0, 1.42, -0.03), Vector3(sin(a) * 0.12, 1.42 + h * 0.7, -0.12), Vector3(sin(a) * 0.34, 1.42 + h * 0.75, -0.42), Vector3(sin(a) * 0.4, 1.42 + h * 0.1, -0.72)], 0.06, 0.012, k.jit(RED if name != "helm_blue" else Color("#f0f4f8"), 0.12), 5)
+				k.tube([Vector3(0, 1.42, -0.03), Vector3(sin(a) * 0.12, 1.42 + h * 0.7, -0.12), Vector3(sin(a) * 0.34, 1.42 + h * 0.75, -0.42), Vector3(sin(a) * 0.4, 1.42 + h * 0.1, -0.72)], 0.06, 0.012, k.jit(RED if name != "helm_blue" else Color("#f0f4f8"), 0.12), 5, 1.0 if name == "helm_hero" else 0.8, 0.15)
 			return "head"
 		"hair_bun":
 			var hair := Color("#231a2c")
@@ -117,13 +132,15 @@ static func gear(k: Kit, name: String) -> String:
 			k.rod(Vector3(-0.34, 1.16, -0.22), Vector3(0.34, 1.22, -0.22), 0.022, 0.022, GOLD, 6)
 			k.ball(Vector3(0.36, 1.22, -0.22), Vector3.ONE * 0.06, Color("#ff9ab8"), 7)
 			for s in [-1.0, 1.0]:
-				k.tube([Vector3(s * 0.40, 0.72, 0.16), Vector3(s * 0.47, 0.45, 0.14), Vector3(s * 0.43, 0.18, 0.10)], 0.075, 0.02, hair, 6)
-			k.tube([Vector3(0, 0.95, -0.48), Vector3(0, 0.45, -0.66), Vector3(0, -0.10, -0.62), Vector3(0.04, -0.45, -0.66)], 0.16, 0.03, hair, 8)
+				k.tube([Vector3(s * 0.40, 0.72, 0.16), Vector3(s * 0.47, 0.45, 0.14), Vector3(s * 0.43, 0.18, 0.10)], 0.075, 0.02, hair, 6, 0.45)
+			k.tube([Vector3(0, 0.95, -0.48), Vector3(0, 0.45, -0.66), Vector3(0, -0.10, -0.62), Vector3(0.04, -0.45, -0.66)], 0.16, 0.03, hair, 8, 1.0)
 			return "head"
 		"sash", "sash_blue":
 			var c := Color("#e0567a") if name == "sash" else Color("#3f86c4")
 			k.lathe(Vector3(0, -0.12, 0), [[0.37, -0.07, c.darkened(0.15)], [0.41, 0.0, c], [0.38, 0.09, c.lightened(0.08)]], 16)
+			var from := k.v.size()
 			k.box(Vector3(0.05, -0.36, 0.36), Vector3(0.13, 0.42, 0.04), c, 0.01)
+			k.hang(from, -0.15, -0.57, 0.4)   # trước bụng, mềm quá thì lún vào đùi
 			k.ball(Vector3(0.05, -0.12, 0.40), Vector3(0.09, 0.09, 0.06), GOLD, 8)
 			return "chest"
 		"helm_horn":
@@ -134,7 +151,7 @@ static func gear(k: Kit, name: String) -> String:
 				k.box(Vector3(s * 0.56, 0.34, 0.0), Vector3(0.08, 0.36, 0.36), br, 0.03)
 			for i in 7:
 				var a := -0.6 + i * 0.2
-				k.tube([Vector3(a * 0.42, 0.20, 0.44), Vector3(a * 0.44, 0.02, 0.50), Vector3(a * 0.30, -0.16, 0.44)], 0.07, 0.02, k.jit(Color("#3a2c22"), 0.1), 5)
+				k.tube([Vector3(a * 0.42, 0.20, 0.44), Vector3(a * 0.44, 0.02, 0.50), Vector3(a * 0.30, -0.16, 0.44)], 0.07, 0.02, k.jit(Color("#3a2c22"), 0.1), 5, 0.35)
 			return "head"
 		"maul":
 			k.rod(Vector3(0, -0.45, 0), Vector3(0, 0.95, 0), 0.055, 0.055, WOOD, 8)
@@ -166,7 +183,7 @@ static func gear(k: Kit, name: String) -> String:
 			k.ball(Vector3(0, 1.46, -0.02), Vector3.ONE * 0.09, Color(0.6, 0.9, 1.0, 0.3), 8)
 			for i in 5:
 				var a := -0.36 + i * 0.18
-				k.tube([Vector3(a, 0.22, 0.45), Vector3(a * 0.9, -0.02, 0.52), Vector3(a * 0.4, -0.34, 0.46)], 0.075, 0.02, k.jit(Color("#eef3f9"), 0.05), 5)
+				k.tube([Vector3(a, 0.22, 0.45), Vector3(a * 0.9, -0.02, 0.52), Vector3(a * 0.4, -0.34, 0.46)], 0.075, 0.02, k.jit(Color("#eef3f9"), 0.05), 5, 0.4)
 			return "head"
 		"mask":
 			var d := Color("#1d1920")
@@ -175,11 +192,11 @@ static func gear(k: Kit, name: String) -> String:
 			k.lathe(Vector3(0, 0.66, -0.01), [[0.57, -0.055, RED], [0.60, 0.0, RED], [0.57, 0.055, RED]], 18)
 			k.box(Vector3(0, 0.67, 0.57), Vector3(0.26, 0.12, 0.05), STEEL, 0.02)
 			for s in [-1.0, 1.0]:
-				k.tube([Vector3(s * 0.06, 0.66, -0.55), Vector3(s * 0.20, 0.56, -0.82), Vector3(s * 0.26, 0.30, -1.0)], 0.08, 0.02, RED, 5)
+				k.tube([Vector3(s * 0.06, 0.66, -0.55), Vector3(s * 0.20, 0.56, -0.82), Vector3(s * 0.26, 0.30, -1.0)], 0.08, 0.02, RED, 5, 1.0)
 			return "head"
 		"scarf":
 			k.lathe(Vector3(0, 0.36, 0), [[0.30, -0.08, RED.darkened(0.2)], [0.40, 0.0, RED], [0.36, 0.10, RED], [0.24, 0.12, RED.darkened(0.2)]], 14)
-			k.tube([Vector3(0.12, 0.36, -0.30), Vector3(0.22, 0.12, -0.58), Vector3(0.18, -0.20, -0.72)], 0.13, 0.03, RED, 6)
+			k.tube([Vector3(0.12, 0.36, -0.30), Vector3(0.22, 0.12, -0.58), Vector3(0.18, -0.20, -0.72)], 0.13, 0.03, RED, 6, 1.0)
 			return "chest"
 		"weeds":
 			for i in 11:
@@ -187,7 +204,7 @@ static func gear(k: Kit, name: String) -> String:
 				var d := Vector3(cos(a), 0, sin(a))
 				var c := k.jit(Color("#4f7a3e"), 0.16)
 				var l := 0.55 if d.z < 0.3 else 0.22
-				k.tube([d * 0.12 + Vector3(0, 1.05, 0), d * 0.52 + Vector3(0, 0.88, 0), d * 0.62 + Vector3(0, 0.88 - l, 0)], 0.075, 0.02, c, 5)
+				k.tube([d * 0.12 + Vector3(0, 1.05, 0), d * 0.52 + Vector3(0, 0.88, 0), d * 0.62 + Vector3(0, 0.88 - l, 0)], 0.075, 0.02, c, 5, 0.65 if d.z < 0.3 else 0.3, 0.5)
 			k.ball(Vector3(0.25, 1.0, 0.2), Vector3(0.12, 0.05, 0.12), Color("#e8a0b8"), 8)
 			return "head"
 		"flame_head":
@@ -236,7 +253,7 @@ static func gear(k: Kit, name: String) -> String:
 		"headband":
 			k.lathe(Vector3(0, 0.60, 0.0), [[0.555, -0.07, RED], [0.585, 0.0, RED], [0.555, 0.07, RED]], 18)
 			for s in [-1.0, 1.0]:
-				k.tube([Vector3(s * 0.05, 0.6, -0.55), Vector3(s * 0.16, 0.45, -0.75), Vector3(s * 0.2, 0.2, -0.85)], 0.07, 0.02, RED, 5)
+				k.tube([Vector3(s * 0.05, 0.6, -0.55), Vector3(s * 0.16, 0.45, -0.75), Vector3(s * 0.2, 0.2, -0.85)], 0.07, 0.02, RED, 5, 1.0)
 			return "head"
 		"spear", "spear_long":
 			var l := 1.75 if name == "spear" else 2.1
@@ -247,7 +264,7 @@ static func gear(k: Kit, name: String) -> String:
 			k.pop()
 			for i in 6:
 				var a := TAU * i / 6.0
-				k.tube([Vector3(0, l - 0.08, 0), Vector3(cos(a) * 0.13, l - 0.2, sin(a) * 0.13), Vector3(cos(a) * 0.1, l - 0.38, sin(a) * 0.1)], 0.04, 0.01, RED if name == "spear" else Color("#2f7fc0"), 4)
+				k.tube([Vector3(0, l - 0.08, 0), Vector3(cos(a) * 0.13, l - 0.2, sin(a) * 0.13), Vector3(cos(a) * 0.1, l - 0.38, sin(a) * 0.1)], 0.04, 0.01, RED if name == "spear" else Color("#2f7fc0"), 4, 0.55)
 			return "handslot.r"
 		"glaive":
 			k.rod(Vector3(0, -1.15, 0), Vector3(0, 1.30, 0), 0.055, 0.05, Color("#7c2018"), 8)
@@ -264,7 +281,7 @@ static func gear(k: Kit, name: String) -> String:
 			k.tube([Vector3(-0.05, 1.62, 0), Vector3(-0.24, 1.72, 0), Vector3(-0.28, 1.95, 0)], 0.05, 0.01, GOLD, 5)
 			for i in 6:
 				var a := TAU * i / 6.0
-				k.tube([Vector3(0, 1.22, 0), Vector3(cos(a) * 0.15, 1.08, sin(a) * 0.15), Vector3(cos(a) * 0.12, 0.86, sin(a) * 0.12)], 0.045, 0.01, RED, 4)
+				k.tube([Vector3(0, 1.22, 0), Vector3(cos(a) * 0.15, 1.08, sin(a) * 0.15), Vector3(cos(a) * 0.12, 0.86, sin(a) * 0.12)], 0.045, 0.01, RED, 4, 0.55)
 			return "handslot.r"
 		"sabre_r", "sabre_l":
 			k.rod(Vector3(0, -0.2, 0), Vector3(0, 0.14, 0), 0.045, 0.045, Color("#3a1a14"), 7)
@@ -342,8 +359,9 @@ static func gear(k: Kit, name: String) -> String:
 				var x1 := x0 + 0.168
 				var z0 := -0.30 - 0.05 * (i % 2)
 				var z1 := -0.30 - 0.05 * ((i + 1) % 2)
-				for q in [[0.30, -0.45, 1.0, 1.25, 0.0, 0.22], [-0.45, -1.15, 1.25, 1.6, 0.22, 0.36]]:
+				for q in [[0.30, -0.45, 1.0, 1.25, 0.0, 0.22], [-0.45, -0.88, 1.25, 1.5, 0.22, 0.32]]:
 					k.quad(Vector3(x0 * q[2], q[0], z0 - q[4]), Vector3(x1 * q[2], q[0], z1 - q[4]), Vector3(x1 * q[3], q[1], z1 - q[5]), Vector3(x0 * q[3], q[1], z0 - q[5]), c.lightened(0.08 * (i % 2)), Vector3(0, 0, 0.5))
+			k.hang(0, 0.30, -0.88)
 			k.lathe(Vector3(0, 0.36, 0), [[0.40, -0.06, Color("#efe6d2")], [0.50, 0.0, Color("#efe6d2")], [0.42, 0.10, Color("#efe6d2")], [0.28, 0.10, Color("#d8ccb0")]], 14)
 			return "chest"
 		"greatsword":

@@ -11,6 +11,8 @@ const MUSIC_DB := -17.0
 const DUCK_DB := -28.0
 const OFF_DB := -60.0
 
+## Riêng của phần tiếng, để phát tiếng không làm đổi diễn biến ván chơi.
+var rng := RandomNumberGenerator.new()
 var sounds := {}
 var players: Array[AudioStreamPlayer] = []
 var next_player := 0
@@ -86,14 +88,14 @@ func play(name: String, gap := 0.04, pitch_var := 0.06, vol_db := 0.0) -> void:
 		return
 	last_play[name] = now
 	var variants: Array = sounds[name]
-	var v := randi() % variants.size()
+	var v := rng.randi() % variants.size()
 	if variants.size() > 1 and v == _last_variant.get(name, -1):
 		v = (v + 1) % variants.size()
 	_last_variant[name] = v
 	var p := players[next_player]
 	next_player = (next_player + 1) % players.size()
 	p.stream = variants[v]
-	p.pitch_scale = 1.0 + randf_range(-pitch_var, pitch_var)
+	p.pitch_scale = 1.0 + rng.randf_range(-pitch_var, pitch_var)
 	p.volume_db = -3.0 + vol_db
 	p.play()
 	if name == "win" or name == "lose":

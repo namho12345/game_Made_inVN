@@ -5,15 +5,71 @@ const V = preload("res://scripts/view/view3d.gd")
 const Actor = preload("res://scripts/view/actor.gd")
 const Towers = preload("res://scripts/view/towers3d.gd")
 const Data = preload("res://scripts/data.gd")
+const Moves = preload("res://scripts/view/moves.gd")
 
 const DECALS := 24
+## Vệt chém hiện sớm hơn lúc chạm từng này giây, để lưỡi vừa quét tới nơi thì chớp trắng.
+const SLASH_LEAD := 0.05
+## Khựng hình: dài bao lâu, và cách nhau ít nhất bao lâu (dày hơn thì thành giật cục).
+const STOP := 0.06
+const STOP_GAP := 0.25
+## Quái đi ngả nào cũng ra từ mép; vừa thấy lần đầu mà đã đi quá từng này là quái được gọi lên.
+const SUMMONED_D := 20.0
+## Hướng quay mặt ra phía người chơi.
+const TO_CAMERA := 0.35
+
+
+## Phần hình của một nhân vật: đã diễn tới đâu so với sổ ghi của luật chơi.
+class Rec:
+	var a
+	var enemy := false
+	var hero := false
+	## Quái to, trùm, tướng: vẫn diễn đủ khi trận đông.
+	var major := false
+	var big := false
+	var boss := false
+	var flying := false
+	## Đã có bụi riêng theo nhịp giậm chân trong luật chơi (Quỷ Núi, Vua Xương, Hoả Thần).
+	var stomper := false
+	var up := 0.0
+	var name := ""
+	var last := Vector2.ZERO
+	var face := 0.0
+	var h := 0.0
+	var atk := 0
+	var hit := 0
+	var skill := 0
+	var step := 0
+	var tint := Color.WHITE
+	var slash_at := INF
+	## Đòn đã trúng theo luật nhưng trên hình chưa chạm (trỏ thẳng vào mục trong `hits`, không chép).
+	var wait: Array = []
+	var hp := 0.0
+	var max_hp := 1.0
+	## Đòn kết liễu, giữ lại vì thực thể bị giải phóng ngay cuối khung hình.
+	var end := {}
+	var lingering := false
+	var smoke := 0.0
+	## Lúc bắt đầu ăn mừng / trêu ngươi: -1 chưa hẹn, INF đã làm.
+	var mood := -1.0
+	var frame := 0
 
 var game
 var trails: Array = []
-var _actors := {}     # id thực thể → {a, last, atk, hit, skill, sp}
-var _dying: Array = []
+var _actors := {}     # id thực thể → Rec
+var _dying: Array = []   # Rec
+## Đã hết máu nhưng lưỡi đao chưa chạm tới trên hình: còn đứng đó (hud vẫn vẽ thanh máu).
+var lingering: Array = []   # Rec
+## Giờ của phần hình: bằng game.t, nhưng vẫn chạy tiếp sau khi thắng / thua để diễn nốt.
+var now := 0.0
+var _frame := 0
+var _stop_t := -1.0
+## Chiêu giậm đất của tướng vừa ra: chỗ đứng và lúc hết hiệu lực, để phân biệt với đạn nổ.
+var _skill_from := Vector2.INF
+var _skill_end := -1.0
 var _towers := {}     # id tháp → {n, look, parts, crew, atk, born}
 var _shots := {}      # đạn → nút 3D
+var _lost := {}       # tên bay tới con quái đã chết từ khung trước (sẽ cắm đất) → k01 lúc mất đích
 var _headless := DisplayServer.get_name() == "headless"
 var _t := 0.0
 var _flag: Node3D
@@ -24,16 +80,20 @@ var heads := {}
 func clear() -> void:
 	for id in _actors:
 		_actors[id].a.queue_free()
-	for a in _dying:
-		a.queue_free()
+	for r in _dying + lingering:
+		r.a.queue_free()
 	for id in _towers:
 		_towers[id].n.queue_free()
 	for k in _shots:
 		_shots[k].queue_free()
 	_actors.clear()
 	_dying.clear()
+	lingering.clear()
+	_stop_t = -1.0
+	_skill_end = -1.0
 	_towers.clear()
 	_shots.clear()
+	_lost.clear()
 	trails.clear()
 	heads.clear()
 
@@ -43,6 +103,9 @@ func drop(p: Dictionary) -> void:
 	var n = p.get("node")
 	if n != null:
 		_shots.erase(n.get_instance_id())
+		# Game trừ máu xong mới gọi tới đây nên không hỏi con quái còn sống không: chính mũi này có thể vừa giết nó.
+		if _lost.erase(n.get_instance_id()) or p.k == "rain":
+			game.fx.stick_arrow(p.to if p.k == "rain" else p.lp, yaw_of(Vector2(n.basis.z.x, n.basis.z.z)), p.k == "heavy")
 		n.queue_free()
 		p.erase("node")
 
@@ -51,6 +114,10 @@ func sync(dt: float) -> void:
 	if _headless:
 		return
 	_t += dt
+	if game.screen == "play" and not game.over and not game.win:
+		now = game.t
+	else:
+		now += dt
 	Actor.thrift = _actors.size() > 40
 	_sync_actors(dt)
 	_sync_towers(dt)
@@ -64,103 +131,168 @@ static func yaw_of(d: Vector2) -> float:
 	return atan2(d.x, d.y)
 
 
-func _unit_key(u) -> String:
-	return "soldier_%d" % u.tower.look() if u.kind == "soldier" else (u.hdef.look if u.kind == "hero" else u.kind)
-
-
-func _spawn(id: int, key: String, at: Vector2, face: float, size: float) -> Dictionary:
+func _spawn(id: int, o, at: Vector2, face: float, size: float, how: String) -> Rec:
 	var a = Actor.new()
 	add_child(a)
-	a.setup(key, game.view.at(at), face)
+	a.setup(o.look(), game.view.at(at), face)
+	a.floor_at = game.view.ground
 	a.scl *= size
-	var r := {"a": a, "last": at, "atk": 0, "hit": 0, "skill": 0, "sp": 0.0, "face": face, "h": game.view.ground(at)}
+	a.appear(how)
+	var r := Rec.new()
+	r.a = a
+	r.last = at
+	r.face = face
+	r.h = game.view.ground(at)
+	r.atk = o.atk_n
+	r.hit = o.hit_n
+	r.skill = o.skill_n if "skill_n" in o else 0
+	r.step = a.step_n
+	r.hp = o.hp
+	r.max_hp = o.max_hp
 	_actors[id] = r
 	return r
 
 
+func _spawn_enemy(id: int, e) -> Rec:
+	var how := "rise" if e.d > SUMMONED_D and not e.flying and e.snd != "wolf" else "run"
+	var r := _spawn(id, e, e.position, yaw_of(e.path.dir_at(e.d)), e.def.get("size", 1.0), how)
+	r.enemy = true
+	r.big = e.def.get("big", false)
+	r.major = r.big
+	r.boss = e.boss
+	r.flying = e.flying
+	r.stomper = e.snd == "ogre"
+	r.up = e.up()
+	r.name = e.def.name
+	return r
+
+
 func _sync_actors(dt: float) -> void:
-	var seen := {}
+	_frame += 1
+	var live := 0
 	for e in game.enemies:
 		if e.dead or e.d < -14.0:
 			continue
+		live += 1
 		var id: int = e.get_instance_id()
-		seen[id] = true
-		var r = _actors.get(id)
+		var r: Rec = _actors.get(id)
 		if r == null:
-			r = _spawn(id, e.def.get("look", e.kind), e.position, yaw_of(e.path.dir_at(e.d)), e.def.get("size", 1.0))
-			r.enemy = true
-			r.skill = e.skill_n
-		var face: float = yaw_of(e.path.dir_at(e.d))
-		if e.stopped and game.alive(e.blocker):
-			face = yaw_of(e.blocker.position - e.position)
-		_move(r, e, dt, face, 1.15 + sin(_t * 3.4 + e.off) * 0.10 if e.flying else 0.0, e.speed() if not e.stopped else 0.0)
+			r = _spawn_enemy(id, e)
+		r.frame = _frame
+		if dt <= 0.0:
+			continue
+		var fights: bool = e.stopped and game.alive(e.blocker)
+		var face: float = yaw_of(e.blocker.position - e.position if fights else e.path.dir_at(e.d))
+		if r.mood >= 0.0:
+			face = TO_CAMERA
+		r.a.look_at_yaw(face if fights and (r.major or not Actor.thrift) else NAN)
+		var iced: bool = e.stun_t > 0.0 and e.slow_t > 0.0
+		if iced and r.a._come == "":
+			r.a.freeze(dt)
+		# thua rồi thì luật chơi đứng yên, đừng để quái giậm chân tại chỗ
+		_move(r, e, dt, face, 1.15 + sin(_t * 3.4 + e.off) * 0.10 if e.flying else 0.0, 0.0 if e.stopped or game.over else e.speed())
 		if r.skill != e.skill_n:
 			r.skill = e.skill_n
-			r.a.act("dodge" if e.def.has("dodge") else ("cast" if e.def.has("heal") or e.def.has("summon") else "chop2"), 1.5)
+			if e.def.has("dodge"):
+				r.a.dodge()
+			else:
+				r.a.act(Moves.STOMP[0] if e.def.has("stomp") else "cast", Moves.STOMP[2])
 		var tint := Color.WHITE
-		if e.stun_t > 0.0:
+		if iced:
+			tint = Color(0.8, 1.15, 1.75)   # đông cứng: xanh băng, không phải vàng choáng
+		elif e.stun_t > 0.0:
 			tint = Color(1.25, 1.2, 0.8)
 		elif e.slow_t > 0.0:
 			tint = Color(0.62, 0.85, 1.5)
 		elif e.burn_t > 0.0:
 			tint = Color(1.5, 0.85, 0.6)
-			if randf() < dt * 9.0:
-				game.fx._add("glow", game.view.at(e.position, randf_range(0.2, e.up() * 1.6)), Vector3(0, 0.9, 0), 0.17, 0.35, Color("#ff9a3a"), 0.0, -0.4)
+			var rng: RandomNumberGenerator = game.fx.rng
+			if rng.randf() < dt * 9.0:
+				game.fx._add("glow", game.view.at(e.position, rng.randf_range(0.2, e.up() * 1.6)), Vector3(0, 0.9, 0), 0.17, 0.35, Color("#ff9a3a"), 0.0, -0.4)
 		elif e.haste_t > 0.0:
 			tint = Color(1.45, 0.75, 0.75)
-		r.a.body.set_instance_shader_parameter("tint", tint)
+		if r.tint != tint:
+			r.tint = tint
+			r.a.body.set_instance_shader_parameter("tint", tint)
+		if game.over:
+			_mood(r)
 	for u in game.units:
 		var id: int = u.get_instance_id()
-		var r = _actors.get(id)
+		var r: Rec = _actors.get(id)
 		if u.dead:
 			if u.kind == "hero" and r != null:
-				seen[id] = true
+				live += 1
+				r.frame = _frame
 				if dt > 0.0:
-					r.a.tick_fainted(dt)
-				heads[id] = r.a.head_at()
+					if not r.a.fainted and not r.lingering:
+						_linger(r, u)
+					elif not r.lingering:
+						r.a.tick_fainted(dt)
+						heads[id] = r.a.head_at()
 			continue
-		seen[id] = true
-		var key := _unit_key(u)
-		if r != null and r.a.fainted:
-			r.hit = u.hit_n
-			r.a.wake()
+		live += 1
+		var key: String = u.look()
 		if r == null:
-			r = _spawn(id, key, u.position, 0.35, 1.0)
-			r.atk = u.atk_n
-			r.hit = u.hit_n
+			# lính ra từ cửa trại, dân quân nhảy xuống, tướng đã đứng sẵn
+			r = _spawn(id, u, u.position, TO_CAMERA, 1.0, {"soldier": "run", "reinf": "land"}.get(u.kind, ""))
+			r.hero = u.kind == "hero"
+			r.major = r.hero
+			r.up = 1.2 if r.hero else 0.92
 		elif r.a.key != key:
 			r.a.change(key)
 			r.a._born = 0.35
-		var face: float = r.face
-		if game.alive(u.target):
-			face = yaw_of(u.target.position - u.position)
+		r.frame = _frame
+		if r.a.fainted:
+			r.hit = u.hit_n
+			r.atk = u.atk_n
+			r.skill = u.skill_n   # chiêu vừa bấm thì gục: tỉnh dậy đừng diễn lại
+			heads.erase(id)
+			r.a.wake()
+		if dt <= 0.0:
+			continue
+		var fights: bool = game.alive(u.target)
+		var face: float = yaw_of(u.target.position - u.position) if fights else r.face
+		if r.mood >= 0.0:
+			face = TO_CAMERA
+		r.a.look_at_yaw(face if fights and (r.major or not Actor.thrift) else NAN)
 		_move(r, u, dt, face, 0.0, -1.0)
-		if u.kind == "hero" and r.skill != u.skill_n:
+		if r.hero and r.skill != u.skill_n:
 			r.skill = u.skill_n
-			r.a.act(Actor.MOVES[r.a.key].skill, 1.6)
-	for id in _actors.keys():
-		if not seen.has(id):
-			var o: Dictionary = _actors[id]
-			_actors.erase(id)
-			# Biến mất vì hết giờ / bán trại / vào tới cổng thì thu nhỏ, bị hạ thì diễn cảnh gục
-			var ent = instance_from_id(id)
-			var gone: bool = ent == null or ent.get("expired") == true or ent.get("escaped") == true
-			if gone and not o.has("enemy"):
-				o.a.queue_free()
-			elif ent != null and ent.get("escaped") == true:
-				o.a.queue_free()
-			else:
-				o.a.die()
-				_dying.append(o.a)
+			r.a.cast()
+			_skill_from = u.position
+			_skill_end = now + Moves.skill_lag(key) + 0.15
+		if game.win:
+			_mood(r)
+	if live != _actors.size():
+		for id in _actors.keys():
+			var r: Rec = _actors[id]
+			if r.frame != _frame:
+				_actors.erase(id)
+				_leave(r, instance_from_id(id))
+	if dt <= 0.0:
+		return
+	for i in range(lingering.size() - 1, -1, -1):
+		var r: Rec = lingering[i]
+		_land(r)
+		if now < r.end.get("when", 0.0):
+			# không lấy r.a.position: chỗ đó đã cộng độ lệch của cú xô, cộng lại mỗi khung thì người trôi đi
+			r.a.tick(dt, V.flat(r.last, r.h + r.a.air), 0.0, r.face)
+		else:
+			lingering.remove_at(i)
+			_fall(r)
 	for i in range(_dying.size() - 1, -1, -1):
-		if dt > 0.0 and _dying[i].tick_dying(dt):
-			_dying[i].queue_free()
+		var r: Rec = _dying[i]
+		if r.smoke > 0.0:
+			# chết cháy: người đen còn bốc khói một lúc, mỗi 0,1 giây một cụm
+			if int(r.smoke * 10.0) != int((r.smoke - dt) * 10.0):
+				game.fx.char_smoke(_chest(r))
+			r.smoke -= dt
+		if r.a.tick_dying(dt):
+			r.a.queue_free()
 			_dying.remove_at(i)
 
 
-func _move(r: Dictionary, o, dt: float, face: float, up: float, spd: float) -> void:
-	if dt <= 0.0:
-		return
+func _move(r: Rec, o, dt: float, face: float, up: float, spd: float) -> void:
 	var d: Vector2 = o.position - r.last
 	r.last = o.position
 	var v: float = d.length() / dt if spd < 0.0 else spd
@@ -168,17 +300,163 @@ func _move(r: Dictionary, o, dt: float, face: float, up: float, spd: float) -> v
 		face = yaw_of(d)
 	r.face = face
 	# lên xuống bậc đất cho êm, không giật
-	r.h = lerpf(r.h, maxf(game.view.ground(o.position), -0.12), 1.0 - exp(-dt * 16.0))
+	var g0: float = game.view.ground(o.position)
+	r.h = lerpf(r.h, maxf(g0, -0.12), 1.0 - exp(-dt * 16.0))
+	if r.flying:
+		r.a.air = up   # để lúc gục rơi đúng xuống mặt đất
 	r.a.tick(dt, V.flat(o.position, r.h + up), v * V.PX, face)
 	if r.atk != o.atk_n:
 		r.atk = o.atk_n
-		var hero: bool = o.get("kind") == "hero"
-		r.a.swing(hero and o.atk_n % 4 == 0)
-		if (hero and o.range_a <= 0.0) or r.a.key == "soldier_4" or r.a.key == "king":
-			game.fx.slash(r.a.position + Vector3(0, 0.45 * r.a.scl / 0.6, 0), face, 0.95 * r.a.scl / 0.6, Color(o.hdef.col) if hero else Color(1.0, 0.85, 0.8))
+		r.a.swing(o.atk_move, o.atk_lag)
+		if (r.hero and o.range_a <= 0.0) or r.a.key == "soldier_4" or r.a.key == "king":
+			r.slash_at = now + o.atk_lag - SLASH_LEAD
+	if r.slash_at <= now:
+		r.slash_at = INF
+		game.fx.slash(r.a.position + Vector3(0, 0.45 * r.a.scl / 0.6, 0), face, 0.95 * r.a.scl / 0.6, Color(o.hdef.col) if r.hero else Color(1.0, 0.85, 0.8))
 	if r.hit != o.hit_n:
-		r.hit = o.hit_n
-		r.a.flash()
+		_collect(r, o)
+	if not r.wait.is_empty():
+		_land(r)
+	r.hp = o.hp
+	r.max_hp = o.max_hp
+	if r.step != r.a.step_n:
+		r.step = r.a.step_n
+		if r.major or not Actor.thrift:
+			_footstep(r, o.position, g0)
+
+
+func _footstep(r: Rec, p: Vector2, g0: float) -> void:
+	var theme: int = game.map.theme
+	var on := "snow" if theme == 2 else ("ash" if theme == 4 else "dust")
+	if theme != 4 and (game.in_flood(p) or (game.view._water != null and g0 < game.view._water.position.y)):
+		on = "water"
+	if r.stomper and on == "dust":
+		return
+	game.fx.footstep(p, r.a.yaw, r.a.step_side, on, r.big)
+
+
+# ---------------------------------------------------------------- trúng đòn, gục
+
+## Ngực nhân vật ngoài cảnh.
+func _chest(r: Rec) -> Vector3:
+	return r.a.position + Vector3(0, (0.45 if r.a.beast else 0.85) * r.a.scl, 0)
+
+
+## Hướng đòn đẩy người trúng đi; không rõ đòn từ đâu thì bật ngửa ra sau.
+func _push(r: Rec, q: Dictionary) -> float:
+	var from: Vector2 = q.get("from", Vector2.INF)
+	if from.is_finite() and from.distance_squared_to(r.last) > 0.01:
+		return yaw_of(r.last - from)
+	return r.a.yaw + PI
+
+
+## Nhận các đòn mới từ sổ ghi. Sổ chỉ giữ 12 đòn cuối nên đếm theo hit_n chứ không theo vị trí trong mảng.
+func _collect(r: Rec, o) -> void:
+	var n := mini(o.hit_n - r.hit, o.hits.size())
+	r.hit = o.hit_n
+	for i in range(o.hits.size() - n, o.hits.size()):
+		r.wait.append(o.hits[i])
+
+
+## Diễn những đòn vừa chạm trên hình; nhiều đòn cùng lúc thì chỉ diễn đòn đáng kể nhất.
+func _land(r: Rec) -> void:
+	var best = null
+	for i in range(r.wait.size() - 1, -1, -1):
+		var q: Dictionary = r.wait[i]
+		if q.when > now:
+			continue
+		r.wait.remove_at(i)
+		r.hp -= q.amt
+		if best == null or (q.heavy and not best.heavy) or (q.heavy == best.heavy and q.cause == "blade" and best.cause != "blade"):
+			best = q
+	if best == null:
+		return
+	var push := _push(r, best)
+	r.a.flash()
+	if r.major or not Actor.thrift:
+		r.a.hit(push, best.heavy)
+	if best.cause == "blade" and (best.heavy or r.major or not Actor.thrift):
+		# tia lửa toé ở mặt trước, chỗ lưỡi vừa chạm
+		game.fx.spark(_chest(r) - Vector3(sin(push), 0, cos(push)) * 0.3 * r.a.scl, push, best.heavy)
+	if best.heavy:
+		_hit_stop(r, best)
+
+
+## Đòn nặng bằng vũ khí hoặc chiêu của tướng: người trúng và người đánh cùng khựng một thoáng.
+func _hit_stop(r: Rec, q: Dictionary) -> void:
+	var cast: bool = r.enemy and (q.cause == "ice" or (q.cause == "blast" and now <= _skill_end and q.from.distance_to(_skill_from) < 8.0))
+	if not game.save.shake or not (q.cause == "blade" or cast):
+		return
+	# cả đám trúng cùng một khung hình thì cùng khựng
+	if now != _stop_t and now - _stop_t < STOP_GAP:
+		return
+	_stop_t = now
+	r.a.freeze(STOP)
+	if q.cause == "ice":
+		return   # phép từ xa, người ra chiêu không chạm vào ai
+	var by = null
+	var near := 45.0
+	for o in (game.heroes if r.enemy else game.enemies):
+		if o.dead or (not r.enemy and not o.def.get("big", false)):
+			continue
+		var dd: float = o.position.distance_to(q.from)
+		if dd < near:
+			near = dd
+			by = _actors.get(o.get_instance_id())
+	if by != null:
+		by.a.freeze(STOP)
+
+
+## Thực thể vừa rời ván. Tới cổng, hết giờ, bán trại thì biến luôn; bị hạ thì diễn cảnh gục.
+func _leave(r: Rec, ent) -> void:
+	if ent == null and r.enemy:
+		_fall(r)
+	elif ent == null or ent.get("expired") == true or ent.get("escaped") == true:
+		r.a.queue_free()
+	else:
+		_linger(r, ent)
+
+
+## Hết máu: đứng thêm tới lúc đòn kết liễu chạm. Gọi ngay trong khung hình nó chết, lúc `o` chưa bị giải phóng.
+func _linger(r: Rec, o) -> void:
+	for q in r.wait:   # thanh máu giữ mức người chơi đang thấy, đòn nào chạm mới trừ đòn đó
+		r.hp += q.amt
+	r.end = o.end
+	if r.end.get("cause", "") != "burn":
+		_collect(r, o)
+	r.lingering = true
+	r.a.look_at_yaw(NAN)
+	lingering.append(r)
+
+
+func _fall(r: Rec) -> void:
+	r.lingering = false
+	r.wait.clear()
+	r.slash_at = INF
+	if r.hero:
+		r.a.tick_fainted(0.0)
+		return
+	var frozen: bool = r.end.get("frozen", false)
+	var cause: String = r.end.get("cause", "")
+	r.a.die(cause, _push(r, r.end), r.end.get("heavy", false), frozen)
+	if frozen:
+		game.fx.shatter(_chest(r), r.a.scl / 0.35)   # 1.0 = cỡ người thường
+	elif cause == "burn":
+		r.smoke = 1.0
+	_dying.append(r)
+
+
+## Hết trận: đợi con cuối cùng gục hẳn rồi mỗi người vào nhịp lệch nhau một chút.
+func _mood(r: Rec) -> void:
+	if r.mood < 0.0:
+		if lingering.is_empty():
+			r.mood = now + game.fx.rng.randf() * 0.4
+	elif r.mood <= now:
+		r.mood = INF
+		if r.enemy:
+			r.a.taunt()
+		else:
+			r.a.cheer()
 
 
 # ---------------------------------------------------------------- tháp
@@ -192,15 +470,18 @@ func _sync_towers(dt: float) -> void:
 		if r == null or r.look != tw.look():
 			var old := 0.0
 			if r != null:
-				old = 0.55
+				old = 0.2
 				r.n.queue_free()
+			game.fx.debris(tw.position, tw.kind != "mage" and tw.look() < 2, 8 if r == null else 16)
 			r = _make_tower(tw)
 			r.born = old
 			_towers[id] = r
 		r.born = minf(1.0, r.born + dt * 2.6)
 		var k: float = r.born
 		# dựng tháp: bật lên rồi nảy nhẹ
-		var s := 1.0 + sin(k * PI * 2.5) * (1.0 - k) * 0.35 - pow(1.0 - k, 3.0)
+		var s := maxf(0.05, 1.0 + 2.7 * pow(k - 1.0, 3.0) + 1.7 * pow(k - 1.0, 2.0))
+		if tw.kind == "mage":
+			s -= _sway(game.t - tw.shot_at) * 0.11
 		r.n.scale = Vector3(lerpf(1.0, 2.0 - s, 0.4), s, lerpf(1.0, 2.0 - s, 0.4)) * 1.0
 		_animate(tw, r, dt)
 	for id in _towers.keys():
@@ -214,7 +495,7 @@ func _make_tower(tw) -> Dictionary:
 	var n := Towers.build(tw.kind, L)
 	add_child(n)
 	n.position = game.view.at(tw.position, 0.03)
-	var r := {"n": n, "look": L, "parts": n.get_meta("parts"), "crew": [], "yaw": PI / 2.0, "shot": tw.shot_at}
+	var r := {"n": n, "look": L, "parts": n.get_meta("parts"), "crew": [], "yaw": PI / 2.0, "shot": tw.shot_at, "men": 0, "out": -10.0}
 	if tw.kind == "archer":
 		var spots: Array = [[Vector2(0, 0)], [Vector2(-0.2, 0.05), Vector2(0.2, -0.05)], [Vector2(-0.2, 0.06), Vector2(0.2, -0.06)],
 			[Vector2(-0.25, 0.16), Vector2(0.25, 0.16), Vector2(0, -0.12)], [Vector2(0, 0)]][L]
@@ -228,18 +509,47 @@ func _make_tower(tw) -> Dictionary:
 	return r
 
 
+## Cú giật lúc bắn: vọt ra ngay rồi hồi về đúng chỗ sau 0,3 giây.
+static func _kick(since: float) -> float:
+	return clampf(since / 0.03, 0.0, 1.0) * pow(1.0 - minf(since / 0.3, 1.0), 2.0)
+
+
+## Lắc qua lắc lại, tắt hẳn sau 0,3 giây.
+static func _sway(since: float) -> float:
+	return sin(since * TAU / 0.2) * pow(1.0 - minf(since / 0.3, 1.0), 2.0)
+
+
 func _animate(tw, r: Dictionary, dt: float) -> void:
 	var since: float = game.t - tw.shot_at
 	var fired: bool = r.shot != tw.shot_at
 	r.shot = tw.shot_at
 	var P: Dictionary = r.parts
+	if fired:   # đạn rời tháp ngay lúc này, nòng phải gần đúng hướng rồi mới giật
+		r.yaw = lerp_angle(r.yaw, tw.angle, 0.7)
 	r.yaw = lerp_angle(r.yaw, tw.angle, 1.0 - exp(-dt * 12.0))
 	match tw.kind:
 		"archer":
+			# cả chòi ngả ngược hướng bắn; xạ thủ là con của chòi nên vẫn đứng yên trên sàn
+			var d := Vector2.from_angle(tw.angle) * _sway(since) * (0.085 if r.look == 4 else 0.07)
+			r.n.rotation = Vector3(-d.y, 0.0, d.x)
+			var face: float = PI / 2.0 - tw.angle
 			for a in r.crew:
-				a.tick(dt, a.position, 0.0, PI / 2.0 - tw.angle)
 				if fired:
-					a.swing()
+					# tên rời nỏ ngay lúc này: xoay gần tới nơi rồi mới bắn, kẻo quay lưng lại mũi tên
+					a.yaw = lerp_angle(a.yaw, face, 0.7)
+					a.swing(0, 0.0)
+				a.look_at_yaw(face if since < 0.6 else NAN)
+				a.tick(dt, a.position, 0.0, face)
+		"barracks":
+			var men := 0
+			for u in tw.soldiers:
+				men += 0 if u.dead else 1
+			if men > r.men:
+				r.out = game.t
+			r.men = men
+			# lính chạy ra: cờ trên nóc phất mạnh một lúc
+			var q: float = minf(1.0, (game.t - r.out) / 0.9)
+			P.flag.rotation.y = sin(q * TAU * 2.0) * (1.0 - q) * 0.9
 		"mage":
 			var burst := maxf(0.0, 1.0 - since * 3.0)
 			P.crystal.position.y = Towers.CRYSTAL[r.look] + sin(_t * 2.0 + tw.position.x) * 0.05
@@ -249,6 +559,9 @@ func _animate(tw, r: Dictionary, dt: float) -> void:
 			P.lamp.light_energy = 0.8 + 0.15 * sin(_t * 3.0) + burst * 2.6
 		"artillery":
 			P.turn.rotation.y = -r.yaw
+			var back := Vector2.from_angle(tw.angle) * _kick(since) * (-0.20 if P.has("gun") else -0.13)
+			P.turn.position = Vector3(back.x, P.turn.position.y, back.y)
+			P.turn.rotation.z = _kick(since) * 0.09
 			if P.has("arm"):
 				# vung cần thật nhanh, rồi kéo xuống nạp đá chậm rãi
 				var a := 0.42
@@ -312,7 +625,14 @@ func _sync_shots(dt: float) -> void:
 			var arc: float = sin(p.k01 * PI) * (0.35 if p.k == "arrow" else 0.0)
 			at = game.view.at(p.p, 0.0)
 			var a0: float = game.view.ground(p.p)
-			at.y = a0 + lerpf(p.h0, p.h1, p.k01) + arc
+			var h1: float = p.h1
+			if p.k == "arrow" or p.k == "heavy":
+				if not _lost.has(n.get_instance_id()) and not game.alive(p.tgt):
+					_lost[n.get_instance_id()] = p.k01
+				if _lost.has(n.get_instance_id()):   # chúi dần xuống đất, không tắt ngang giữa trời
+					var k0: float = _lost[n.get_instance_id()]
+					h1 *= 1.0 - clampf((p.k01 - k0) / maxf(1.0 - k0, 0.01), 0.0, 1.0)
+			at.y = a0 + lerpf(p.h0, h1, p.k01) + arc
 		elif p.k == "meteor" or p.k == "lava":
 			at = game.meteor_at(p)
 		elif p.k == "rain":

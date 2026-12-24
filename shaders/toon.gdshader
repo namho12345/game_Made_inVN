@@ -4,8 +4,12 @@ render_mode specular_disabled, cull_disabled;
 #include "toon.gdshaderinc"
 uniform float wind = 0.0;
 uniform float glow = 0.0;
+uniform int blast_n = 0;             // các vụ nổ đang lay cây: (x, z, tầm mét, số giây đã qua)
+uniform vec4 blast[4];
 instance uniform float flash = 0.0;
 instance uniform vec4 tint : source_color = vec4(1.0);
+// Vải, tóc của nhân vật (actor.gd đặt): x = góc văng khi quay, y = dạt trước/sau, z = biên độ phất phơ, w = pha
+instance uniform vec4 sway = vec4(0.0);
 varying vec3 opos;
 float hash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) {
@@ -20,6 +24,31 @@ void vertex() {
 		float k = max(0.0, VERTEX.y);
 		float s = sin(TIME * 1.5 + w.x * 0.6 + w.z * 0.4) + 0.45 * sin(TIME * 3.7 + w.x * 1.7 + VERTEX.y * 2.0);
 		VERTEX.x += s * k * k * wind; VERTEX.z += s * 0.4 * k * k * wind;
+		for (int i = 0; i < blast_n; i++) {
+			vec2 d = w.xz - blast[i].xy;
+			float L = length(d);
+			float t = blast[i].w - L * 0.05;   // sóng ép chạy từ tâm ra
+			if (L > blast[i].z || t < 0.0) continue;
+			// ngả ra xa tâm nổ, bật lại, đu đưa tắt dần; cỏ mềm ngả nhiều hơn cây
+			float a = smoothstep(0.0, 0.06, t) * exp(-t * 3.4) * (0.35 + 0.65 * cos(t * 13.0)) * smoothstep(1.0, 0.35, L / blast[i].z);
+			a *= mix(0.72, 1.15, smoothstep(0.1, 0.5, wind)) * clamp(blast[i].z / 4.0, 0.4, 1.1);   // nổ nhỏ thì lay nhẹ
+			mat3 m = mat3(MODEL_MATRIX);
+			vec3 away = normalize(vec3(d.x, 0.0, d.y + 0.001) * m);   // hướng ngả đổi về trục riêng của cây
+			float h = k * k / (k + 0.12);
+			VERTEX += away * h * a;
+			VERTEX.y -= h * a * a * 0.4;
+		}
+	}
+	// UV.y = độ mềm do bake_cast.gd ghi, 0 ở mọi chỗ khác. Tới đây lưới có xương đã theo dáng,
+	// nên VERTEX tính theo trục của cả người (z = trước mặt), không theo trục từng xương.
+	if (UV.y > 0.0) {
+		float soft = UV.y * UV.y;
+		float ph = sway.w - UV.y * 2.4 + opos.x * 2.5;   // sóng chạy từ vai xuống gấu
+		vec3 o = vec3(-opos.z * sway.x, 0.0, opos.x * sway.x * 0.35 + sway.y);
+		o += vec3(cos(ph * 0.5) * 0.6, sin(ph + 1.2) * 0.6, sin(ph)) * sway.z;
+		o *= soft;
+		o.y += dot(o.xz, o.xz) * 0.5;   // vải không dãn: văng ra xa thì gấu nhấc lên
+		VERTEX += o;
 	}
 }
 void fragment() {
