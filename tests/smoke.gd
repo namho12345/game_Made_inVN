@@ -51,6 +51,7 @@ func _process(_delta: float) -> bool:
 		14:
 			_branches()
 			_hero_faint()
+			_hero_points()
 			_hero_skills()
 			_terrain()
 		16:
@@ -197,23 +198,16 @@ func _hero_skills() -> void:
 	for i in Heroes.ORDER.size():
 		var id: String = Heroes.ORDER[i]
 		g.save.heroes = [id, Heroes.ORDER[(i + 1) % 5]]
+		g.save.ranks = {id: [Heroes.SKILL_MAX, Heroes.SKILL_MAX, Heroes.SKILL_MAX]}
 		g.new_game()
 		_check(g.heroes.size() == 2 and g.heroes[0].hid == id, "phải ra trận đúng hai tướng đã chọn")
 		var h = g.heroes[0]
 		var o = g.heroes[1]
 		o.dead = true
 		o.respawn = 1e9
-		_check(not h.learn(0), "%s chưa có điểm thì không nâng được" % id)
 		h.gain_xp(1e6)
-		_check(h.level == Heroes.MAX_LEVEL and h.points == Heroes.MAX_LEVEL - 1, "%s lên cấp tối đa" % id)
-		g.click(g.skill_tab(h).get_center())
-		_check(g.skill_panel == h, "mở bảng nâng chiêu của %s" % id)
-		for k in 8:
-			g.click(g.skill_rows()[k % 3].get_center())
-		_check(h.points == 0 and h.ranks.reduce(func(a, b): return a + b) == Heroes.MAX_LEVEL, "%s dùng hết điểm: %s" % [id, h.ranks])
-		g.cancel_modes()
-		h.ranks = [3, 3, 3]
-		h._apply_hero_stats()
+		_check(h.level == Heroes.MAX_LEVEL, "%s lên cấp tối đa" % id)
+		_check(h.ranks == [Heroes.SKILL_MAX, Heroes.SKILL_MAX, Heroes.SKILL_MAX], "%s phải ra trận với bậc đã nâng: %s" % [id, h.ranks])
 		# bốn con quái trâu đứng sát, cho đánh 12 giây
 		var foes := []
 		var near: Dictionary = g.near_path(h.position)
@@ -257,8 +251,75 @@ func _hero_skills() -> void:
 		print("HERO %-7s 3 giây đầu=%d, 12 giây=%d máu còn=%d/%d" % [id, burst, total, h.hp, h.max_hp])
 		_check(reinf0 == 2, "không được sinh thêm lính")
 	g.save.heroes = ["phong", "nguyet"]
+	g.save.ranks = {}
 	g.new_game()
 	print("HEROES ok")
+
+
+## Ghi ra tệp tạm rồi đọc lại: bậc kỹ năng phải còn nguyên, tệp ghi quá số điểm thì trả lại hết.
+func _saved_ranks(sv) -> void:
+	var Save = load("res://scripts/save.gd")
+	var old: String = Save.path
+	Save.path = "user://thu_luu_%d.cfg" % OS.get_process_id()
+	Save.enabled = true
+	sv.store()
+	var again = Save.new()
+	_check(again.ranks == sv.ranks and again.points() == sv.points(), "mở lại game phải giữ bậc kỹ năng")
+	var most: Dictionary = sv.stars
+	sv.stars = {Levels.get_level(0).id: 1}
+	sv.store()
+	again = Save.new()
+	_check(again.ranks.is_empty() and again.points() == 1, "tệp ghi quá số điểm thì trả lại hết điểm")
+	sv.stars = most
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.path))
+	Save.path = old
+	Save.enabled = false
+
+
+## Điểm kỹ năng: thắng màn mới có, nâng tốn đúng giá, đặt lại thì hoàn đủ, chơi lại màn cũ không được thêm.
+func _hero_points() -> void:
+	var g = game
+	var sv = g.save
+	var keep: Dictionary = sv.stars
+	sv.stars = {}
+	sv.ranks = {}
+	_check(sv.points() == 0 and not sv.raise_skill("phong", 1), "chưa có sao thì không nâng được")
+	_check(sv.add_stars(0, 2) == 2 and sv.points() == 2, "thắng 2 sao được 2 điểm")
+	_check(sv.add_stars(0, 1) == 0 and sv.add_stars(0, 2) == 0 and sv.points() == 2, "chơi lại không hơn sao cũ thì không có điểm")
+	_check(sv.add_stars(0, 3) == 1 and sv.points() == 3, "thêm sao thứ ba được 1 điểm")
+	g.menus._look = "phong"
+	g.menus._raise(1)
+	_check(sv.ranks_of("phong") == [1, 1, 0] and sv.points() == 2, "bậc 1 tốn 1 điểm")
+	g.menus._raise(1)
+	_check(sv.ranks_of("phong") == [1, 2, 0] and sv.points() == 0, "bậc 2 tốn 2 điểm")
+	g.menus._raise(0)
+	_check(sv.ranks_of("phong") == [1, 2, 0], "hết điểm thì thôi")
+	_check(not sv.can_raise("hac", 0), "tướng chưa mở khoá thì không nâng được")
+	sv.heroes = ["phong", "nguyet"]
+	g.new_game()
+	_check(g.heroes[0].ranks == [1, 2, 0], "vào trận phải mang đúng bậc")
+	g.heroes[0].gain_xp(1e6)
+	_check(g.heroes[0].ranks == [1, 2, 0], "lên cấp trong trận không đổi bậc kỹ năng")
+	sv.reset_skills("phong")
+	_check(sv.points() == 3 and sv.ranks_of("phong") == [1, 0, 0], "đặt lại phải hoàn đủ điểm")
+	for i in Levels.count():
+		sv.stars[Levels.get_level(i).id] = 3
+	while range(3).any(func(i): return sv.raise_skill("hac", i)):
+		pass
+	_check(sv.ranks_of("hac") == [5, 5, 5] and sv.points() == Levels.count() * 3 - Heroes.cost([5, 5, 5]), "nâng tối đa đúng giá")
+	_saved_ranks(sv)
+	for id in Heroes.ORDER:
+		for s in Heroes.HEROES[id].skills:
+			for key in s:
+				_check(key == "show" or not s[key] is Array or s[key].size() == Heroes.SKILL_MAX, "%s.%s phải đủ %d bậc" % [s.id, key, Heroes.SKILL_MAX])
+			for r in Heroes.SKILL_MAX:
+				_check(not Heroes.info(s, r + 1).contains("%s"), "lời mô tả %s bậc %d" % [s.id, r + 1])
+				_check(r == 0 or Heroes.info(s, r) != Heroes.info(s, r + 1), "%s bậc %d phải hơn bậc trước" % [s.id, r + 1])
+	sv.stars = keep
+	sv.ranks = {}
+	g.menus.show_screen("play")
+	g.new_game()
+	print("POINTS ok")
 
 
 ## Địa hình riêng: nước dâng đổi ngả và làm chậm quái, núi lửa làm đau cả hai phe, Quỷ Lửa nổ khi gục.

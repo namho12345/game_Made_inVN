@@ -54,8 +54,6 @@ var countdown := -1.0
 var menu: Dictionary = {}
 ## Tướng đang được chọn để ra lệnh đi (null = không).
 var hero_sel = null
-## Bảng nâng chiêu đang mở cho tướng nào.
-var skill_panel = null
 ## "" | "meteor" | "reinf" | "skill" (chiêu của `caster`, đang chờ bấm chỗ thả)
 var ability := ""
 var caster = null
@@ -65,6 +63,8 @@ var speed := 1
 var paused := false
 var over := false
 var win := false
+## Điểm kỹ năng vừa nhận khi thắng.
+var gained := 0
 var shake := 0.0
 ## Thông báo lớn giữa màn hình: {"text", "life"}
 var notice := {}
@@ -127,6 +127,9 @@ func _ready() -> void:
 	HUD.register(ui)
 	ui.run()
 	await icons.build()
+	if save.jump_to() >= 0:
+		start_level(save.jump_to())
+		return
 	sfx.play_music("menu")
 	menus.show_screen("menu")
 
@@ -202,14 +205,13 @@ func new_game() -> void:
 	_clear_entities()
 	for s in slots:
 		s.tower = null
-	gold = map.gold
+	gold = map.gold if not save.rich else 9999
 	lives = map.lives
 	wave = 0
 	t = 0.0
 	countdown = -1.0
 	menu = {}
 	hero_sel = null
-	skill_panel = null
 	ability = ""
 	caster = null
 	rally_tower = null
@@ -217,6 +219,7 @@ func new_game() -> void:
 	paused = false
 	over = false
 	win = false
+	gained = 0
 	shake = 0.0
 	notice = {}
 	erupt_t = map.erupt.every * 0.6 if map.has("erupt") else 0.0
@@ -536,7 +539,8 @@ func _lightning(tw, first, dr: Array) -> void:
 	var cur = first
 	var hit := []
 	for i in int(tw.stat("chain")):
-		fx.lightning(from, h, cur.position, cur.up())
+		var out: Array = stage.staff_tip(tw) if i == 0 else [from, h]   # chỉ là chỗ vẽ tia sét
+		fx.lightning(out[0], out[1], cur.position, cur.up())
 		hit.append(cur)
 		from = cur.position
 		h = cur.up()
@@ -706,7 +710,7 @@ func step(dt: float) -> void:
 	if countdown == -3.0 and spawn_queue.is_empty() and enemies.is_empty() and _summoned.is_empty() and lives > 0 and not win:
 		win = true
 		sfx.play("win", 1.0, 0.0)
-		save.add_stars(level, stars())
+		gained = save.add_stars(level, stars())
 
 
 func _update_projectiles(dt: float) -> void:
@@ -792,7 +796,7 @@ func _jump(p: Dictionary, from) -> void:
 			best = e
 	if best != null:
 		projectiles.append({"k": "bolt", "p": from.position, "lp": best.position, "h0": from.up(), "h1": best.up(), "tgt": best, "spd": 420.0,
-			"dmg": p.dmg * 0.7, "dtype": p.dtype, "gone": 0.0, "k01": 0.0, "pierce": 0.0, "by": p.by, "jump": p.jump - 1, "hit": hit})
+			"dmg": p.dmg * p.keep, "keep": p.keep, "dtype": p.dtype, "gone": 0.0, "k01": 0.0, "pierce": 0.0, "by": p.by, "jump": p.jump - 1, "hit": hit})
 
 
 ## Một mũi trong Mưa Tên cắm xuống.
@@ -855,7 +859,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_M:
 				toggle_sound()
 			KEY_ESCAPE:
-				if menu.is_empty() and ability == "" and hero_sel == null and skill_panel == null and rally_tower == null:
+				if menu.is_empty() and ability == "" and hero_sel == null and rally_tower == null:
 					toggle_pause()
 				else:
 					cancel_modes()
@@ -863,10 +867,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				var B := action_buttons()
 				if event.keycode - KEY_1 < B.size():
 					press_action(B[event.keycode - KEY_1])
-			KEY_Q:
-				toggle_skills(heroes[0])
-			KEY_W:
-				toggle_skills(heroes[-1])
 			KEY_F:
 				speed = 2 if speed == 1 else 1
 			KEY_ENTER:
@@ -885,7 +885,6 @@ func toggle_pause() -> void:
 func cancel_modes() -> void:
 	ability = ""
 	hero_sel = null
-	skill_panel = null
 	menu = {}
 	rally_tower = null
 
@@ -979,23 +978,6 @@ func action_buttons() -> Array:
 	return out
 
 
-## Nút nhỏ mở bảng nâng chiêu, nằm trên chân dung tướng.
-func skill_tab(h) -> Rect2:
-	return Rect2(15.0 + 126.0 * heroes.find(h), 524, 108, 34)
-
-
-## Ba dòng chiêu trong bảng nâng chiêu.
-func skill_rows() -> Array:
-	return [Rect2(18, 356, 318, 50), Rect2(18, 408, 318, 50), Rect2(18, 460, 318, 50)]
-
-
-func toggle_skills(h) -> void:
-	var open: bool = skill_panel != h
-	cancel_modes()
-	skill_panel = h if open else null
-	sfx.play("menu_open", 0.05, 0.03)
-
-
 func select_hero(h) -> void:
 	var on: bool = hero_sel != h and not h.dead
 	if h.dead:
@@ -1073,23 +1055,10 @@ func click(s: Vector2) -> void:
 			else:
 				sfx.play("denied", 0.15, 0.0)
 			return
-	for h in heroes:
-		if skill_tab(h).has_point(s):
-			toggle_skills(h)
-			return
 	for b in action_buttons():
 		if s.distance_to(b.p) <= 27.0:
 			press_action(b)
 			return
-	if skill_panel != null:
-		var rows := skill_rows()
-		for i in 3:
-			if rows[i].has_point(s):
-				if not skill_panel.learn(i):
-					sfx.play("denied", 0.15, 0.0)
-				return
-		skill_panel = null
-		return
 	for w in wave_buttons():
 		if s.distance_to(w) <= 26.0:
 			start_wave()

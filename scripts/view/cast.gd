@@ -49,6 +49,21 @@ const CAST := {
 		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["Head", -1, -1, Color("#1a1518")], ["", 0.38, 0.62, Color("#4a4466")], ["", 0.0, 0.08, Color("#4c3a3a")], ["", -1, -1, Color("#8a8298")]], "gear": ["mask", "scarf", "sabre_r", "sabre_l", "sash_red", "bracer:r:#c3ccd6:#c5362a", "bracer:l:#c3ccd6:#c5362a", "shoulder:r:#4a4560:#c5362a", "shoulder:l:#4a4560:#c5362a"]},
 	"bowman": {"base": "Rogue", "scale": 0.40, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg", "2H_Crossbow"],
 		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["Crossbow", -1, -1, Color("#8a8f98")], ["", 0.38, 0.58, Color("#3f7a4a")]], "gear": ["hat"]},
+	# người trong tháp: pháp sư theo cấp tháp, người nạp đá, người kéo tời, người châm ngòi
+	"wizard": {"base": "Mage", "scale": 0.42, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg", "Mage_Cape", "Mage_Hat", "2H_Staff"],
+		"dye": [["Staff", 0.15, 0.62, Color("#6fdcff")], ["Cape", 0.0, 1.0, Color("#27488f")], ["Hat", 0.0, 1.0, Color("#2f59ad")], ["Hat", -1, -1, Color("#2f59ad")], ["Head", -1, -1, Color("#dfe4ea")], ["", 0.62, 0.8, Color("#3a68c0")], ["", 0.45, 0.62, Color("#d8b45a")]], "gear": ["beard"]},
+	"wizard_gold": {"base": "Mage", "scale": 0.43, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg", "Mage_Cape", "Mage_Hat", "2H_Staff"],
+		"dye": [["Staff", 0.15, 0.62, Color("#7fe6ff")], ["Cape", 0.0, 1.0, Color("#b3372a")], ["Hat", 0.0, 1.0, Color("#e0b048")], ["Hat", -1, -1, Color("#e0b048")], ["Head", -1, -1, Color("#eef1f5")], ["", 0.62, 0.8, Color("#c8452f")], ["", 0.45, 0.62, Color("#f0c04a")]], "gear": ["beard", "shoulder:r:#b3372a:#f0c04a", "shoulder:l:#b3372a:#f0c04a"]},
+	"wizard_ice": {"base": "Mage", "scale": 0.44, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg", "Mage_Cape", "Mage_Hat", "2H_Staff"],
+		"dye": [["Staff", 0.15, 0.62, Color("#d6f6ff")], ["Cape", 0.0, 1.0, Color("#cfe9f8")], ["Hat", 0.0, 1.0, Color("#eaf6fd")], ["Hat", -1, -1, Color("#eaf6fd")], ["Head", -1, -1, Color("#f4f8fc")], ["", 0.62, 0.8, Color("#8cc8ea")], ["", 0.45, 0.62, Color("#e9f6ff")]], "gear": ["beard"]},
+	"wizard_storm": {"base": "Mage", "scale": 0.44, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg", "Mage_Cape", "Mage_Hat", "2H_Staff"],
+		"dye": [["Staff", 0.15, 0.62, Color("#d08aff")], ["Cape", 0.0, 1.0, Color("#3b2468")], ["Hat", 0.0, 1.0, Color("#55309a")], ["Hat", -1, -1, Color("#55309a")], ["Head", -1, -1, Color("#c9c2d8")], ["", 0.62, 0.8, Color("#6a3cc0")], ["", 0.45, 0.62, Color("#e0b048")]], "gear": ["beard", "shoulder:r:#3b2468:#c9b8e8", "shoulder:l:#3b2468:#c9b8e8"]},
+	"loader": {"base": "Barbarian", "scale": 0.42, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg"],
+		"dye": [["Head", -1, -1, Color("#2a1d18")], ["", 0.5, 0.7, Color("#b5722c")], ["", -1, -1, Color("#7d6248")]], "gear": ["headband"]},
+	"winder": {"base": "Rogue", "scale": 0.40, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg"],
+		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["", 0.38, 0.58, Color("#8a4a2c")]], "gear": ["hat"]},
+	"gunner": {"base": "Rogue", "scale": 0.40, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg"],
+		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["", 0.38, 0.58, Color("#a02a20")], ["", -1, -1, Color("#c9a050")]], "gear": ["hat_gold", "torch"]},
 
 	"goblin": {"base": "Skeleton_Minion", "scale": 0.40, "parts": ["Skeleton_Minion"], "props": [["Skeleton_Blade", "handslot.r"]],
 		"dye": [["Eyes", 0.0, 1.0, Color("#ffc21a")], ["Cloak", 0.0, 1.0, Color("#5f8a4a")], ["", 0.0, 0.055, Color("#4f7a3c")]], "gear": []},
@@ -85,6 +100,7 @@ const ANIMS := {
 	"cheer": ["Cheer", true], "hit": ["Hit_A", false], "dodge": ["Dodge_Left", false], "land": ["Jump_Land", false],
 	"hit_b": ["Hit_B", false], "block": ["Block_Hit", false], "jump_chop": ["1H_Melee_Attack_Jump_Chop", false], "stab2": ["2H_Melee_Attack_Stab", false],
 	"dual_chop": ["Dualwield_Melee_Attack_Chop", false], "dual_stab": ["Dualwield_Melee_Attack_Stab", false], "kick": ["Unarmed_Melee_Attack_Kick", false],
+	"pickup": ["PickUp", false], "place": ["Interact", false], "throw": ["Throw", false], "chant": ["Spellcasting", true],
 	"getup": ["Lie_StandUp", false], "idle_b": ["Idle_B", true], "idle_c": ["Idle_Combat", true], "taunt": ["Taunt", true],
 }
 
@@ -195,6 +211,21 @@ static func gear(k: Kit, name: String) -> String:
 				var a := -0.36 + i * 0.18
 				k.tube([Vector3(a, 0.22, 0.45), Vector3(a * 0.9, -0.02, 0.52), Vector3(a * 0.4, -0.34, 0.46)], 0.075, 0.02, k.jit(Color("#eef3f9"), 0.05), 5, 0.4)
 			return "head"
+		"beard":
+			for i in 7:
+				var a := -0.42 + i * 0.14
+				k.tube([Vector3(a, 0.24, 0.44), Vector3(a * 0.85, -0.06, 0.54), Vector3(a * 0.35, -0.50, 0.50)], 0.085, 0.02, k.jit(Color("#eef1f5"), 0.05), 5, 0.4)
+			for s in [-1.0, 1.0]:
+				k.tube([Vector3(s * 0.03, 0.30, 0.54), Vector3(s * 0.20, 0.26, 0.54), Vector3(s * 0.34, 0.12, 0.48)], 0.05, 0.015, Color("#f6f8fb"), 5)
+			return "head"
+		"torch":
+			k.rod(Vector3(0, -0.35, 0), Vector3(0, 0.95, 0), 0.045, 0.045, WOOD, 7)
+			k.rod(Vector3(0, 0.88, 0), Vector3(0, 1.08, 0), 0.085, 0.10, Color("#4a3426"), 7)
+			for i in 5:
+				var a := TAU * i / 5.0
+				k.rod(Vector3(cos(a) * 0.05, 1.05, sin(a) * 0.05), Vector3(cos(a) * 0.02, 1.42, sin(a) * 0.02), 0.09, 0.0, Color(1.0, 0.42, 0.06, 0.15), 5)
+			k.rod(Vector3(0, 1.05, 0), Vector3(0, 1.60, 0), 0.10, 0.0, Color(1.0, 0.78, 0.22, 0.1), 6)
+			return "handslot.r"
 		"mask":
 			var d := Color("#1d1920")
 			k.ball(Vector3(0, 0.78, -0.08), Vector3(0.55, 0.36, 0.54), d, 14)

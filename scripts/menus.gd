@@ -20,6 +20,8 @@ var _back := "menu"
 ## Màn sắp vào, và tướng đang xem chi tiết ở màn chọn tướng.
 var _next := 0
 var _look := ""
+## Vừa bấm nâng kỹ năng thứ mấy, để dựng lại màn hình thì viền chọn vẫn nằm ở nút đó.
+var _raised := -1
 var _region := -1
 var _info: Label
 
@@ -188,9 +190,19 @@ func _main() -> void:
 	v.add_child(_spacer(22))
 	var play := _button("Vào trận", func(): game.go_screen("levels"), true)
 	v.add_child(play)
+	v.add_child(_button(_upgrade_text(), _open_heroes))
 	v.add_child(_button("Cài đặt", _settings))
 	v.add_child(_button("Thoát game", func(): get_tree().quit()))
 	_focus(play)
+
+
+func _upgrade_text() -> String:
+	return "Nâng cấp tướng" + (" (%d điểm)" % game.save.points() if game.save.points() > 0 else "")
+
+
+## Mở màn hình tướng khi chưa chọn màn: sẵn sàng cho màn xa nhất đang mở.
+func _open_heroes() -> void:
+	_pick_heroes(mini(game.save.open_count(), Levels.count()) - 1)
 
 
 ## Chọn màn: hàng trên chọn vùng, dưới là các màn của vùng đó. Vùng chỉ có một màn thì thẻ to ra.
@@ -200,7 +212,7 @@ func _levels() -> void:
 	if _region < 0:
 		_region = Levels.get_level(mini(game.save.open_count(), Levels.count()) - 1).region
 	_title("Chọn màn chơi", 0.0)
-	var sum := _label("Đã có %d/%d sao · sao dùng để mở khoá tướng" % [game.save.total_stars(), Levels.count() * 3], 14, CREAM, 5)
+	var sum := _label("Đã có %d/%d sao · mỗi sao là một điểm kỹ năng và giúp mở khoá tướng" % [game.save.total_stars(), Levels.count() * 3], 14, CREAM, 5)
 	sum.position = Vector2(0, 40)
 	sum.size.x = Data.W
 	_box.add_child(sum)
@@ -238,9 +250,12 @@ func _levels() -> void:
 		grid.add_child(b)
 		if not b.disabled:
 			pick = b
-	var back := _button("Về menu", func(): game.go_screen("menu"), false, 180)
-	back.position = Vector2(Data.W / 2 - 90, 578)
+	var back := _button("Về menu", func(): game.go_screen("menu"), false, 240)
+	back.position = Vector2(Data.W / 2 - 250, 578)
 	_box.add_child(back)
+	var up := _button(_upgrade_text(), _open_heroes, false, 240)
+	up.position = Vector2(Data.W / 2 + 10, 578)
+	_box.add_child(up)
 	if pick == null:
 		_info.text = "Thắng màn trùm của vùng trước để mở vùng này"
 	_focus(back if pick == null else pick)
@@ -268,14 +283,14 @@ func _heroes() -> void:
 	sv.heroes = Heroes.clean_pick(sv.heroes, stars)
 	if _look == "":
 		_look = sv.heroes[0]
-	_title("Chọn %d tướng ra trận" % Heroes.PICK, 26.0)
+	_title("Nâng cấp và chọn %d tướng" % Heroes.PICK, 6.0)
 	var sub := _label("Màn %d: %s" % [_next + 1, Levels.get_level(_next).name], 15, CREAM, 5)
-	sub.position = Vector2(0, 74)
+	sub.position = Vector2(0, 52)
 	sub.size.x = Data.W
 	_box.add_child(sub)
 	var h := HBoxContainer.new()
-	h.position = Vector2(24, 108)
-	h.size = Vector2(Data.W - 48, 214)
+	h.position = Vector2(24, 82)
+	h.size = Vector2(Data.W - 48, 182)
 	h.add_theme_constant_override("separation", 12)
 	_box.add_child(h)
 	for id in Heroes.ORDER:
@@ -284,7 +299,7 @@ func _heroes() -> void:
 		if id == _look:
 			_focus(b)
 	_hero_detail()
-	var go := _button("Vào trận", func(): _start(_next), true, 220)
+	var go := _button("Vào màn %d" % (_next + 1), func(): _start(_next), true, 220)
 	go.position = Vector2(Data.W / 2 + 10, 574)
 	_box.add_child(go)
 	var back := _button("Đổi màn", func(): game.go_screen("levels"), false, 220)
@@ -298,7 +313,7 @@ func _hero_card(id: String, stars: int) -> Button:
 	var on: bool = game.save.heroes.has(id)
 	var b := _button("", func(): _toggle_hero(id))
 	b.size_flags_horizontal = SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(0, 214)
+	b.custom_minimum_size = Vector2(0, 182)
 	if on:
 		b.add_theme_stylebox_override("normal", _sb(Color(0.33, 0.23, 0.10, 0.97), Color("#ffe07a"), 4))
 	elif not open:
@@ -312,7 +327,7 @@ func _hero_card(id: String, stars: int) -> Button:
 	pic.texture = game.icons.atlas(d.look)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.custom_minimum_size.y = 118
+	pic.custom_minimum_size.y = 90
 	pic.mouse_filter = MOUSE_FILTER_IGNORE
 	pic.modulate = Color.WHITE if open else Color(0.2, 0.2, 0.24)
 	v.add_child(pic)
@@ -325,6 +340,7 @@ func _hero_card(id: String, stars: int) -> Button:
 ## Chọn thêm một tướng; đã đủ thì người chọn trước nhất nhường chỗ. Tướng chưa mở khoá chỉ xem được chiêu.
 func _toggle_hero(id: String) -> void:
 	var sv = game.save
+	_raised = -1
 	_look = id
 	if Heroes.unlocked(id, sv.total_stars()) and not sv.heroes.has(id):
 		sv.heroes.append(id)
@@ -334,36 +350,102 @@ func _toggle_hero(id: String) -> void:
 	_heroes()
 
 
-## Khung dưới: lối chơi và ba chiêu của tướng đang xem.
+## Khung dưới: ba kỹ năng của tướng đang xem, nâng bằng điểm nhận được khi thắng màn.
 func _hero_detail() -> void:
 	var d: Dictionary = Heroes.HEROES[_look]
+	var sv = game.save
+	var open := Heroes.unlocked(_look, sv.total_stars())
 	var pc := PanelContainer.new()
-	pc.position = Vector2(24, 336)
-	pc.size = Vector2(Data.W - 48, 224)
-	pc.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.063, 0.03, 0.95), GOLD, 2, 14))
+	pc.position = Vector2(24, 276)
+	pc.size = Vector2(Data.W - 48, 288)
+	pc.add_theme_stylebox_override("panel", _sb(Color(0.1, 0.063, 0.03, 0.95), GOLD, 2, 12))
 	_box.add_child(pc)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	pc.add_child(v)
-	v.add_child(_label("%s · %s" % [d.name, d.desc], 17, YELLOW))
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	head.custom_minimum_size.y = 44
+	v.add_child(head)
+	var who := _label("%s · %s" % [d.name, d.desc], 16, YELLOW)
+	who.size_flags_horizontal = SIZE_EXPAND_FILL
+	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	head.add_child(who)
+	head.add_child(_label("Còn %d điểm kỹ năng" % sv.points(), 17, Color("#9fe0ff") if sv.points() > 0 else CREAM))
+	if Heroes.cost(sv.ranks_of(_look)) > 0:
+		var back := _button("Đặt lại", func():
+			sv.reset_skills(_look)
+			_heroes(), false, 0.0)
+		back.add_theme_font_size_override("font_size", 14)
+		back.custom_minimum_size.y = 44
+		back.tooltip_text = "Lấy lại %d điểm đã dùng cho %s" % [Heroes.cost(sv.ranks_of(_look)), d.name]
+		head.add_child(back)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
+	row.add_theme_constant_override("separation", 18)
 	row.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(row)
 	for i in 3:
-		var s: Dictionary = d.skills[i]
-		var col := VBoxContainer.new()
-		col.size_flags_horizontal = SIZE_EXPAND_FILL
-		col.custom_minimum_size.x = 260
-		col.add_theme_constant_override("separation", 3)
-		row.add_child(col)
-		col.add_child(SkillBadge.make(s.id))
-		col.add_child(_label(s.name, 16, Color.WHITE))
-		col.add_child(_label("Bấm nút để ra chiêu, hồi %d giây" % s.cd if i == 0 else "Tự có tác dụng", 13, Color("#a9ecff")))
-		var t := _label(Heroes.info(s, 1), 14)
+		row.add_child(_skill_column(i, open))
+
+
+func _skill_column(i: int, open: bool) -> Control:
+	var s: Dictionary = Heroes.HEROES[_look].skills[i]
+	var sv = game.save
+	var r: int = sv.ranks_of(_look)[i]
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = SIZE_EXPAND_FILL
+	col.custom_minimum_size.x = 270
+	col.add_theme_constant_override("separation", 4)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	col.add_child(top)
+	top.add_child(SkillBadge.make(s.id))
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", 0)
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_child(names)
+	for q in [[s.name, 16, Color.WHITE], ["Chủ động · hồi %d giây" % s.cd if i == 0 else "Bị động", 13, Color("#ffcf8a") if i == 0 else Color("#a9ecff")]]:
+		var l := _label(q[0], q[1], q[2])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		names.add_child(l)
+	var pips := Pips.make(r)
+	col.add_child(pips)
+	var lines := [["Đang có: " + Heroes.info(s, r) if r > 0 else "Chưa học", CREAM]]
+	if r < Heroes.SKILL_MAX:
+		lines.append(["Bậc %d: %s" % [r + 1, Heroes.info(s, r + 1)], Color("#a9ecff")])
+	for q in lines:
+		var t := _label(q[0], 13, q[1])
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size.x = 260
 		col.add_child(t)
-	v.add_child(_label("Trong trận, mỗi lần tướng lên cấp được 1 điểm để nâng một trong ba chiêu", 13, CREAM))
+	var gap := Control.new()
+	gap.size_flags_vertical = SIZE_EXPAND_FILL
+	col.add_child(gap)
+	var text := "Nâng bậc %d: %d điểm" % [r + 1, r + 1]
+	if not open:
+		text = "Cần %d sao để mở tướng" % Heroes.HEROES[_look].stars
+	elif r >= Heroes.SKILL_MAX:
+		text = "Đã tối đa"
+	elif not sv.can_raise(_look, i):
+		text = "Bậc %d cần %d điểm" % [r + 1, r + 1]
+	var b := _button(text, _raise.bind(i), true, 0.0)
+	b.size_flags_horizontal = SIZE_EXPAND_FILL
+	b.custom_minimum_size.y = 44
+	b.add_theme_font_size_override("font_size", 15)
+	b.disabled = not sv.can_raise(_look, i)
+	col.add_child(b)
+	if _raised == i and not b.disabled:
+		_focus(b)
+	return col
+
+
+func _raise(i: int) -> void:
+	if game.save.raise_skill(_look, i):
+		game.sfx.play("upgrade", 0.1, 0.0)
+	_raised = i
+	_heroes()
+	_raised = -1
 
 
 func _card(i: int, big := false) -> Button:
@@ -434,7 +516,7 @@ func _pause() -> void:
 	var go := _button("Chơi tiếp", game.toggle_pause, true)
 	_panel([_label("Tạm dừng", 30, Color("#ffd84a")), go, _button("Chơi lại từ đầu", _replay), _button("Cài đặt", _settings),
 		_button("Chọn màn khác", func(): game.go_screen("levels")), _spacer(2),
-		_label("Lăn chuột: phóng to · Kéo chuột: dời bản đồ\nPhím 1–6: hàng nút góc trái dưới · Q, W: nâng chiêu · F: tốc độ", 13)])
+		_label("Lăn chuột: phóng to · Kéo chuột: dời bản đồ\nPhím 1–6: hàng nút góc trái dưới · F: tốc độ", 13)])
 	_focus(go)
 
 
@@ -506,20 +588,21 @@ func show_end(win: bool, stars: int) -> void:
 		items.append(_label("Chiến thắng!", 38, Color("#ffd84a")))
 		items.append(Stars.make(stars, 24.0))
 		items.append(_label("Còn %d/%d mạng" % [game.lives, game.map.lives] + ("" if stars == 3 else "\nGiữ được từ %d mạng sẽ có %d sao" % [game.star_lives(stars + 1), stars + 1]), 16))
-		if game.level + 1 < Levels.count():
-			main = _button("Sang màn kế tiếp", func(): _pick_heroes(game.level + 1), true)
-			items.append(main)
-			items.append(_button("Chơi lại", _replay))
-		else:
+		if game.gained > 0:
+			items.append(_label("Nhận %d điểm kỹ năng" % game.gained, 18, Color("#9fe0ff")))
+		var last: bool = game.level + 1 >= Levels.count()
+		if last:
 			items.append(_label("Bạn đã giữ vững mọi vùng đất!", 16, YELLOW))
-			main = _button("Chơi lại", _replay, true)
-			items.append(main)
+		# còn điểm thì mời nâng tướng ngay; cùng màn hình đó có nút vào màn kế tiếp
+		main = _button(_upgrade_text() if game.save.points() > 0 or last else "Sang màn kế tiếp", func(): _pick_heroes(mini(game.level + 1, Levels.count() - 1)), true)
+		items.append(main)
+		items.append(_button("Chơi lại", _replay))
 	else:
 		items.append(_label("Thành đã thất thủ", 34, Color("#ff9a8a")))
 		items.append(_label("Trụ được tới đợt %d/%d" % [game.wave, game.total_waves()], 17))
 		main = _button("Chơi lại", _replay, true)
 		items.append(main)
-	items.append(_button("Đổi tướng", func(): _pick_heroes(game.level)))
+		items.append(_button(_upgrade_text(), func(): _pick_heroes(game.level)))
 	items.append(_button("Chọn màn khác", func(): game.go_screen("levels")))
 	_panel(items)
 	_focus(main)
@@ -542,6 +625,25 @@ class SkillBadge extends Control:
 		draw_circle(size / 2.0, 21.0, Color("#3d2814"))
 		SkillIcons.draw(Painter.new(self), id, size / 2.0, 1.25)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## Bậc kỹ năng: ô đã đạt tô đầy, ô chưa đạt chỉ có viền, kèm chữ "Bậc 2/5".
+class Pips extends Control:
+	var n := 0
+
+	static func make(rank: int) -> Pips:
+		var c := Pips.new()
+		c.n = rank
+		c.custom_minimum_size = Vector2(0, 18)
+		c.mouse_filter = MOUSE_FILTER_IGNORE
+		return c
+
+	func _draw() -> void:
+		for i in Heroes.SKILL_MAX:
+			var q := Rect2(i * 26.0, 5, 22, 8)
+			draw_rect(q, Color("#ffd24a") if i < n else Color("#3a2c1c"))
+			draw_rect(q, Color("#fff0b8") if i < n else Color("#a08a60"), false, 1.2)
+		draw_string(get_theme_default_font(), Vector2(Heroes.SKILL_MAX * 26.0 + 6, 14), "Bậc %d/%d" % [n, Heroes.SKILL_MAX], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, CREAM)
 
 
 ## Bản đồ thu nhỏ vẽ thẳng từ dữ liệu màn chơi, khỏi phải kèm ảnh cho từng màn.

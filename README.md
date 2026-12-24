@@ -3,10 +3,10 @@
 Game thủ thành 3D góc nhìn nghiêng: 32 màn chơi trên 5 vùng đất, 5 tướng (mỗi ván chọn 2), 4 loại tháp (mỗi loại 3 cấp + 2 nhánh cuối), 16 loại quái, trong đó 5 trùm.
 
 ## Chơi ngay
-**[Tải game cho Windows (48 MB)](https://github.com/namho12345/game_Made_inVN/raw/main/tai-ve/ThanhLuyCuoiCung-windows.zip)**, giải nén rồi bấm đúp `ThanhLuyCuoiCung.exe`. Cần Windows 64-bit, không cần cài Godot.
+**[Tải game cho Windows (50 MB)](https://github.com/namho12345/game_Made_inVN/raw/main/tai-ve/ThanhLuyCuoiCung-windows.zip)**, giải nén rồi bấm đúp `ThanhLuyCuoiCung.exe`. Cần Windows 64-bit, không cần cài Godot.
 Nếu Windows hiện cảnh báo SmartScreen (do file chưa có chữ ký số), bấm **More info** → **Run anyway**.
 
-Muốn xem thử mọi màn và tướng mà không phải mở khoá: chạy `ThanhLuyCuoiCung.exe -- --mo-het` (không ghi đè tiến trình).
+Muốn xem thử mọi màn và tướng mà không phải mở khoá: chạy `ThanhLuyCuoiCung.exe -- --mo-het` (không ghi đè tiến trình). Thêm `--nhieu-vang` để có sẵn 9999 vàng, `--man=10` để vào thẳng màn 10.
 
 Tiến trình lưu ở `%APPDATA%/Godot/app_userdata/Thành Lũy Cuối Cùng/save.cfg`.
 
@@ -17,15 +17,17 @@ Tiến trình lưu ở `%APPDATA%/Godot/app_userdata/Thành Lũy Cuối Cùng/sa
 | Lăn chuột / kéo chuột | Phóng to / dời bản đồ |
 | Phím 1, 2 · 3, 4 | Tướng thứ nhất và chiêu của tướng đó · tướng thứ hai và chiêu |
 | Phím 5, 6 | Mưa thiên thạch, dân quân |
-| Phím Q, W | Mở bảng nâng chiêu của tướng thứ nhất, thứ hai |
 | Tướng hết máu | Ngất tại chỗ, 20 giây sau tỉnh lại; quái xúm vào vây được tối đa 3 con một lúc |
 | F · Space · Esc · M | Tốc độ x2 · tạm dừng · huỷ chọn · tắt/bật âm thanh (cũng là nút loa góc phải trên) |
 
 ## Tướng và chiêu
-Mỗi ván mang **2 tướng**. Tướng lên cấp nhờ quái gục gần mình (tối đa cấp 7), mỗi cấp được **1 điểm kỹ năng** để nâng chiêu.
-Mỗi tướng có 3 chiêu, mỗi chiêu 3 bậc; điểm không đủ nâng hết nên phải chọn. Cấp và điểm tính lại từ đầu ở mỗi ván.
+Mỗi ván mang **2 tướng**. Mỗi tướng có 1 chiêu chủ động (bấm nút) và 2 chiêu bị động, mỗi chiêu 5 bậc.
 
-| Tướng | Vai trò | Chiêu bấm nút | Hai chiêu tự có tác dụng | Mở khoá |
+- **Nâng chiêu sau khi thắng màn**: mỗi sao mới giành được là **1 điểm kỹ năng**. Tiêu điểm ở màn hình tướng, mở từ bảng chiến thắng, màn chọn màn hoặc menu; nâng xong giữ mãi cho các ván sau.
+- Lên bậc N tốn N điểm. Cả game có 96 sao, một tướng nâng hết cần 44 điểm, nên phải chọn. Bấm **Đặt lại** để lấy lại toàn bộ điểm, không mất gì.
+- Trong ván, tướng vẫn lên cấp nhờ quái gục gần mình (tối đa cấp 7), mỗi cấp thêm máu và sức đánh; cấp này tính lại từ đầu ở mỗi ván.
+
+| Tướng | Vai trò | Chiêu chủ động | Hai chiêu bị động | Mở khoá |
 |---|---|---|---|---|
 | Vân Phong | Đại đao | Xoay Đao | Đao Phong, Giáp Rồng | có sẵn |
 | Thu Nguyệt | Nỏ thủ | Mưa Tên | Tên Phá Giáp, Mắt Ưng | có sẵn |
@@ -59,6 +61,7 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/view/wolf.gd` | Sói: bộ xương 27 khúc, da liền, chọn đi / kiệu / phi theo tốc độ, chọn kiểu ngã |
 | `scripts/view/serpent.gd` | Thuồng luồng: 27 xương, trườn theo vệt đã đi, 9 kiểu gục tính thẳng lúc chơi |
 | `scripts/view/bat.gd` | Dơi: bộ xương 29 khúc, màng cánh căng giữa các ngón, 20 kiểu rơi (đúc bằng `tools/bake_bat.gd`) |
+| `scripts/view/crew.gd` | Người trong tháp: lính nỏ, pháp sư niệm phép, thợ nạp đá, thợ kéo tời, pháo thủ (chỉ là hình, không đổi sức mạnh tháp) |
 | `scripts/view/towers3d.gd`, `props3d.gd` | Mô hình tháp / cây, nhà, cổng dựng bằng code |
 | `scripts/view/cast.gd` | Trang phục, vũ khí, màu của từng nhân vật |
 | `shaders/ink.gdshader`, `sharpen.gdshader` | Viền mực quanh nhân vật / lớp làm nét ảnh 3D |
@@ -69,7 +72,7 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 Luật chơi chạy trên mặt phẳng 960×640, phần 3D chỉ đọc trạng thái. Vì vậy đổi hình không ảnh hưởng cân bằng.
 
 **Đổi trang phục nhân vật:** sửa `scripts/view/cast.gd` rồi chạy
-`godot --headless --path . --script res://tools/bake_cast.gd -- hero` (bỏ `-- hero` để đúc lại tất cả).
+`godot --headless --path . --script res://tools/bake_cast.gd -- hero` (bỏ `-- hero` để đúc lại tất cả; `-- rig_them` chỉ thêm động tác mới vào bộ xương, giữ nguyên động tác cũ).
 
 **Độ nét:** Cài đặt → *Đồ hoạ chất lượng cao* vẽ cảnh 3D lớn gấp rưỡi rồi thu lại; máy yếu thì tắt. Độ gắt của lớp làm nét là `power` trong `sharpen.gdshader`, độ dày viền là `width` trong `ink.gdshader`.
 Xem cận cảnh nhân vật: `godot --path . --script res://tests/portrait.gd -- anh.png hero,hero_son,king`.

@@ -2,6 +2,8 @@ extends SceneTree
 ## Ghi lại diễn biến luật chơi của một màn với hạt giống cố định rồi in mã băm. Chỉ đổi phần hình thì mã phải y nguyên.
 ##   godot --headless --path . --script res://tests/rules_trace.gd -- 0 9 19      (số thứ tự màn, từ 0)
 
+const Heroes = preload("res://scripts/heroes.gd")
+
 var game
 var todo: Array = []
 var frame := 0
@@ -37,6 +39,7 @@ func _play(lv: int, sd: int) -> void:
 	g.sfx.sounds = {}
 	g.save.heroes = [["phong", "nguyet"], ["hac", "son"]][sd]
 	g.save.stars["__thu"] = 999
+	g.save.ranks = Heroes.spread(g.save.heroes, 30)
 	g.new_game()
 	seed(1000 + sd)
 	var ctx := HashingContext.new()
@@ -55,9 +58,6 @@ func _play(lv: int, sd: int) -> void:
 					g.upgrade(s.tower)
 				elif s.tower.branch < 0:
 					g.upgrade(s.tower, (i + sd) % 2)
-			for h in g.heroes:
-				for k in 3:
-					h.learn(k)
 		if (g.wave == 0 and n > 60) or (g.countdown > 0.0 and n % 200 == 0):
 			g.start_wave()
 		if n % 90 == 0 and not g.enemies.is_empty():

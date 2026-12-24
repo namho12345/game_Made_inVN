@@ -20,8 +20,9 @@ func _initialize() -> void:
 	var skin := _skin_of(skel)
 	# Có thể ghi tên nhân vật sau dấu -- để chỉ đúc vài nhân vật
 	var only := OS.get_cmdline_user_args()
-	if only.is_empty() or only.has("rig"):
-		_save_rig(knight, skel, skin)
+	# "rig" đúc lại mọi động tác; "rig_them" chỉ thêm động tác chưa có, động tác cũ giữ nguyên từng khung
+	if only.is_empty() or only.has("rig") or only.has("rig_them"):
+		_save_rig(knight, skel, skin, only.has("rig_them"))
 	for key in Cast.CAST:
 		if not only.is_empty() and not only.has(key):
 			continue
@@ -36,7 +37,8 @@ func _skin_of(skel: Skeleton3D) -> Skin:
 	return s
 
 
-func _save_rig(knight: Node, skel: Skeleton3D, skin: Skin) -> void:
+func _save_rig(knight: Node, skel: Skeleton3D, skin: Skin, keep := false) -> void:
+	var old: AnimationPlayer = load(DIR + "rig.scn").instantiate().get_node("Anim") if keep else null
 	var root := Node3D.new()
 	root.name = "Actor"
 	var rig := Node3D.new()
@@ -63,6 +65,9 @@ func _save_rig(knight: Node, skel: Skeleton3D, skin: Skin) -> void:
 	var a1: AnimationPlayer = knight.find_children("*", "AnimationPlayer", true, false)[0]
 	var a2: AnimationPlayer = minion.find_children("*", "AnimationPlayer", true, false)[0]
 	for n in Cast.ANIMS:
+		if keep and old.has_animation(n):
+			lib.add_animation(n, old.get_animation(n).duplicate(true))
+			continue
 		var src: String = Cast.ANIMS[n][0]
 		var an: Animation = (a1 if a1.has_animation(src) else a2).get_animation(src).duplicate(true)
 		for t in range(an.get_track_count() - 1, -1, -1):

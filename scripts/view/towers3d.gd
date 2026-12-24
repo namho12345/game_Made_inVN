@@ -17,7 +17,18 @@ const IRON := Color("#6a6f7a")
 
 ## Độ cao sàn đứng của lính nỏ và độ cao pha lê (mét).
 const DECK := [1.12, 1.26, 1.42, 1.56, 1.62]
-const CRYSTAL := [1.72, 1.86, 2.02, 2.1, 2.1]
+const CRYSTAL := [2.18, 2.32, 2.48, 2.56, 2.56]
+## Đài sen thấp hơn pha lê bấy nhiêu: vừa một pháp sư đội mũ đứng ở giữa.
+const HEAD_ROOM := 1.22
+const WIZARD := ["wizard", "wizard", "wizard_gold", "wizard_ice", "wizard_storm"]
+## Máy thu nhỏ lại để quanh bệ còn lối đi cho hai người.
+const MACHINE := 0.86
+## Chỗ đứng quanh máy, theo trục của máy (x: hướng bắn). Khoá: có phải thần công không.
+## stand: cạnh sọt đạn, pile: sọt đạn, serve: chỗ đứng nạp, mouth: gầu hoặc miệng nòng, mate: người kéo tời / châm ngòi, lever: cái người đó thao tác.
+const SPOT := {
+	false: {"stand": Vector2(-0.34, 0.56), "pile": Vector2(-0.02, 0.60), "serve": Vector2(-0.62, 0.34), "mouth": Vector2(-0.64, 0.0), "mate": Vector2(0.0, -0.58), "lever": Vector2(0.0, 0.0)},
+	true: {"stand": Vector2(0.14, 0.56), "pile": Vector2(-0.18, 0.58), "serve": Vector2(0.55, 0.42), "mouth": Vector2(0.50, 0.0), "mate": Vector2(-0.56, -0.40), "lever": Vector2(-0.30, 0.0)},
+}
 
 
 static func build(kind: String, look: int) -> Node3D:
@@ -56,8 +67,13 @@ static func build(kind: String, look: int) -> Node3D:
 		"artillery":
 			var turn := Node3D.new()
 			turn.position.y = _pad_h(look)
+			turn.scale = Vector3.ONE * MACHINE
 			root.add_child(turn)
 			parts["turn"] = turn
+			# sọt đạn xoay theo máy nhưng không giật lùi khi bắn
+			var rack := _mesh(root, "tw_rack_%d" % look, func(k): _rack(k, look))
+			rack.position.y = _pad_h(look)
+			parts["rack"] = rack
 			if look == 4:
 				var gun := _mesh(turn, "tw_cannon", _cannon)
 				gun.position.y = 0.36
@@ -68,11 +84,16 @@ static func build(kind: String, look: int) -> Node3D:
 				var arm := _mesh(turn, "tw_arm_%d" % look, func(k): _arm(k, look))
 				arm.position.y = 0.78 + mini(look, 2) * 0.05
 				parts["arm"] = arm
-				var ball := _mesh(arm, "tw_ball_%d" % look, func(k): k.ball(Vector3.ZERO, Vector3.ONE * (0.12 + mini(look, 2) * 0.015), Color("#6f6b64") if look < 3 else Color(1.0, 0.45, 0.12, 0.3), 9, 0.08, Color("#a9a398") if look < 3 else Color(1.0, 0.8, 0.3, 0.2), true))
+				var winch := _mesh(turn, "tw_winch", _winch)
+				winch.position = Vector3(0, 0.34, -0.36)
+				parts["winch"] = winch
+				var ball := MeshInstance3D.new()
+				ball.mesh = stone_mesh(look)
+				arm.add_child(ball)
 				ball.position = Vector3(-0.82, 0.12, 0)
 				parts["ball"] = ball
 			if look >= 2:
-				parts["flag"] = _flag(root, Vector3(-0.5, _pad_h(look), -0.4), 0.7, Color("#c5362a"))
+				parts["flag"] = _flag(root, Vector3(-0.66, _pad_h(look) - 0.1, -0.66), 0.95, Color("#c5362a"))
 	root.set_meta("parts", parts)
 	return root
 
@@ -113,6 +134,20 @@ static func _tone(look: int) -> Color:
 
 static func _pad_h(look: int) -> float:
 	return 0.30 + mini(look, 2) * 0.07
+
+
+## Mặt đài sen nơi pháp sư đứng.
+static func mage_top(look: int) -> float:
+	return CRYSTAL[look] - HEAD_ROOM
+
+
+## Viên đạn: vừa nằm trong gầu, vừa là thứ người nạp bê trên tay.
+static func stone_mesh(look: int) -> Mesh:
+	return V.model("tw_ball_%d" % look, func(k):
+		if look == 4:
+			k.ball(Vector3.ZERO, Vector3.ONE * 0.095, Color("#2c2a30"), 10)
+		else:
+			k.ball(Vector3.ZERO, Vector3.ONE * (0.12 + mini(look, 2) * 0.012), Color("#6f6b64") if look < 3 else Color(1.0, 0.45, 0.12, 0.3), 9, 0.08, Color("#a9a398") if look < 3 else Color(1.0, 0.8, 0.3, 0.2), true))
 
 
 static func _static(k: Kit, kind: String, look: int) -> void:
@@ -391,12 +426,12 @@ static func _shard(k: Kit, h: float, col: Color) -> void:
 
 
 static func _crystal(k: Kit, look: int) -> void:
-	_shard(k, [0.36, 0.42, 0.5, 0.54, 0.54][look], _tone(look))
+	_shard(k, [0.30, 0.33, 0.38, 0.40, 0.40][look], _tone(look))
 
 
 static func _mage(k: Kit, look: int) -> void:
 	var st: Color = [Color("#8f8cab"), Color("#8f8cab"), Color("#8f8cab"), Color("#a3bcd3"), Color("#6d5f8d")][look]
-	var top: float = CRYSTAL[look] - 0.52
+	var top: float = mage_top(look)
 	k.stone_ring(Vector3(0, 0.02, 0), 0.70, 0.17, st.darkened(0.1), 1, 13)
 	k.stone_ring(Vector3(0, 0.17, 0), 0.52, 0.16, st, 1, 11)
 	var rows := int((top - 0.3) / 0.13)
@@ -535,37 +570,57 @@ static func _mage_storm(k: Kit, top: float) -> void:
 
 static func _artillery(k: Kit, look: int) -> void:
 	var h := _pad_h(look)
-	k.stone_ring(Vector3(0, 0.02, 0), 0.80, h - 0.02, STONE if look < 4 else Color("#8c8a92"), 2, 15)
-	k.lathe(Vector3.ZERO, [[0.0, h + 0.01, WOOD], [0.60, h + 0.01, WOOD], [0.64, h + 0.03, GOLD if look >= 2 else WOOD_D], [0.70, h, GOLD if look >= 2 else WOOD_D]], 20)
-	for i in 7:
-		k.box(Vector3(-0.45 + i * 0.15, h + 0.015, 0), Vector3(0.14, 0.02, sqrt(maxf(0.01, 0.34 - pow(-0.45 + i * 0.15, 2))) * 2.0), k.jit(WOOD, 0.1), 0.004)
-	for q in [[0.52, 0.42, 0.10], [0.62, 0.26, 0.09], [0.42, 0.55, 0.09], [0.54, 0.38, 0.09]]:
-		k.ball(Vector3(q[0], h + 0.09 + (0.13 if q[1] == 0.38 else 0.0), q[1]), Vector3.ONE * q[2], Color("#77736b") if look < 3 else Color("#3a3438"), 8, 0.07, Color("#a9a398") if look < 3 else Color("#6b6068"), true)
+	k.stone_ring(Vector3(0, 0.02, 0), 0.90, h - 0.02, STONE if look < 4 else Color("#8c8a92"), 2, 17)
+	k.lathe(Vector3.ZERO, [[0.0, h + 0.01, WOOD], [0.76, h + 0.01, WOOD], [0.80, h + 0.03, GOLD if look >= 2 else WOOD_D], [0.85, h, GOLD if look >= 2 else WOOD_D]], 22)
+	for i in 9:
+		k.box(Vector3(-0.60 + i * 0.15, h + 0.015, 0), Vector3(0.14, 0.02, sqrt(maxf(0.01, 0.55 - pow(-0.60 + i * 0.15, 2))) * 2.0), k.jit(WOOD, 0.1), 0.004)
 	if look == 3:
 		# bốn chậu lửa quanh bệ, viền đỏ
 		for i in 4:
 			var a := PI / 4.0 + PI / 2.0 * i
-			_brazier(k, Vector3(cos(a) * 0.70, h, sin(a) * 0.70), 0.095)
-		k.lathe(Vector3.ZERO, [[0.80, h * 0.46, LAC], [0.83, h * 0.5, LAC.lightened(0.1)], [0.80, h * 0.56, LAC]], 20)
+			_brazier(k, Vector3(cos(a) * 0.92, h - 0.08, sin(a) * 0.92), 0.085)
+		k.lathe(Vector3.ZERO, [[0.90, h * 0.46, LAC], [0.93, h * 0.5, LAC.lightened(0.1)], [0.90, h * 0.56, LAC]], 20)
 	elif look == 4:
 		# thùng thuốc súng và bao cát
-		for q in [[-0.52, 0.40], [-0.36, 0.54]]:
-			k.lathe(Vector3(q[0], h, q[1]), [[0.0, 0.0, WOOD_D], [0.085, 0.0, WOOD_D], [0.088, 0.04, IRON], [0.088, 0.065, IRON], [0.10, 0.12, LAC], [0.088, 0.175, IRON], [0.088, 0.20, IRON], [0.082, 0.24, WOOD], [0.0, 0.235, WOOD]], 11)
+		for q in [[-0.86, 0.42], [-0.70, 0.66]]:
+			k.lathe(Vector3(q[0], 0.06, q[1]), [[0.0, 0.0, WOOD_D], [0.085, 0.0, WOOD_D], [0.088, 0.04, IRON], [0.088, 0.065, IRON], [0.10, 0.12, LAC], [0.088, 0.175, IRON], [0.088, 0.20, IRON], [0.082, 0.24, WOOD], [0.0, 0.235, WOOD]], 11)
 		for i in 5:
 			var a := -2.45 + i * 0.36
-			k.push(Vector3(cos(a) * 0.68, h + 0.05, sin(a) * 0.68), Vector3(0, -a + PI / 2.0, 0))
+			k.push(Vector3(cos(a) * 0.90, h + 0.03, sin(a) * 0.90), Vector3(0, -a + PI / 2.0, 0))
 			k.ball(Vector3.ZERO, Vector3(0.13, 0.062, 0.08), k.jit(Color("#b39a68"), 0.08), 9, 0.04, Color("#dcc894"))
 			k.pop()
 			if i < 4:
-				k.push(Vector3(cos(a + 0.18) * 0.68, h + 0.145, sin(a + 0.18) * 0.68), Vector3(0, -a - 0.18 + PI / 2.0, 0))
+				k.push(Vector3(cos(a + 0.18) * 0.90, h + 0.125, sin(a + 0.18) * 0.90), Vector3(0, -a - 0.18 + PI / 2.0, 0))
 				k.ball(Vector3.ZERO, Vector3(0.12, 0.058, 0.075), k.jit(Color("#b39a68"), 0.08), 9, 0.04, Color("#dcc894"))
 				k.pop()
 	elif look < 2:
 		# cuộn thừng và thùng gỗ
-		k.box(Vector3(-0.50, h + 0.10, 0.38), Vector3(0.19, 0.18, 0.19), WOOD, 0.02)
-		k.box(Vector3(-0.50, h + 0.10, 0.38), Vector3(0.20, 0.04, 0.20), WOOD_D, 0.005)
+		k.box(Vector3(-0.84, 0.15, 0.46), Vector3(0.19, 0.18, 0.19), WOOD, 0.02)
+		k.box(Vector3(-0.84, 0.15, 0.46), Vector3(0.20, 0.04, 0.20), WOOD_D, 0.005)
 		for i in 3:
-			k.lathe(Vector3(-0.30, h + 0.03 + i * 0.035, 0.54), [[0.05, 0.0, Color("#c9a868")], [0.10, 0.0, Color("#c9a868")], [0.10, 0.03, Color("#dcc08a")], [0.05, 0.03, Color("#dcc08a")]], 11)
+			k.lathe(Vector3(-0.66, 0.07 + i * 0.035, 0.72), [[0.05, 0.0, Color("#c9a868")], [0.10, 0.0, Color("#c9a868")], [0.10, 0.03, Color("#dcc08a")], [0.05, 0.03, Color("#dcc08a")]], 11)
+
+
+## Sọt đan đựng đạn đá (thần công thì là kệ đạn sắt), nằm cạnh người nạp.
+static func _rack(k: Kit, look: int) -> void:
+	var p: Vector2 = SPOT[look == 4].pile
+	var at := Vector3(p.x, 0.02, p.y)
+	var w := Color("#b98a45") if look < 4 else WOOD_D
+	k.lathe(at, [[0.0, 0.0, w.darkened(0.3)], [0.12, 0.0, w.darkened(0.2)], [0.155, 0.13, w], [0.165, 0.15, w.lightened(0.12)], [0.14, 0.14, w.darkened(0.3)], [0.0, 0.08, w.darkened(0.4)]], 12)
+	var stone := Color("#77736b") if look < 3 else (Color(1.0, 0.45, 0.12, 0.45) if look == 3 else Color("#2c2a30"))
+	var top := Color("#a9a398") if look < 3 else (Color(1.0, 0.75, 0.3, 0.35) if look == 3 else Color("#55525c"))
+	for q in [[0.06, 0.13, 0.03], [-0.06, 0.13, 0.05], [0.0, 0.13, -0.07], [0.0, 0.22, 0.0]]:
+		k.ball(at + Vector3(q[0], q[1], q[2]), Vector3.ONE * 0.078, stone, 8, 0.07, top, true)
+
+
+## Tay tời kéo cần xuống: trục ngang với hai tay quay.
+static func _winch(k: Kit) -> void:
+	k.rod(Vector3(0, 0, -0.06), Vector3(0, 0, 0.12), 0.05, 0.05, WOOD_D, 9)
+	for i in 4:
+		var a := TAU * i / 4.0
+		var d := Vector3(cos(a), sin(a), 0) * 0.17
+		k.rod(Vector3(0, 0, -0.05), d + Vector3(0, 0, -0.05), 0.018, 0.018, IRON, 6)
+		k.rod(d + Vector3(0, 0, -0.04), d + Vector3(0, 0, -0.13), 0.020, 0.020, WOOD, 6)
 
 
 static func _frame(k: Kit, look: int) -> void:

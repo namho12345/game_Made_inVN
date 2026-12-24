@@ -28,6 +28,13 @@ const MOVES := {
 	"hero_van": {"walk": "run", "idle": "idle", "swing": [["zap", 0.17, 1.3]], "skill": ["cast", 0.25, 1.8]},
 	"hero_hac": {"walk": "run", "idle": "ready", "swing": [["dual", 0.35, 2.2], ["dual_chop", 0.25, 2.3], ["slice", 0.15, 1.9]], "swing2": [["jump_chop", 0.50, 2.0]], "skill": ["dual", 0.35, 1.6]},
 	"bowman": {"walk": "walk", "idle": "aim", "swing": [["shoot", 0.27, 1.2]]},
+	"wizard": {"walk": "walk", "idle": "idle", "swing": [["zap", 0.0, 1.0]]},
+	"wizard_gold": {"walk": "walk", "idle": "idle", "swing": [["zap", 0.0, 1.0]]},
+	"wizard_ice": {"walk": "walk", "idle": "idle", "swing": [["zap", 0.0, 1.0]]},
+	"wizard_storm": {"walk": "walk", "idle": "idle", "swing": [["cast", 0.0, 1.2]]},
+	"loader": {"walk": "walk", "idle": "idle", "swing": [["place", 0.0, 1.0]]},
+	"winder": {"walk": "walk", "idle": "idle", "swing": [["slice", 0.05, 1.3]]},
+	"gunner": {"walk": "walk", "idle": "idle", "swing": [["stab", 0.12, 1.4]]},
 }
 
 ## Giây vũ khí chạm, tính từ đầu động tác gốc: lúc đầu vũ khí quét qua trước mặt (đo trên rig.scn từng 1/60 giây).

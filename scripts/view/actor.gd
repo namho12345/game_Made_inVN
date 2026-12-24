@@ -124,6 +124,11 @@ var _dir := Vector3.ZERO
 var _turn := Vector2.ZERO  # xoay từ hướng x tới hướng y
 var _fly := {}
 var _ice := false
+## Hai tay đang bê đồ trước ngực, và đang quay tời (góc quay, < 0 là không): chỉ người trong tháp dùng, xem crew.gd.
+var carry := false
+var crank := -1.0
+var _hold := 0.0
+static var _arms := {}     # xương tay → góc lúc bê đồ
 ## Vải, tóc (toon.gdshader, uniform sway): x = góc văng khi quay, y = dạt ra sau, mỗi trục một lò xo.
 var _cloth := false
 var _sw := Vector2.ZERO
@@ -463,7 +468,36 @@ func _pose(d: float) -> void:
 		elif _glance >= 0.0:
 			want = sin(_glance * TAU) * 0.75
 	# đang đi hoặc đang vung mà trúng đòn: chỉ giật thân trên, chân vẫn theo động tác
-	_bend(d, want, (_push.rotated(yaw) * 6.5).limit_length(0.6) if not plain and not _flinch else Vector2.ZERO)
+	var lean := (_push.rotated(yaw) * 6.5).limit_length(0.6) if not plain and not _flinch else Vector2.ZERO
+	if carry or crank >= 0.0 or _hold > 0.0:
+		_hold = move_toward(_hold, 1.0 if carry or crank >= 0.0 else 0.0, d * 7.0)
+		_hold_arms()
+		if crank >= 0.0:
+			lean = Vector2(0, 0.22 + 0.20 * sin(crank))
+	_bend(d, want, lean)
+
+
+## Ép hai tay ra trước ngực để bê đá hoặc nắm tay quay, chân và thân vẫn theo động tác đang diễn.
+func _hold_arms() -> void:
+	if _arms.is_empty():
+		for side in [["l", 1.0], ["r", -1.0]]:
+			var up := _sk.find_bone("upperarm." + side[0])
+			var low := _sk.find_bone("lowerarm." + side[0])
+			_arms[up] = [Vector3(0.30 * side[1], -0.62, 0.72), low]
+			_arms[low] = [Vector3(-0.42 * side[1], 0.12, 0.90), _sk.find_bone("hand." + side[0])]
+	var chest := _bone_at(_sk.find_bone("chest")).basis.orthonormalized()
+	for b in _arms:
+		# quay xương sao cho đoạn tay chỉ đúng hướng cần (tính theo trục của ngực)
+		var dir: Vector3 = chest * (_arms[b][0] as Vector3)
+		if crank >= 0.0:
+			dir += Vector3(0, 0.45 * cos(crank), 0.25 * sin(crank))
+		var now := _bone_at(b)
+		var kid := _arms[b][1] as int
+		var tip := _bone_at(kid).origin - now.origin
+		var q := Quaternion(tip.normalized(), dir.normalized())
+		var pa := _bone_at(_sk.get_bone_parent(b)).basis.get_rotation_quaternion()
+		var to := pa.inverse() * q * pa * _sk.get_bone_pose_rotation(b)
+		_sk.set_bone_pose_rotation(b, _sk.get_bone_pose_rotation(b).slerp(to, _hold))
 
 
 ## Quay đầu, ngả thân trên dần tới góc muốn có; đổi ngay (giữa hai động tác, lúc gục) thì đầu nhảy cóc.
@@ -805,6 +839,16 @@ func tick_fainted(dt: float) -> void:
 ## Vị trí đầu ngoài cảnh (để vẽ sao quay lúc ngất).
 func head_at() -> Vector3:
 	return _sk.global_transform * _bone_at(_head_i).origin
+
+
+## Giữa hai bàn tay, ngoài cảnh (để đặt hòn đá đang bê).
+func hands() -> Vector3:
+	return _sk.global_transform * ((_bone_at(_slots[0]).origin + _bone_at(_slots[1]).origin) / 2.0)
+
+
+## Một điểm trên món đồ cầm tay phải (theo trục của xương tay cầm), ngoài cảnh.
+func slot_at(p: Vector3) -> Vector3:
+	return _sk.global_transform * (_bone_at(_slots[0]) * p)
 
 
 ## Tỉnh lại: chống tay ngồi dậy rồi đứng lên.

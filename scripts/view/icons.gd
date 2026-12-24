@@ -4,6 +4,7 @@ extends Node
 const V = preload("res://scripts/view/view3d.gd")
 const Actor = preload("res://scripts/view/actor.gd")
 const Towers = preload("res://scripts/view/towers3d.gd")
+const Crew = preload("res://scripts/view/crew.gd")
 const Data = preload("res://scripts/data.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 
@@ -74,6 +75,10 @@ func build() -> void:
 			t.scale = Vector3.ONE * 0.99
 			t.position = at - up * 1.18
 			t.rotation.y = -0.35
+			if k.begins_with("artillery"):   # bệ thấp nên phóng to cho đầy ô
+				t.scale *= 1.2
+				t.position += up * 0.22
+			_people(t, k.get_slice("_", 0), int(k.get_slice("_", 1)))
 			if t.get_meta("parts").has("lamp"):
 				t.get_meta("parts").lamp.visible = false
 		else:
@@ -91,6 +96,20 @@ func build() -> void:
 	img.generate_mipmaps()
 	tex = ImageTexture.create_from_image(img)
 	sv.queue_free()
+
+
+## Biểu tượng tháp cũng có người đứng trong, giống ngoài trận.
+func _people(t: Node3D, kind: String, look: int) -> void:
+	if kind == "barracks":
+		return
+	var r := {"crew": [], "yaw": 0.6}
+	Crew.make(kind, look, t, r)
+	var P: Dictionary = t.get_meta("parts")
+	if P.has("turn"):
+		P.turn.rotation.y = -r.yaw
+		P.rack.rotation.y = -r.yaw
+	for a in r.crew:
+		a.tick(0.02, a.position, 0.0, a.yaw if kind == "artillery" else 0.8)
 
 
 ## Vẽ biểu tượng `key` vào ô vuông tâm c, nửa cạnh r.
