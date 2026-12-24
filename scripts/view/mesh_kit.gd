@@ -8,7 +8,7 @@ const METAL := {Color("#f0c04a"): 1.0, Color("#c3ccd6"): 0.9, Color("#dfe5ec"): 
 var v := PackedVector3Array()
 var n := PackedVector3Array()
 var c := PackedColorArray()
-## Độ ánh kim của từng đỉnh (x), gửi cho shader qua UV.
+## Gửi cho shader qua UV: x = độ ánh kim, y = độ mềm (0 = cứng, 1 = đầu mút vải, tóc; chỉ cast.gd đặt khác 0).
 var sheen := PackedVector2Array()
 ## Xương đang gắn cho các đỉnh thêm vào (dùng cho thú có xương).
 var bone := 0
@@ -116,10 +116,26 @@ func rod(a: Vector3, b: Vector3, ra: float, rb: float, col: Color, seg := 8, col
 			tri(b, b + n0 * rb, b + n1 * rb, cb, a)
 
 
-## Ống cong qua nhiều điểm.
-func tube(pts: Array, r0: float, r1: float, col: Color, seg := 6) -> void:
+## Ống cong qua nhiều điểm. soft: độ mềm ở đầu mút (dải khăn, đuôi tóc), root: phần gốc ống vẫn dính cứng vào người.
+func tube(pts: Array, r0: float, r1: float, col: Color, seg := 6, soft := 0.0, root := 0.0) -> void:
 	for i in pts.size() - 1:
-		rod(pts[i], pts[i + 1], lerpf(r0, r1, float(i) / (pts.size() - 1)), lerpf(r0, r1, float(i + 1) / (pts.size() - 1)), col, seg)
+		var from := v.size()
+		var k0 := float(i) / (pts.size() - 1)
+		var k1 := float(i + 1) / (pts.size() - 1)
+		rod(pts[i], pts[i + 1], lerpf(r0, r1, k0), lerpf(r0, r1, k1), col, seg)
+		if soft <= 0.0:
+			continue
+		var a: Vector3 = xf * pts[i]
+		var b: Vector3 = xf * pts[i + 1]
+		for j in range(from, v.size()):
+			var k := k0 if v[j].distance_squared_to(a) < v[j].distance_squared_to(b) else k1
+			sheen[j].y = soft * clampf((k - root) / (1.0 - root), 0.0, 1.0)
+
+
+## Tấm vải rủ: các đỉnh thêm từ số `from` trở đi mềm dần từ cao độ top xuống bottom.
+func hang(from: int, top: float, bottom: float, soft := 1.0) -> void:
+	for j in range(from, v.size()):
+		sheen[j].y = soft * clampf((v[j].y - top) / (bottom - top), 0.0, 1.0)
 
 
 ## Tiện tròn quanh trục Y: prof = [[bán kính, y, màu], ...]

@@ -5,6 +5,7 @@ extends Node2D
 
 const Data = preload("res://scripts/data.gd")
 const Heroes = preload("res://scripts/heroes.gd")
+const Moves = preload("res://scripts/view/moves.gd")
 
 ## Tướng hết máu thì ngất tại chỗ, từng này giây sau mới tỉnh.
 const HERO_DOWN := 20.0
@@ -62,6 +63,17 @@ var _heal_t := 0.0
 ## Quái còn phải lướt qua trong chiêu Lướt Bóng.
 var _dash: Array = []
 var _dash_t := 0.0
+
+
+## ---- Sổ ghi cho phần hình: luật chơi chỉ ghi, không bao giờ đọc lại.
+## Mỗi đòn trúng: {cause, from, when, amt, heavy}. cause: "blade" · "arrow" · "blast" · "magic" · "ice" · "shock" · "burn" · "".
+## from: chỗ đòn bay tới (Vector2.INF nếu không rõ). when: giờ ván chơi lúc đòn CHẠM trên hình. heavy: đòn nặng.
+var hits: Array = []
+## Đòn kết liễu (như trên, thêm frozen: đang đông cứng).
+var end := {}
+## Kiểu đánh vừa chọn (xem moves.gd) và số giây từ lúc vung tới lúc chạm.
+var atk_move := 0
+var atk_lag := 0.0
 
 
 func setup_soldier(g, tw, i: int) -> void:
@@ -190,11 +202,23 @@ func can_cast() -> bool:
 	return kind == "hero" and not dead and skill_cd <= 0.0 and stun_t <= 0.0
 
 
+## Tên ngoại hình (khoá trong Cast.CAST và Moves.MOVES).
+func look() -> String:
+	return "soldier_%d" % tower.look() if kind == "soldier" else (hdef.look if kind == "hero" else kind)
+
+
+## Bắt đầu một nhát đánh: đếm, chọn kiểu, tính giây tới lúc chạm. snap: chạm ngay (lướt chém).
+func _swing(snap := false) -> void:
+	atk_n += 1
+	atk_move = Moves.pick(look(), atk_move, kind == "hero" and atk_n % 4 == 0)
+	atk_lag = 0.0 if snap else Moves.lag(look(), atk_move)
+
+
 ## Mọi đòn của người này đi qua đây để tính công hạ quái.
-func strike(e, amount: float, dtype: String, pierce := 0.0) -> void:
+func strike(e, amount: float, dtype: String, pierce := 0.0, how := {}) -> void:
 	if not game.alive(e):
 		return
-	e.hurt(amount, dtype, pierce)
+	e.hurt(amount, dtype, pierce, how)
 	if e.dead and kind == "hero":
 		gain_xp(e.gold * 1.2)
 
@@ -219,32 +243,39 @@ func cast(p: Vector2) -> bool:
 		return false
 	var s: Dictionary = hdef.skills[0]
 	var fx = game.fx
+	var g = game
+	var at := position
+	var lag := Moves.skill_lag(look())
+	var how := {"cause": "blade", "from": position, "lag": lag, "heavy": true}
 	match s.id:
 		"whirl":
-			fx.ring(position, s.r, Color("#9ff5ee"), 0.45)
-			fx.dust(position, 14, 40.0)
+			fx.after(lag, func():
+				g.fx.ring(at, s.r, Color("#9ff5ee"), 0.45)
+				g.fx.dust(at, 14, 40.0)
+				g.sfx.play("clash_heavy", 0.0, 0.04))
 			for e in _around(position, s.r):
-				strike(e, val("whirl"), "phys", 0.3)
-			game.sfx.play("clash_heavy", 0.0, 0.04)
+				strike(e, val("whirl"), "phys", 0.3, how)
 		"rain":
 			for i in 20:
 				var to := p + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * float(s.aim)
 				game.projectiles.append({"k": "rain", "to": to, "t": -i * 0.07, "T": 0.45, "dmg": val("rain"), "R": 26.0, "dtype": "phys", "by": self, "pierce": val("pierce") / 100.0})
 			fx.ring(p, s.aim, Color("#b9c4ff"), 0.7)
 		"quake":
-			fx.ring(position, s.r, Color("#ffcf8a"), 0.5)
-			fx.explosion(position, float(s.r) * 0.55, false)
-			game.shake = maxf(game.shake, 6.0)
+			how.cause = "blast"
+			fx.after(lag, func():
+				g.fx.ring(at, s.r, Color("#ffcf8a"), 0.5)
+				g.fx.explosion(at, float(s.r) * 0.55, false)
+				g.sfx.play("boom", 0.0)
+				g.shake = maxf(g.shake, 6.0))
 			for e in _around(position, s.r):
-				strike(e, val("quake"), "phys", 0.3)
+				strike(e, val("quake"), "phys", 0.3, how)
 				if not e.dead:
 					e.stun(val("quake", "stun"))
-			game.sfx.play("boom", 0.0)
 		"frost":
 			fx.ring(p, s.aim, Color("#cfefff"), 0.7)
 			fx.burst(p, Color("#dff6ff"), 26, 120.0, 0.5)
 			for e in _around(p, s.aim, true):
-				strike(e, val("frost"), "magic")
+				strike(e, val("frost"), "magic", 0.0, {"cause": "ice", "from": p, "heavy": true})
 				if not e.dead:
 					e.stun(val("frost", "stun"))
 					e.slow(0.5, val("frost", "stun") + 2.5)
@@ -280,8 +311,8 @@ func _step_dash(dt: float) -> void:
 	var from := position
 	position = e.position + (e.position - position).normalized() * 9.0
 	game.fx.streak(from, position, Color("#ff8a7a"))
-	atk_n += 1
-	strike(e, val("dash"), "true")
+	_swing(true)
+	strike(e, val("dash"), "true", 0.0, {"cause": "blade", "from": from, "heavy": true})
 	game.sfx.play("clash_heavy", 0.0, 0.1, -3.0)
 	calm = 0.0
 
@@ -307,7 +338,7 @@ func _passives(dt: float) -> void:
 
 ## Bắn một phát vào quái e (tướng đánh xa).
 func _shoot(e) -> void:
-	atk_n += 1
+	_swing()
 	var magic: bool = hdef.dtype == "magic"
 	game.sfx.play("mage_cast" if magic else "arrow", 0.06, 0.12, -4.0)
 	game.projectiles.append({"k": "bolt" if magic else "arrow", "p": position, "lp": e.position, "h0": 0.62, "h1": e.up(), "tgt": e,
@@ -329,18 +360,18 @@ func _aim():
 
 
 ## Tiếng đòn đánh: quái cầm vũ khí thì phần lớn là kim loại chạm nhau, sói/dơi thì trúng thịt.
-func _hit_sound(e) -> void:
-	var armed: bool = e.snd != "wolf" and e.snd != "bat"
-	if not armed:
-		game.sfx.play("hit_flesh", 0.06, 0.12, -5.0)
+func _hit_sound(e, lag: float) -> void:
+	var g = game
+	var cry := ["hit_flesh", 0.06, 0.12, -5.0]
+	if e.snd == "wolf" or e.snd == "bat":
+		pass
 	elif kind == "hero":
-		game.sfx.play("clash_heavy", 0.06, 0.06, -2.0)
+		cry = ["clash_heavy", 0.06, 0.06, -2.0]
 	elif randf() < 0.15:
-		game.sfx.play("scrape", 0.2, 0.08, -4.0)
+		cry = ["scrape", 0.2, 0.08, -4.0]
 	elif randf() < 0.75:
-		game.sfx.play("clash", 0.045, 0.1, -3.0)
-	else:
-		game.sfx.play("hit_flesh", 0.06, 0.12, -5.0)
+		cry = ["clash", 0.045, 0.1, -3.0]
+	g.fx.after(lag, func(): g.sfx.play(cry[0], cry[1], cry[2], cry[3]))
 
 
 func update_home() -> void:
@@ -384,32 +415,55 @@ func _gather() -> void:
 			mob.append(e)
 
 
-## by: con quái gây ra đòn này (nếu có), để dội lại sát thương.
-func hurt(amount: float, by = null) -> void:
+## by: con quái gây ra đòn này (nếu có), để dội lại sát thương. how: xem `hits`.
+func hurt(amount: float, by = null, how := {}) -> void:
 	if dead or not _dash.is_empty():
 		return
 	if dodge > 0.0 and by != null and randf() < dodge:
 		game.fx.text(position, "Né!", Color("#cfd2ff"), 1.3)
 		return
 	if by != null and kind == "hero" and rank("thorns") > 0:
-		strike(by, val("thorns"), "true")
+		strike(by, val("thorns"), "true", 0.0, {"cause": "blade", "from": position, "lag": how.get("lag", 0.0)})
 	hp -= amount * (1.0 - armor)
 	hit_n += 1
+	_log_hit(amount * (1.0 - armor), how)
 	calm = 0.0
 	if hp <= 0.0:
 		dead = true
 		respawn = HERO_DOWN if kind == "hero" else 10.0
 		release()
 		moving = false
-		game.fx.burst(position, Color("#cfd6e0"), 8, 90.0, 0.4)
+		var g = game
+		var at := position
+		var cry := "hero_die" if kind == "hero" else "soldier_die"
+		g.fx.after(how.get("lag", 0.0), func():
+			g.fx.burst(at, Color("#cfd6e0"), 8, 90.0, 0.4)
+			g.sfx.play(cry, 0.5 if cry == "hero_die" else 0.15, 0.0 if cry == "hero_die" else 0.1, 0.0 if cry == "hero_die" else -2.0)
+			if cry == "hero_die":
+				g.fx.text(at, "Ngất!", Color("#ffb0a0"), 1.5))
 		if kind == "hero":
 			_dash.clear()
 			if game.hero_sel == self:
 				game.hero_sel = null
-			game.fx.text(position, "Ngất!", Color("#ffb0a0"), 1.5)
-			game.sfx.play("hero_die", 0.5, 0.0)
-		else:
-			game.sfx.play("soldier_die", 0.15, 0.1, -2.0)
+
+
+func _log_hit(amt: float, how: Dictionary) -> void:
+	var q := {"cause": how.get("cause", ""), "from": how.get("from", Vector2.INF), "when": game.t + how.get("lag", 0.0), "amt": amt, "heavy": how.get("heavy", false)}
+	if hp <= 0.0:
+		end = q.merged({"frozen": false})
+	if hits.size() >= 12:
+		hits.pop_front()
+	hits.append(q)
+
+
+## Máu hiện trên thanh máu: đòn chưa chạm thì chưa tụt.
+func hp_seen() -> float:
+	var x := maxf(hp, 0.0)
+	var now: float = maxf(game.t, game.stage.now)   # hết ván thì game.t đứng, chỉ giờ của hình còn chạy
+	for q in hits:
+		if q.when > now:
+			x += q.amt
+	return minf(x, max_hp)
 
 
 func move_to(p: Vector2, dt: float) -> bool:
@@ -507,16 +561,20 @@ func update(dt: float) -> void:
 			atk_cd -= dt
 			if atk_cd <= 0.0:
 				atk_cd = rate
-				atk_n += 1
-				game.sfx.play("hero_slash" if kind == "hero" else "swing", 0.08, 0.1, -6.0)
-				_hit_sound(e)
+				_swing()
+				var g = game
+				var at := position
+				var whoosh := "hero_slash" if kind == "hero" else "swing"
+				g.fx.after(atk_lag - 0.08, func(): g.sfx.play(whoosh, 0.08, 0.1, -6.0))
+				_hit_sound(e, atk_lag)
+				var how := {"cause": "blade", "from": position, "lag": atk_lag, "heavy": kind == "hero" and atk_n % 4 == 0}
 				var x := _roll(e.position)
-				strike(e, x, "phys")
+				strike(e, x, "phys", 0.0, how)
 				if rank("cleave") > 0 and atk_n % 4 == 0:
-					game.fx.ring(position, 52.0, Color("#9ff5ee"), 0.3)
+					g.fx.after(atk_lag, func(): g.fx.ring(at, 52.0, Color("#9ff5ee"), 0.3))
 					for q in _around(position, 52.0):
 						if q != e:
-							strike(q, x * val("cleave") / 100.0, "phys")
+							strike(q, x * val("cleave") / 100.0, "phys", 0.0, how)
 	else:
 		move_to(home, dt)
 		if kind != "hero":

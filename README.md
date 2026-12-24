@@ -57,12 +57,16 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/view/actor.gd`, `beast.gd` | Chuyển động của người / sói, dơi và thuồng luồng |
 | `scripts/view/towers3d.gd`, `props3d.gd` | Mô hình tháp / cây, nhà, cổng dựng bằng code |
 | `scripts/view/cast.gd` | Trang phục, vũ khí, màu của từng nhân vật |
+| `scripts/view/moves.gd` | Bảng động tác của từng nhân vật: kiểu bước, kiểu đánh, lúc vũ khí chạm, kiểu gục |
+| `scripts/view/ambience.gd`, `buffalo.gd` | Chim, khói bếp, lá rụng, bóng mây / con trâu |
 | `scripts/view/fx.gd` | Khói, lửa, sét, vệt chém |
 
 Luật chơi chạy trên mặt phẳng 960×640, phần 3D chỉ đọc trạng thái. Vì vậy đổi hình không ảnh hưởng cân bằng.
 
 **Đổi trang phục nhân vật:** sửa `scripts/view/cast.gd` rồi chạy
 `godot --headless --path . --script res://tools/bake_cast.gd -- hero` (bỏ `-- hero` để đúc lại tất cả).
+
+**Đổi tỉ lệ người** (đầu to nhỏ, chân tay dài ngắn): sửa `HEAD`, `LEG`, `TRUNK`, `ARM`, `SLIM` ở đầu `cast.gd` rồi đúc lại **tất cả**. Mô hình KayKit gốc không bị sửa.
 
 ## Thêm màn chơi
 Danh sách màn nằm ở bảng `LEVELS` trong `tools/make_levels.py`: tên, kiểu đường, số đợt, luật riêng (đêm, ít mạng, ít vàng, quái dồn dập, cấm tháp).
@@ -78,6 +82,7 @@ godot --headless --path . --script res://tests/levels_check.gd                  
 godot --headless --path . --script res://tests/smoke.gd -- 9      (số thứ tự màn, 0 đến 31)
 godot --headless --path . --script res://tests/levels_check.gd
 godot --headless --path . --script res://tests/audio_check.gd
+godot --path . --fixed-fps 60 --script res://tests/view_check.gd -- 0      (phần hình, mở cửa sổ khoảng nửa phút)
 godot --path . --script res://tests/screenshot.gd -- anh.png 9
 ```
 

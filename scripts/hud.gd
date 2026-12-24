@@ -102,24 +102,37 @@ func _faint(P, h) -> void:
 	P.text(game.font, str(ceili(h.respawn)), c, 13, Color.WHITE, "center")
 
 
+func _foe_bar(P, p: Vector2, up: float, flying: bool, big: bool, left: float) -> void:
+	var c: Vector2 = game.scr(p, up * 1.9 + (0.25 if not flying else -0.6))
+	P.hp_bar(c, (46.0 if big else 24.0) * game.px_at(p), left, GREEN)
+
+
+func _ally_bar(P, p: Vector2, hero: bool, left: float) -> void:
+	P.hp_bar(game.scr(p, 1.2 if hero else 0.92), (30.0 if hero else 18.0) * game.px_at(p), left, Color("#ffd24a") if hero else Color("#6fb8ff"))
+
+
 func _bars(P) -> void:
 	var g = game
 	for e in g.enemies:
-		if e.dead or e.hp >= e.max_hp or e.boss:
+		var hp: float = e.hp_seen()
+		if e.dead or hp >= e.max_hp or e.boss:
 			continue
-		var k: float = g.px_at(e.position)
-		var big: bool = e.def.get("big", false)
-		var c: Vector2 = g.scr(e.position, e.up() * 1.9 + (0.25 if not e.flying else -0.6))
-		P.hp_bar(c, (46.0 if big else 24.0) * k, e.hp / e.max_hp, GREEN)
+		_foe_bar(P, e.position, e.up(), e.flying, e.def.get("big", false), hp / e.max_hp)
 	for h in g.heroes:
-		if h.dead and h.respawn < 1000.0:
+		# hết máu nhưng đòn chưa chạm thì trên hình vẫn đang đứng
+		if h.dead and h.respawn < 1000.0 and g.stage.now >= h.end.get("when", 0.0):
 			_faint(P, h)
 	for u in g.units:
-		if u.dead or u.hp >= u.max_hp:
+		var hp: float = u.hp_seen()
+		if u.dead or hp >= u.max_hp:
 			continue
-		var hero: bool = u.kind == "hero"
-		var c: Vector2 = g.scr(u.position, 1.2 if hero else 0.92)
-		P.hp_bar(c, (30.0 if hero else 18.0) * g.px_at(u.position), u.hp / u.max_hp, Color("#ffd24a") if hero else Color("#6fb8ff"))
+		_ally_bar(P, u.position, u.kind == "hero", hp / u.max_hp)
+	for r in g.stage.lingering:
+		var left := clampf(r.hp / r.max_hp, 0.02, 1.0)
+		if not r.enemy:
+			_ally_bar(P, r.last, r.hero, left)
+		elif not r.boss:
+			_foe_bar(P, r.last, r.up, r.flying, r.big, left)
 	# số cấp dưới chân tháp
 	for tw in g.towers:
 		var n: int = tw.level + 1 if tw.branch < 0 else 4
@@ -137,17 +150,25 @@ func _floaters(P, f: Font) -> void:
 
 
 func _boss_bar(P, f: Font) -> void:
+	for r in game.stage.lingering:
+		if r.boss:
+			_boss_hp(P, f, r.name, r.hp / r.max_hp)
+			return
 	for e in game.enemies:
 		if e.boss and not e.dead:
-			var w := 300.0
-			var r := Rect2(480 - w / 2 + 30, 34, w, 12)
-			P.box(panel_sb, r.grow_individual(12, 26, 12, 8))
-			P.text(f, e.def.name, Vector2(r.position.x + w / 2, 21), 15, Color("#ffb0a0"), "center")
-			P.lit = false
-			P.rect(r, Color("#2b120e"))
-			P.rect(Rect2(r.position, Vector2(w * clampf(e.hp / e.max_hp, 0.0, 1.0), r.size.y)), Color("#d8402f"))
-			P.lit = true
+			_boss_hp(P, f, e.def.name, e.hp_seen() / e.max_hp)
 			return
+
+
+func _boss_hp(P, f: Font, title: String, left: float) -> void:
+	var w := 300.0
+	var r := Rect2(480 - w / 2 + 30, 34, w, 12)
+	P.box(panel_sb, r.grow_individual(12, 26, 12, 8))
+	P.text(f, title, Vector2(r.position.x + w / 2, 21), 15, Color("#ffb0a0"), "center")
+	P.lit = false
+	P.rect(r, Color("#2b120e"))
+	P.rect(Rect2(r.position, Vector2(w * clampf(left, 0.0, 1.0), r.size.y)), Color("#d8402f"))
+	P.lit = true
 
 
 ## Thông báo lớn: nước dâng, núi lửa phun.
@@ -255,7 +276,7 @@ func _abilities(P, f: Font) -> void:
 			P.poly(pts, Color(0, 0, 0, 0.62))
 			P.text(f, "%ds" % ceili(left), c, 14, Color.WHITE, "center")
 		if id == "hero":
-			P.hp_bar(c + Vector2(0, 31), 42.0, clampf(h.hp / h.max_hp, 0.0, 1.0), Color("#ffd24a"))
+			P.hp_bar(c + Vector2(0, 31), 42.0, clampf(h.hp_seen() / h.max_hp, 0.0, 1.0), Color("#ffd24a"))
 			P.rect(Rect2(c.x - 21, c.y + 36, 42, 2), Color(0, 0, 0, 0.6))
 			P.rect(Rect2(c.x - 21, c.y + 36, 42 * h.xp_progress(), 2), Color("#7fd0ff"))
 			P.circle(c + Vector2(20, -19), 9.0, Color("#123247"))

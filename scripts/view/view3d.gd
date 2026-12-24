@@ -4,8 +4,10 @@ extends Node3D
 
 const Kit = preload("res://scripts/view/mesh_kit.gd")
 const Props = preload("res://scripts/view/props3d.gd")
+const Buffalo = preload("res://scripts/view/buffalo.gd")
 const Levels = preload("res://scripts/levels.gd")
 const ToonShader = preload("res://shaders/toon.gdshader")
+const Ambience = preload("res://scripts/view/ambience.gd")
 
 const PX := 0.025
 const CENTER := Vector2(480, 326)
@@ -37,10 +39,13 @@ const MOOD := [
 const NIGHT := {"sun": Color("#a9c0ff"), "sun_e": 0.8, "amb": Color("#7f97d6"), "amb_e": 0.62, "sky": Color("#1b2645"), "fog": Color("#2c3a63"), "fog_d": 0.016}
 ## Chỉ giữ địa hình của vài màn chơi gần nhất, mỗi màn tốn vài chục MB.
 const KEEP_BAKES := 3
+## Cây rung sau một vụ nổ chừng này giây.
+const SHAKE_T := 1.4
 
 static var _bakes := {}
 static var _mats := {}
 static var _meshes := {}
+static var _windy: Array[ShaderMaterial] = []   # vật liệu biết đung đưa (cây, cỏ, lúa)
 
 var level := 0
 var map: Dictionary
@@ -63,6 +68,10 @@ var _water: MeshInstance3D
 ## Mực nước (đơn vị logic): bình thường và lúc dâng. Chỉ đầm lầy có nước dâng.
 var flood := false
 var _level := WATER
+## Các vụ nổ đang lay cây: (x, z, tầm, số giây đã qua), mới nhất ở cuối.
+var _blasts: Array[Vector4] = []
+var _huts: Array = []    # chỗ các mái nhà tranh, để thả khói bếp
+var _trees: Array = []   # gốc các cây có lá, để thả lá rụng
 
 
 static func toon(wind := 0.0, glow := 0.0) -> ShaderMaterial:
@@ -73,6 +82,8 @@ static func toon(wind := 0.0, glow := 0.0) -> ShaderMaterial:
 		m.set_shader_parameter("wind", wind)
 		m.set_shader_parameter("glow", glow)
 		_mats[key] = m
+		if wind > 0.0:
+			_windy.append(m)
 	return _mats[key]
 
 
@@ -107,6 +118,10 @@ func setup(idx: int, path_list: Array) -> void:
 	await _bake()
 	_terrain()
 	_scenery()
+	_push_blasts()   # vật liệu dùng chung giữa các màn: xoá vụ nổ còn sót của màn trước
+	var air := Ambience.new()
+	add_child(air)
+	air.setup(self, _trees, _huts)
 	is_ready = true
 
 
@@ -201,8 +216,34 @@ func set_decals(v: PackedVector4Array, c: PackedVector4Array) -> void:
 		_ground_mat.set_shader_parameter("dec_col", c)
 
 
+## Vụ nổ bán kính R tại p làm cây cỏ quanh đó ngả ra rồi đu đưa tắt dần.
+func shake_trees(p: Vector2, R: float) -> void:
+	if _headless:
+		return
+	var c := flat(p)
+	_blasts.append(Vector4(c.x, c.z, R * PX * 2.5, 0.0))
+	if _blasts.size() > 4:
+		_blasts.pop_front()
+	_push_blasts()
+
+
+func _push_blasts() -> void:
+	var v := PackedVector4Array(_blasts)
+	v.resize(4)
+	for m in _windy:
+		m.set_shader_parameter("blast_n", _blasts.size())
+		if not _blasts.is_empty():
+			m.set_shader_parameter("blast", v)
+
+
 func _process(delta: float) -> void:
 	_drift_t += delta
+	if not _blasts.is_empty():
+		for i in range(_blasts.size() - 1, -1, -1):
+			_blasts[i].w += delta
+			if _blasts[i].w > SHAKE_T:
+				_blasts.remove_at(i)
+		_push_blasts()
 	if _water != null and map.has("ford"):
 		_level = move_toward(_level, WATER_HIGH if flood else WATER_LOW, delta * 3.2)
 		_water.position.y = _level * PX
@@ -361,6 +402,7 @@ func _terrain() -> void:
 	mat.set_shader_parameter("normal_map", _bakes[level].nt)
 	mat.set_shader_parameter("region_size", REGION.size)
 	mat.set_shader_parameter("region_pos", REGION.position)
+	mat.set_shader_parameter("cloud", Ambience.cloud(map))
 	_ground_mat = mat
 	pm.material = mat
 	var mi := MeshInstance3D.new()
@@ -405,6 +447,8 @@ func place(m: Mesh, p: Vector2, yaw := 0.0, scl := 1.0, up := 0.0) -> MeshInstan
 	mi.rotation.y = yaw
 	mi.scale = Vector3.ONE * scl
 	add_child(mi)
+	if m == _meshes.get("hut"):
+		_huts.append(mi.position)
 	return mi
 
 
@@ -537,6 +581,10 @@ func _scenery() -> void:
 		lots[kd].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.92, 1.12), s)), flat(p, h - 0.03)))
 	for i in kinds.size():
 		_many(kinds[i][0], lots[i])
+		if i < 4:   # (loại thứ năm là chuối, sậy: không rụng lá)
+			for x in lots[i]:
+				if _in_frame(x.origin):
+					_trees.append(x.origin)
 
 	# núi đá vôi làm hậu cảnh
 	for q in [[-60, -60, 0.8], [40, -120, 1.1], [330, -70, 0.7], [520, -130, 1.2], [600, -60, 0.6], [905, -100, 1.1], [1060, -20, 0.9], [-150, 330, 0.8]]:
@@ -593,7 +641,7 @@ func _scenery() -> void:
 				place(model("hay", Props.haystack), Vector2(q[0], q[1]), rng.randf() * TAU, 0.95)
 		for q in [[395, 330, 0.4], [40, 385, 2.4], [735, 615, -0.6], [660, 60, 2.6]]:
 			if _clear_at(Vector2(q[0], q[1]), 16.0):
-				place(model("buffalo", Props.buffalo), Vector2(q[0], q[1]), q[2], 0.95)
+				add_child(Buffalo.new(self, Vector2(q[0], q[1]), q[2], 0.95))
 		for q in [[398, 190, true], [446, 204, true], [420, 212, false], [440, 183, false], [380, 203, false]]:
 			place(model("lotus%s" % q[2], func(k): Props.lotus(k, q[2]), 0.0, 5), Vector2(q[0], q[1]), rng.randf() * TAU, 1.0).position.y = -7.0 * PX
 	elif th == 1:
@@ -643,7 +691,10 @@ func _landmarks(th: int, rng: RandomNumberGenerator, used: Array) -> void:
 			if w[0] == "hut":
 				for o in [Vector2(30, 0), Vector2(-30, 0), Vector2(0, 34)]:
 					used.append(p + o)
-			var fn: Callable = {"hut": Props.hut, "hay": Props.haystack, "buffalo": Props.buffalo}[w[0]]
+			if w[0] == "buffalo":
+				add_child(Buffalo.new(self, p, rng.randf() * TAU, 0.95))
+				continue
+			var fn: Callable = {"hut": Props.hut, "hay": Props.haystack}[w[0]]
 			place(model(w[0], fn), p, rng.randf_range(-0.9, 0.9) if w[0] == "hut" else rng.randf() * TAU, 1.05 if w[0] == "hut" else 0.95)
 
 

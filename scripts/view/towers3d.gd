@@ -96,12 +96,13 @@ static func _flag(root: Node3D, at: Vector3, h: float, col: Color) -> MeshInstan
 	pm.size = Vector2(0.44, 0.27)
 	pm.subdivide_width = 10
 	pm.orientation = PlaneMesh.FACE_Z
+	pm.center_offset = Vector3(0.23, 0, 0)   # gốc nằm ở cán, xoay thì vải quay quanh cán
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/flag.gdshader")
 	m.set_shader_parameter("col", col)
 	pm.material = m
 	f.mesh = pm
-	f.position = at + Vector3(0.23, h - 0.17, 0)
+	f.position = at + Vector3(0, h - 0.17, 0)
 	root.add_child(f)
 	return f
 

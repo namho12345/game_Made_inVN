@@ -2,6 +2,7 @@ extends Node2D
 ## Quái (luật chơi): đi dọc đường, bị lính chặn thì đứng lại đánh. Hình 3D do view/stage.gd dựng.
 
 const Data = preload("res://scripts/data.gd")
+const Moves = preload("res://scripts/view/moves.gd")
 
 const HEAL_CD := 4.0
 const HEAL_RADIUS := 70.0
@@ -47,6 +48,16 @@ var atk_n := 0
 var hit_n := 0
 var skill_n := 0
 
+## ---- Sổ ghi cho phần hình: luật chơi chỉ ghi, không bao giờ đọc lại.
+## Mỗi đòn trúng: {cause, from, when, amt, heavy}. cause: "blade" · "arrow" · "blast" · "magic" · "ice" · "shock" · "burn" · "".
+## from: chỗ đòn bay tới (Vector2.INF nếu không rõ). when: giờ ván chơi lúc đòn CHẠM trên hình. heavy: đòn nặng.
+var hits: Array = []
+## Đòn kết liễu (như trên, thêm frozen: đang đông cứng).
+var end := {}
+## Kiểu đánh vừa chọn (xem moves.gd) và số giây từ lúc vung tới lúc chạm.
+var atk_move := 0
+var atk_lag := 0.0
+
 
 func setup(g, k: String, hp_mul: float, path_idx := 0) -> void:
 	game = g
@@ -76,6 +87,11 @@ func left() -> float:
 	return path.total - d
 
 
+## Tên ngoại hình (khoá trong Cast.CAST, Moves.MOVES hoặc Beast.KINDS).
+func look() -> String:
+	return def.get("look", kind)
+
+
 ## Độ cao điểm bị ngắm (mét).
 func up() -> float:
 	return 1.1 if flying else float(def.get("up", 0.45)) * 0.75
@@ -91,7 +107,8 @@ func speed() -> float:
 	return spd * (1.0 - slow_k if slow_t > 0.0 else 1.0) * (1.4 if haste_t > 0.0 else 1.0) * (0.5 if not flying and not def.get("wade", false) and game.in_flood(position) else 1.0)
 
 
-func hurt(amount: float, dtype: String, pierce := 0.0) -> void:
+## how: {cause, from, lag, heavy} cho phần hình, xem `hits`.
+func hurt(amount: float, dtype: String, pierce := 0.0, how := {}) -> void:
 	if dead:
 		return
 	var m := 1.0
@@ -106,11 +123,33 @@ func hurt(amount: float, dtype: String, pierce := 0.0) -> void:
 	hp -= amount * m
 	if dtype != "burn":
 		hit_n += 1
+		_log_hit(amount * m, how)
+	elif hp <= 0.0:
+		_log_hit(amount * m, {"cause": "burn"})
 	if hp <= 0.0:
 		dead = true
 		game.on_enemy_killed(self)
 		if def.has("burst"):
 			game.imp_burst(self)
+
+
+func _log_hit(amt: float, how: Dictionary) -> void:
+	var q := {"cause": how.get("cause", ""), "from": how.get("from", Vector2.INF), "when": game.t + how.get("lag", 0.0), "amt": amt, "heavy": how.get("heavy", false)}
+	if hp <= 0.0:
+		end = q.merged({"frozen": how.get("cause") == "ice" or (slow_t > 0.0 and stun_t > 0.0)})
+	if hits.size() >= 12:
+		hits.pop_front()
+	hits.append(q)
+
+
+## Máu hiện trên thanh máu: đòn chưa chạm thì chưa tụt.
+func hp_seen() -> float:
+	var x := maxf(hp, 0.0)
+	var now: float = maxf(game.t, game.stage.now)   # hết ván thì game.t đứng, chỉ giờ của hình còn chạy
+	for q in hits:
+		if q.when > now:
+			x += q.amt
+	return minf(x, max_hp)
 
 
 func slow(k: float, sec: float) -> void:
@@ -146,10 +185,16 @@ func update(dt: float) -> void:
 		if atk_cd <= 0.0:
 			atk_cd = 1.1 if not def.get("big", false) else 1.7
 			atk_n += 1
-			game.sfx.play(ATTACK_SFX.get(snd, "atk_stab"), 0.08, 0.1, -4.0)
+			atk_move = Moves.pick(look(), atk_move)
+			atk_lag = Moves.lag(look(), atk_move)
+			var fx = game.fx
+			var sfx = game.sfx
+			var cry: String = ATTACK_SFX.get(snd, "atk_stab")
+			fx.after(atk_lag, func(): sfx.play(cry, 0.08, 0.1, -4.0))
 			if snd == "goblin" or snd == "orc" or snd == "shaman":
-				game.sfx.play("shield_block" if randf() < 0.6 else "clash", 0.06, 0.1, -4.0)
-			blocker.hurt(randi_range(atk[0], atk[1]), self)
+				var ring: String = "shield_block" if randf() < 0.6 else "clash"
+				fx.after(atk_lag, func(): sfx.play(ring, 0.06, 0.1, -4.0))
+			blocker.hurt(randi_range(atk[0], atk[1]), self, {"cause": "blade", "from": position, "lag": atk_lag, "heavy": def.get("big", false)})
 			if dead:
 				return
 	if not stopped:
@@ -213,14 +258,18 @@ func _skill() -> void:
 				e.haste_t = 4.0
 	if def.has("stomp"):
 		skill_cd = def.stomp
-		game.sfx.play("meteor_boom", 0.3, 0.05, -5.0)
-		game.fx.ring(position, 85.0, Color("#ffcf8a"), 0.5)
-		game.fx.dust(position, 22, 60.0)
-		game.shake = maxf(game.shake, 6.0)
+		var g = game
+		var at := position
+		var lag := Moves._lag(Moves.STOMP) if Moves.MOVES.has(look()) else Moves.BITE
+		g.fx.after(lag, func():
+			g.sfx.play("meteor_boom", 0.3, 0.05, -5.0)
+			g.fx.ring(at, 85.0, Color("#ffcf8a"), 0.5)
+			g.fx.dust(at, 22, 60.0)
+			g.shake = maxf(g.shake, 6.0))
 		for u in game.units:
 			if not u.dead and u.position.distance_to(position) < 85.0:
 				u.stun_t = 1.6
-				u.hurt(15.0)
+				u.hurt(15.0, null, {"cause": "blast", "from": position, "lag": lag, "heavy": true})
 
 
 func _place() -> void:
