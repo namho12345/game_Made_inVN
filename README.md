@@ -19,7 +19,7 @@ Tiến trình lưu ở `%APPDATA%/Godot/app_userdata/Thành Lũy Cuối Cùng/sa
 | Phím 5, 6 | Mưa thiên thạch, dân quân |
 | Phím Q, W | Mở bảng nâng chiêu của tướng thứ nhất, thứ hai |
 | Tướng hết máu | Ngất tại chỗ, 20 giây sau tỉnh lại; quái xúm vào vây được tối đa 3 con một lúc |
-| F · Space · Esc · M | Tốc độ x2 · tạm dừng · huỷ chọn · tắt/bật nhạc |
+| F · Space · Esc · M | Tốc độ x2 · tạm dừng · huỷ chọn · tắt/bật âm thanh (cũng là nút loa góc phải trên) |
 
 ## Tướng và chiêu
 Mỗi ván mang **2 tướng**. Tướng lên cấp nhờ quái gục gần mình (tối đa cấp 7), mỗi cấp được **1 điểm kỹ năng** để nâng chiêu.
@@ -54,10 +54,15 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/save.gd` | Lưu sao, tướng đã chọn và cài đặt |
 | `scripts/view/view3d.gd` | Địa hình, cây cối, máy quay, đổi toạ độ |
 | `scripts/view/stage.gd` | Bám theo ván chơi để dựng nhân vật, tháp, đạn, vòng tầm bắn |
-| `scripts/view/actor.gd`, `beast.gd` | Chuyển động của người / sói, dơi và thuồng luồng |
+| `scripts/view/actor.gd` | Chuyển động của người, và phần chung của mọi nhân vật |
+| `scripts/view/beast.gd`, `hide.gd` | Bảng cỡ và màu của bầy thú / dựng da liền quanh xương |
+| `scripts/view/wolf.gd` | Sói: bộ xương 27 khúc, da liền, chọn đi / kiệu / phi theo tốc độ, chọn kiểu ngã |
+| `scripts/view/serpent.gd` | Thuồng luồng: 27 xương, trườn theo vệt đã đi, 9 kiểu gục tính thẳng lúc chơi |
+| `scripts/view/bat.gd` | Dơi: bộ xương 29 khúc, màng cánh căng giữa các ngón, 20 kiểu rơi (đúc bằng `tools/bake_bat.gd`) |
 | `scripts/view/towers3d.gd`, `props3d.gd` | Mô hình tháp / cây, nhà, cổng dựng bằng code |
 | `scripts/view/cast.gd` | Trang phục, vũ khí, màu của từng nhân vật |
-| `scripts/view/moves.gd` | Bảng động tác của từng nhân vật: kiểu bước, kiểu đánh, lúc vũ khí chạm, kiểu gục |
+| `shaders/ink.gdshader`, `sharpen.gdshader` | Viền mực quanh nhân vật / lớp làm nét ảnh 3D |
+| `scripts/view/moves.gd` | Bảng động tác của từng nhân vật: kiểu bước, kiểu đánh, lúc vũ khí chạm |
 | `scripts/view/ambience.gd`, `buffalo.gd` | Chim, khói bếp, lá rụng, bóng mây / con trâu |
 | `scripts/view/fx.gd` | Khói, lửa, sét, vệt chém |
 
@@ -66,7 +71,14 @@ Luật chơi chạy trên mặt phẳng 960×640, phần 3D chỉ đọc trạng
 **Đổi trang phục nhân vật:** sửa `scripts/view/cast.gd` rồi chạy
 `godot --headless --path . --script res://tools/bake_cast.gd -- hero` (bỏ `-- hero` để đúc lại tất cả).
 
+**Độ nét:** Cài đặt → *Đồ hoạ chất lượng cao* vẽ cảnh 3D lớn gấp rưỡi rồi thu lại; máy yếu thì tắt. Độ gắt của lớp làm nét là `power` trong `sharpen.gdshader`, độ dày viền là `width` trong `ink.gdshader`.
+Xem cận cảnh nhân vật: `godot --path . --script res://tests/portrait.gd -- anh.png hero,hero_son,king`.
+
 **Đổi tỉ lệ người** (đầu to nhỏ, chân tay dài ngắn): sửa `HEAD`, `LEG`, `TRUNK`, `ARM`, `SLIM` ở đầu `cast.gd` rồi đúc lại **tất cả**. Mô hình KayKit gốc không bị sửa.
+
+**Đổi kiểu ngã:** người và quái ở `tools/falls.gd` (đúc bằng `bake_cast.gd` như trên), sói ở `tools/bake_wolf.gd`, đúc bằng
+`godot --headless --path . --script res://tools/bake_wolf.gd`, dơi thì `bake_bat.gd`. Tất cả mô phỏng cái xác rơi theo vật lý (`tools/ragdoll.gd`) lúc đúc rồi ghi thành động tác, nên lúc chơi không tốn máy.
+Con nào dùng kiểu nào thì chọn theo đòn kết liễu, ở `_death` trong `actor.gd` và `die` trong `wolf.gd`, `bat.gd`. Riêng tướng và trùm có bảng `FAINTS`, `BIG_FALLS` ở đầu `actor.gd`.
 
 ## Thêm màn chơi
 Danh sách màn nằm ở bảng `LEVELS` trong `tools/make_levels.py`: tên, kiểu đường, số đợt, luật riêng (đêm, ít mạng, ít vàng, quái dồn dập, cấm tháp).

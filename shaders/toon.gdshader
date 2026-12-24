@@ -2,14 +2,16 @@ shader_type spatial;
 // Vật liệu chung cho mô hình dựng bằng code: màu theo đỉnh, vân nhẹ, gió, chớp trắng khi trúng đòn.
 render_mode specular_disabled, cull_disabled;
 #include "toon.gdshaderinc"
+#include "sway.gdshaderinc"
 uniform float wind = 0.0;
 uniform float glow = 0.0;
+uniform float pop = 0.0;               // nhân vật: sáng mép và tươi hơn cảnh vật để không chìm vào nền
 uniform int blast_n = 0;             // các vụ nổ đang lay cây: (x, z, tầm mét, số giây đã qua)
 uniform vec4 blast[4];
-instance uniform float flash = 0.0;
-instance uniform vec4 tint : source_color = vec4(1.0);
+instance uniform float flash : instance_index(0) = 0.0;
+instance uniform vec4 tint : source_color, instance_index(1) = vec4(1.0);
 // Vải, tóc của nhân vật (actor.gd đặt): x = góc văng khi quay, y = dạt trước/sau, z = biên độ phất phơ, w = pha
-instance uniform vec4 sway = vec4(0.0);
+instance uniform vec4 sway : instance_index(2) = vec4(0.0);
 varying vec3 opos;
 float hash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) {
@@ -39,17 +41,7 @@ void vertex() {
 			VERTEX.y -= h * a * a * 0.4;
 		}
 	}
-	// UV.y = độ mềm do bake_cast.gd ghi, 0 ở mọi chỗ khác. Tới đây lưới có xương đã theo dáng,
-	// nên VERTEX tính theo trục của cả người (z = trước mặt), không theo trục từng xương.
-	if (UV.y > 0.0) {
-		float soft = UV.y * UV.y;
-		float ph = sway.w - UV.y * 2.4 + opos.x * 2.5;   // sóng chạy từ vai xuống gấu
-		vec3 o = vec3(-opos.z * sway.x, 0.0, opos.x * sway.x * 0.35 + sway.y);
-		o += vec3(cos(ph * 0.5) * 0.6, sin(ph + 1.2) * 0.6, sin(ph)) * sway.z;
-		o *= soft;
-		o.y += dot(o.xz, o.xz) * 0.5;   // vải không dãn: văng ra xa thì gấu nhấc lên
-		VERTEX += o;
-	}
+	if (UV.y > 0.0) VERTEX += sway_off(opos, UV.y, sway, TIME);
 }
 void fragment() {
 	// cull_disabled khiến Godot tự lật pháp tuyến ở mặt sau; mô hình ở đây đã ghi sẵn pháp tuyến đúng
@@ -62,7 +54,7 @@ void fragment() {
 	// COLOR.a < 1 đánh dấu phần tự phát sáng (đèn, cửa sổ, chữ khắc)
 	EMISSION = c * (1.0 - COLOR.a) * 2.6 + c * glow + vec3(flash * 0.5);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION += c * rim * 0.22;
+	EMISSION += c * rim * (0.22 + 0.5 * pop) + c * pop * 0.10;
 	// Ánh kim (UV.x do mesh_kit.gd đánh dấu): phản chiếu bầu trời giả thành một dải sáng và một đốm chói
 	if (UV.x > 0.01) {
 		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;

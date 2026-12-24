@@ -1,9 +1,9 @@
 extends SceneTree
 ## Chụp dải động tác: mỗi hàng một nhân vật và một việc, mỗi cột một thời điểm.
 ##   godot --path . --script res://tests/anim_sheet.gd -- anh.png goblin:swing,orc:die,hero:walk [số cột=10] [tổng giây=1.6] [thu nhỏ=1]
-## Việc: idle · walk · swing[=số kiểu, -1 là đòn mạnh] · act=<tên động tác> · call=<hàm của actor> · faint=<giây nằm> (rồi tỉnh lại)
+## Việc: idle · walk[=mét mỗi giây] · swing[=số kiểu, -1 là đòn mạnh] · act=<tên động tác> · call=<hàm của actor> · faint=<giây nằm> (rồi tỉnh lại)
 ##   hit · hit_heavy · hit_back (từ sau lưng) · hit_walk (đang đi) · die[=nguyên nhân] · die_heavy=<nguyên nhân> · die_back=<nguyên nhân> · die_frozen
-##   appear=<kiểu> · appear_walk=<kiểu> (vừa hiện đã đi) · cheer · taunt · look · lean (chạy rồi rẽ gấp)
+##   fall=<tên động tác ngã> · appear=<kiểu> · appear_walk=<kiểu> (vừa hiện đã đi) · cheer · taunt · look · lean (chạy rồi rẽ gấp)
 ##   Thêm /n sau nguyên nhân để xem lượt ngẫu nhiên khác: die=blast/2
 ## In kèm điểm thấp nhất của lưới ở mỗi cột (mét ngoài trận, 0 = mặt đất) để soi lún đất.
 ## Vạch xám dưới chân là mặt đất: chân phải chạm vạch, không lún, không lơ lửng.
@@ -89,8 +89,10 @@ func _cell(q, at: Vector3, sec: float) -> void:
 	hold.scale = Vector3.ONE * fit
 	a.reparent(hold, false)
 	var verb := what.get_slice("=", 0)
-	var walk := 1.1 if verb == "walk" or verb == "hit_walk" else 0.0
+	var walk := (float(arg) if arg != "" else 1.1) if verb == "walk" or verb == "hit_walk" else 0.0
 	var face := 0.9
+	var air := Vector3(0, 1.15, 0) if q[0] == "bat" else Vector3.ZERO   # con bay thì vẽ đúng độ cao, vạch xám vẫn là mặt đất
+	a.air = air.y
 	if verb == "lean":
 		walk = 1.9
 	if verb.begins_with("appear"):
@@ -98,7 +100,7 @@ func _cell(q, at: Vector3, sec: float) -> void:
 		walk = 1.1 if verb == "appear_walk" else 0.0
 	else:
 		for i in 40:
-			a.tick(STEP, Vector3.ZERO, walk, face)
+			a.tick(STEP, air, walk, face)
 	var push := face + PI + 0.3   # đòn từ trước mặt đẩy ra sau, hơi chéo
 	match verb:
 		"swing":   # swing, swing=1 (kiểu thứ hai), swing=-1 (đòn mạnh của tướng)
@@ -111,6 +113,12 @@ func _cell(q, at: Vector3, sec: float) -> void:
 			a.hit(face, true)
 		"die", "die_heavy":
 			a.die(arg, push, verb == "die_heavy")
+		"fall":   # fall=<tên động tác ngã trong rig.scn>
+			if a.beast and a.beast.has_method("fall"):   # thuồng luồng rơi theo vật lý, không có động tác đúc sẵn
+				a.beast.fall(arg)
+			a.die("", push)
+			if not a.beast or a.beast.anim:
+				(a.beast if a.beast else a).anim.play(arg, 0.08)
 		"die_back":
 			a.die(arg, face)
 		"die_frozen":
@@ -129,7 +137,7 @@ func _cell(q, at: Vector3, sec: float) -> void:
 			for i in int(float(arg) / STEP):
 				a.tick_fainted(STEP)
 			a.wake()
-	var p := Vector3.ZERO
+	var p := air
 	for i in int(sec / STEP):
 		if a.dying >= 0.0:
 			a.tick_dying(STEP)
@@ -157,7 +165,11 @@ func _low(a) -> float:
 		var b := skin.get_bind_bone(i)
 		if b < 0:
 			b = sk.find_bone(skin.get_bind_name(i))
-		ms.append(up * sk.get_bone_global_pose(b) * skin.get_bind_pose(i))
+		var g := sk.get_bone_pose(b)   # tự nhân dồn: get_bone_global_pose() giữ mãi kết quả cũ (xem actor.gd)
+		while sk.get_bone_parent(b) >= 0:
+			b = sk.get_bone_parent(b)
+			g = sk.get_bone_pose(b) * g
+		ms.append(up * g * skin.get_bind_pose(i))
 	var lo := 99.0
 	for i in vs.size():
 		lo = minf(lo, (ms[bn[i * n]] * vs[i]).y)

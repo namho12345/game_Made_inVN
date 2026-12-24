@@ -13,6 +13,10 @@ var last_level := 0
 var heroes := ["phong", "nguyet"]
 var sfx_vol := 0.8
 var music_vol := 0.6
+## Tắt hết âm thanh bằng nút loa trong trận hoặc phím M; hai mức âm lượng ở trên vẫn giữ nguyên.
+var mute := false
+## Đồ hoạ chất lượng cao: vẽ cảnh 3D lớn gấp rưỡi rồi thu lại. Card đồ hoạ yếu thì tắt.
+var sharp := true
 var shake := true
 ## Test tự động đặt false để không đè lên tiến trình thật.
 static var enabled := true
@@ -44,6 +48,8 @@ func _init() -> void:
 		heroes = Heroes.clean_pick(hs, total_stars())
 	sfx_vol = clampf(float(c.get_value("cai_dat", "am_thanh", sfx_vol)), 0.0, 1.0)
 	music_vol = clampf(float(c.get_value("cai_dat", "nhac_nen", music_vol)), 0.0, 1.0)
+	mute = bool(c.get_value("cai_dat", "tat_tieng", mute))
+	sharp = bool(c.get_value("cai_dat", "sieu_net", sharp))
 	shake = bool(c.get_value("cai_dat", "rung_man_hinh", shake))
 
 
@@ -56,6 +62,8 @@ func store() -> void:
 	c.set_value("tien_trinh", "tuong", heroes)
 	c.set_value("cai_dat", "am_thanh", sfx_vol)
 	c.set_value("cai_dat", "nhac_nen", music_vol)
+	c.set_value("cai_dat", "tat_tieng", mute)
+	c.set_value("cai_dat", "sieu_net", sharp)
 	c.set_value("cai_dat", "rung_man_hinh", shake)
 	c.save(path)
 

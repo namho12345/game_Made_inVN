@@ -468,6 +468,8 @@ func _settings() -> void:
 		row.add_child(n)
 		s.value_changed.connect(func(x: float):
 			sv.set(q[1], x)
+			sv.mute = false   # kéo âm lượng nghĩa là muốn nghe lại
+			game.sfx.set_mute(false)
 			n.text = "%d%%" % roundi(x * 100)
 			game.sfx.set_volumes(sv.sfx_vol, sv.music_vol)
 			if q[1] == "sfx_vol":
@@ -481,6 +483,14 @@ func _settings() -> void:
 	c.button_pressed = sv.shake
 	c.toggled.connect(func(on: bool): sv.shake = on)
 	items.append(c)
+	var net := CheckButton.new()
+	net.text = "Đồ hoạ chất lượng cao"
+	net.custom_minimum_size.y = 44
+	net.button_pressed = sv.sharp
+	net.toggled.connect(func(on: bool):
+		sv.sharp = on
+		game.set_sharp(on))
+	items.append(net)
 	items.append(_button("Lưu và quay lại", func():
 		sv.store()
 		show_screen(_back), true))

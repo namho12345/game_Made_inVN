@@ -81,7 +81,7 @@ func _level() -> void:
 		_check(not g.menu.is_empty() and g.menu.p == p, who + "bấm ô %d phải mở đúng ô đó" % i)
 		for b in g.menu_buttons():
 			_check(Rect2(24, 24, Data.W - 48, Data.H - 48).has_point(b.p), who + "nút ô %d lọt ra ngoài màn hình" % i)
-			for q in [Data.BTN_SPEED, Data.BTN_PAUSE]:
+			for q in [Data.BTN_SOUND, Data.BTN_SPEED, Data.BTN_PAUSE]:
 				_check(b.p.distance_to(q) > 44.0, who + "nút ô %d đè nút góc phải" % i)
 	g.menu = {}
 	g.gold = 99999

@@ -90,10 +90,22 @@ func _ready() -> void:
 	sfx = Audio.new()
 	add_child(sfx)
 	sfx.set_volumes(save.sfx_vol, save.music_vol)
+	sfx.set_mute(save.mute)
 	var sf := SystemFont.new()
 	sf.font_names = PackedStringArray(["Segoe UI", "Arial", "Noto Sans", "DejaVu Sans"])
 	sf.font_weight = 600
 	font = sf
+	# lớp làm nét nằm trên cảnh 3D, dưới mọi hình 2D và chữ
+	var lens := CanvasLayer.new()
+	lens.layer = -1
+	add_child(lens)
+	var glass := ColorRect.new()
+	glass.size = Vector2(960, 640)
+	glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glass.material = ShaderMaterial.new()
+	glass.material.shader = load("res://shaders/sharpen.gdshader")
+	lens.add_child(glass)
+	set_sharp(save.sharp)
 	entities = Node2D.new()
 	add_child(entities)
 	fx = FX.new()
@@ -117,6 +129,12 @@ func _ready() -> void:
 	await icons.build()
 	sfx.play_music("menu")
 	menus.show_screen("menu")
+
+
+func set_sharp(on: bool) -> void:
+	var vp := get_viewport()
+	vp.scaling_3d_scale = 1.5 if on else 1.0
+	vp.msaa_3d = Viewport.MSAA_4X if on else Viewport.MSAA_2X
 
 
 # ---------------------------------------------------------------- màn hình và bản đồ
@@ -367,7 +385,7 @@ func on_enemy_killed(e) -> void:
 	for h in heroes:
 		if not h.dead and h.position.distance_to(e.position) < Heroes.XP_NEAR:
 			h.gain_xp(e.gold * 0.8 * map.xp)
-	# tiếng và khói chờ tới lúc lưỡi đao chạm
+	# tiếng và vụn chờ tới lúc lưỡi đao chạm
 	var at: Vector2 = e.position
 	var up: float = e.up()
 	var pay: int = e.gold
@@ -376,8 +394,7 @@ func on_enemy_killed(e) -> void:
 	var jolt := 0.0 if not e.def.get("big", false) else (12.0 if e.boss else 7.0)
 	fx.after(e.end.get("when", t) - t, func():
 		fx.text(at, "+%d" % pay, Color("#ffd84a"), up + 0.6)
-		fx.burst(at, col, 10, 110.0, up)
-		fx.smoke(at, 2.0 if jolt > 0.0 else 1.0, up * 0.6)
+		fx.burst(at, col, 12 if jolt > 0.0 else 4, 90.0, up)   # không phụt khói: che mất cú ngã
 		sfx.play(cry, 0.05, 0.1, -2.0)
 		sfx.play("coin", 0.09, 0.05, -6.0)
 		if jolt > 0.0:
@@ -836,9 +853,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_SPACE:
 				toggle_pause()
 			KEY_M:
-				save.music_vol = 0.0 if save.music_vol > 0.0 else 0.7
-				save.store()
-				sfx.set_volumes(save.sfx_vol, save.music_vol)
+				toggle_sound()
 			KEY_ESCAPE:
 				if menu.is_empty() and ability == "" and hero_sel == null and skill_panel == null and rally_tower == null:
 					toggle_pause()
@@ -1025,8 +1040,20 @@ func slot_at(s: Vector2):
 	return best
 
 
+## Nút loa trong trận và phím M.
+func toggle_sound() -> void:
+	save.mute = not save.mute
+	save.store()
+	sfx.set_mute(save.mute)
+	if not save.mute:
+		sfx.play("select")
+
+
 func click(s: Vector2) -> void:
 	if loading or over or win:
+		return
+	if s.distance_to(Data.BTN_SOUND) <= 22.0:
+		toggle_sound()
 		return
 	if s.distance_to(Data.BTN_SPEED) <= 22.0:
 		speed = 2 if speed == 1 else 1

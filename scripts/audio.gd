@@ -79,6 +79,11 @@ func set_volumes(sfx_v: float, music_v: float) -> void:
 		music_players[name].bus = "Music"
 
 
+## Tắt hoặc mở toàn bộ âm thanh, không đụng tới âm lượng đã chỉnh.
+func set_mute(on: bool) -> void:
+	AudioServer.set_bus_mute(0, on)
+
+
 ## gap: khoảng cách tối thiểu (giây) giữa hai lần phát cùng âm, tránh ồn khi dồn dập.
 func play(name: String, gap := 0.04, pitch_var := 0.06, vol_db := 0.0) -> void:
 	if not sounds.has(name):

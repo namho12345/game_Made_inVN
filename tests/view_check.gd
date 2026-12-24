@@ -72,7 +72,7 @@ func _run() -> void:
 			game.save.stars["__thu%d" % s] = 999
 		game.start_level(lv)
 		await _ready_level()
-		for part in ["_linger", "_hero", "_stomp", "_crowd", "_sell", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_dice", "_soak"]:
+		for part in ["_ink", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_dice", "_soak"]:
 			var t0 := Time.get_ticks_msec()
 			var e0 := errors.n
 			await call(part)
@@ -125,6 +125,27 @@ func _shown() -> int:
 
 
 # ---------------------------------------------------------------- từng tình huống
+
+## Mọi nhân vật có viền mực và lưới đủ dữ liệu cho viền; công tắc "Đồ hoạ chất lượng cao" đổi được cả hai chiều.
+func _ink() -> void:
+	_board()
+	for k in game.Data.ENEMIES:
+		var a = _rec(await _born(k)).a
+		var mesh: Mesh = a.body.mesh
+		var mat: Material = a.body.material_override if a.body.material_override != null else mesh.surface_get_material(0)
+		_check(mat.next_pass != null, "%s: không có viền mực" % k)
+		_check(mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_TANGENT != 0, "%s: lưới thiếu pháp tuyến mượt, phải đúc lại" % k)
+	for on in [false, true]:
+		game.set_sharp(on)
+		await _frames(2)
+		_check(root.scaling_3d_scale == (1.5 if on else 1.0), "đồ hoạ cao %s: tỉ lệ vẽ sai" % on)
+
+
+func _born(kind: String):
+	var e = _foe(kind)
+	await _frames(2)
+	return e
+
 
 ## Hết máu nhưng lưỡi chưa chạm: đứng nguyên chỗ tới đúng lúc chạm rồi mới gục, sau đó dọn sạch.
 func _linger() -> void:
@@ -206,7 +227,7 @@ func _hero() -> void:
 			await process_frame
 		await _frames(2)
 		_check(_rec(h) == r and not r.a.fainted, "%s: hết giờ thì tỉnh lại" % id)
-		_check(r.a.anim.current_animation == r.a.mv.death, "%s: vừa tỉnh phải chống tay đứng dậy, không diễn lại chiêu cũ (%s)" % [id, r.a.anim.current_animation])
+		_check(r.a.anim.current_animation == "getup", "%s: vừa tỉnh phải chống tay đứng dậy, không diễn lại chiêu cũ (%s)" % [id, r.a.anim.current_animation])
 		_check(not game.stage.heads.has(h.get_instance_id()), "%s: tỉnh rồi thì bỏ chỗ vẽ sao" % id)
 		await _frames(30)
 	game.save.heroes = ["phong", "nguyet"]
@@ -334,7 +355,15 @@ func _pause() -> void:
 	_check(not game.fx._later.is_empty(), "việc đang hoãn phải còn nguyên")
 	game.toggle_pause()
 	await _frames(40)
-	_check(game.fx._later.is_empty() and game.stage.lingering.is_empty(), "chơi tiếp thì đòn phải chạm")
+	_check(game.stage.lingering.is_empty() and game.stage._dying.size() == 1, "chơi tiếp thì đòn phải chạm")
+	var body = game.stage._dying[0].a if game.stage._dying.size() > 0 else null
+	var late := 0
+	while late < 60 and not game.fx._later.is_empty():   # còn đúng một việc: bụi lúc thân chạm đất
+		_check(game.fx._later.size() == 1, "ngoài bụi chạm đất không được còn việc nào chờ")
+		late += 1
+		await process_frame
+	_check(body != null and late <= ceili(body.thud * 60.0), "bụi phải bốc đúng lúc thân chạm đất (%d khung)" % late)
+	_check(game.fx._later.is_empty(), "chơi tiếp thì việc đang hoãn phải chạy hết")
 
 
 ## Thắng, thua đúng lúc còn đòn đang hoãn.

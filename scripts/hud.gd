@@ -60,6 +60,8 @@ func _draw() -> void:
 	_skull(P, Vector2(184, 30), 0.9)
 	P.text(f, "Đợt %d/%d" % [g.wave, g.total_waves()], Vector2(198, 30), 17, Color.WHITE)
 
+	_round_btn(P, Data.BTN_SOUND, 20.0, false)
+	_speaker(P, Data.BTN_SOUND, not g.save.mute)
 	_round_btn(P, Data.BTN_SPEED, 20.0, g.speed == 2)
 	P.text(f, "x%d" % g.speed, Data.BTN_SPEED, 14, Color.WHITE, "center")
 	var bp: Vector2 = Data.BTN_PAUSE
@@ -478,6 +480,18 @@ func _bubble(P, f: Font, anchor: Vector2, text: String, a: float) -> void:
 	P.box(bubble_sb, Rect2(x, y, w, h))
 	P.tri(Vector2(tx - 5, y + h - 3), Vector2(tx + 5, y + h - 3), Vector2(tx, y + h + 6), paper)
 	P.text(f, text, Vector2(x + w / 2, y + h / 2), 14, Color(1.0, 0.86, 0.45, a), "center")
+
+
+## Cái loa: đang bật thì có hai vòng sóng, đang tắt thì có dấu gạch đỏ.
+func _speaker(P, c: Vector2, on: bool) -> void:
+	var col := Color.WHITE if on else Color(0.72, 0.68, 0.62)
+	P.rect(Rect2(c.x - 9, c.y - 3.5, 5, 7), col)
+	P.poly(PackedVector2Array([c + Vector2(-5, -3.5), c + Vector2(1, -8), c + Vector2(1, 8), c + Vector2(-5, 3.5)]), col)
+	if on:
+		P.ring(c + Vector2(1, 0), 5.0, col, 1.8, -PI / 3.4, PI / 3.4)
+		P.ring(c + Vector2(1, 0), 9.0, col, 1.8, -PI / 3.4, PI / 3.4)
+	else:
+		P.line(c + Vector2(-9, 9), c + Vector2(9, -9), Color("#ff5a45"), 3.0)
 
 
 func _tip(P, f: Font, pos: Vector2, label: String) -> void:

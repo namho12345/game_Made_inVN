@@ -168,5 +168,6 @@ const ABIL := {
 }
 
 # Bố cục giao diện (khung 960×640)
+const BTN_SOUND := Vector2(834, 30)
 const BTN_SPEED := Vector2(882, 30)
 const BTN_PAUSE := Vector2(930, 30)

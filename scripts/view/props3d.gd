@@ -355,53 +355,6 @@ static func haystack(k: Kit) -> void:
 		k.rod(p, p + Vector3(cos(q) * 0.11, 0.004, sin(q) * 0.11), 0.008, 0.006, Color("#dcb04a"), 4)
 
 
-## Trâu gặm cỏ, trên lưng có con cò trắng đậu. k.bone là số thứ tự trong BONES của buffalo.gd.
-static func buffalo(k: Kit) -> void:
-	var g := Color("#5b5765")
-	var hi := g.lightened(0.16)
-	for x in [-0.23, 0.20]:
-		for s in [-1.0, 1.0]:
-			k.rod(Vector3(x, 0.26, s * 0.10), Vector3(x + 0.02, 0.06, s * 0.105), 0.060, 0.038, g, 8)
-			k.rod(Vector3(x + 0.02, 0.06, s * 0.105), Vector3(x + 0.025, 0.0, s * 0.105), 0.042, 0.048, Color("#2b272e"), 8)
-	k.bone = 1
-	k.ball(Vector3(-0.04, 0.33, 0), Vector3(0.33, 0.175, 0.175), g.darkened(0.18), 14, 0.0, hi)
-	k.bone = 0
-	k.ball(Vector3(-0.22, 0.34, 0), Vector3(0.16, 0.17, 0.165), g.darkened(0.1), 11, 0.0, hi)
-	k.ball(Vector3(0.17, 0.37, 0), Vector3(0.17, 0.17, 0.15), g.darkened(0.1), 11, 0.0, hi)
-	k.bone = 2
-	k.rod(Vector3(0.24, 0.37, 0), Vector3(0.43, 0.27, 0.02), 0.110, 0.075, g, 9)
-	k.lathe(Vector3(0.335, 0.215, 0.012), [[0.0, 0.0, Color("#cfc6c4")], [0.055, 0.01, Color("#cfc6c4")], [0.04, 0.035, Color("#cfc6c4")]], 8)
-	# đầu cúi xuống, mõm sáng màu
-	k.bone = 3
-	k.ball(Vector3(0.46, 0.26, 0.02), Vector3(0.095, 0.085, 0.075), g, 10, 0.0, hi)
-	k.rod(Vector3(0.48, 0.25, 0.02), Vector3(0.58, 0.15, 0.025), 0.066, 0.050, g, 8)
-	k.ball(Vector3(0.592, 0.142, 0.025), Vector3(0.050, 0.045, 0.055), Color("#a8989c"), 8)
-	for s in [-1.0, 1.0]:
-		k.tube([Vector3(0.43, 0.32, 0.02 + s * 0.05), Vector3(0.40, 0.37, 0.02 + s * 0.17), Vector3(0.33, 0.43, 0.02 + s * 0.24), Vector3(0.23, 0.47, 0.02 + s * 0.22), Vector3(0.16, 0.48, 0.02 + s * 0.15)], 0.036, 0.007, Color("#eadfc2"), 7)
-		k.ball(Vector3(0.515, 0.265, 0.02 + s * 0.062), Vector3.ONE * 0.015, Color("#120d10"), 6)
-		k.bone = 4 if s < 0.0 else 5
-		k.ball(Vector3(0.41, 0.28, 0.02 + s * 0.12), Vector3(0.032, 0.020, 0.064), g.darkened(0.1), 7)
-		k.bone = 3
-	k.bone = 6
-	k.rod(Vector3(-0.35, 0.40, 0), Vector3(-0.41, 0.30, 0.03), 0.020, 0.016, g, 5)
-	k.bone = 7
-	k.ball(Vector3(-0.41, 0.30, 0.03), Vector3.ONE * 0.016, g, 5)
-	k.rod(Vector3(-0.41, 0.30, 0.03), Vector3(-0.40, 0.18, 0.05), 0.016, 0.011, g, 5)
-	k.ball(Vector3(-0.40, 0.15, 0.05), Vector3(0.020, 0.045, 0.020), Color("#2b272e"), 6)
-	# cò trắng
-	k.bone = 1
-	var w := Color("#fbfbf6")
-	for z in [-0.015, 0.015]:
-		k.rod(Vector3(-0.10, 0.49, z), Vector3(-0.10, 0.58, z), 0.005, 0.005, Color("#3b3a30"), 4)
-	k.ball(Vector3(-0.115, 0.61, 0), Vector3(0.070, 0.038, 0.036), w, 9)
-	k.rod(Vector3(-0.17, 0.605, 0), Vector3(-0.23, 0.58, 0), 0.026, 0.004, w, 5)
-	k.bone = 8
-	k.tube([Vector3(-0.06, 0.625, 0), Vector3(-0.03, 0.66, 0), Vector3(-0.05, 0.70, 0), Vector3(-0.02, 0.735, 0)], 0.017, 0.012, w, 6)
-	k.ball(Vector3(-0.012, 0.742, 0), Vector3(0.024, 0.018, 0.017), w, 7)
-	k.rod(Vector3(0.005, 0.740, 0), Vector3(0.065, 0.722, 0), 0.007, 0.001, Color("#f0a020"), 4)
-	k.bone = 0
-
-
 ## Ô xây tháp: nền đất nện lát đá phiến không đều, viền đá thấp, cọc mốc buộc dải đỏ.
 static func slot(k: Kit) -> void:
 	k.lathe(Vector3.ZERO, [[0.0, 0.055, Color("#a08a66")], [0.56, 0.05, Color("#a08a66")], [0.66, 0.02, Color("#8a7452")], [0.74, -0.06, Color("#7a6646")]], 22)

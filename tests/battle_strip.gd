@@ -4,7 +4,7 @@ extends SceneTree
 ## Cảnh: danh sách cách nhau dấu phẩy
 ##   <loại quái>[*số] cho quái ra giữa đường · hero=phong/nguyet · barracks / archer / mage / artillery [=cấp 0–4] dựng tháp cạnh đó
 ##   reinf · meteor · skill (tướng thứ nhất ra chiêu) · hp=<máu quái> · win · lose · zoom=<1–2.2> · rao (quái đứng yên không đi)
-##   solo (chỉ để lại tướng thứ nhất) · move (tướng thứ nhất chạy dọc đường) · faint[=giây tỉnh lại] (tướng thứ nhất ngất) · kill=<loại đòn> (quái đầu đàn bị hạ bằng một đòn nặng)
+##   solo (chỉ để lại tướng thứ nhất) · move (tướng thứ nhất chạy dọc đường) · faint[=giây tỉnh lại] (tướng thứ nhất ngất) · kill=<loại đòn> (quái đầu đàn bị hạ bằng một đòn nặng) · mow=<loại đòn> (cả đám gục lần lượt)
 
 const CROP := Vector2i(360, 300)
 
@@ -137,5 +137,9 @@ func _scene() -> void:
 				g.heroes[0].hurt(9999.0, null, {"cause": "blade", "from": g.heroes[0].position + Vector2(0, 30), "lag": 0.3})
 				if q.contains("="):
 					g.heroes[0].respawn = float(q.get_slice("=", 1)))
+		elif q.begins_with("mow="):   # cả đám gục lần lượt, mỗi con trúng đòn từ một hướng
+			for i in foes.size():
+				var e = foes[i]
+				g.fx.after(0.3 + i * 0.12, func(): e.hurt(99999.0, "true", 0.0, {"cause": q.get_slice("=", 1), "from": e.position + Vector2.from_angle(i * 2.4) * 30.0}))
 		elif q.begins_with("kill=") and not foes.is_empty():
 			g.fx.after(0.8, func(): foes[0].hurt(99999.0, "true", 0.0, {"cause": q.get_slice("=", 1), "from": spot.pos, "heavy": true}))

@@ -208,6 +208,16 @@ func dust(p: Vector2, n: int, spread := 16.0) -> void:
 		_add("soft", game.view.at(p + d * spread, 0.08), Vector3(d.x * 0.7, rng.randf_range(0.2, 0.7), d.y * 0.7), rng.randf_range(0.12, 0.26), rng.randf_range(0.4, 0.75), col)
 
 
+## Thân người đổ xuống: bụi mỏng, thấp, bò ra xung quanh để không che cái xác.
+func thump(p: Vector2, big: float) -> void:
+	var col := _dust_col()
+	col.a *= 0.55
+	var a0 := rng.randf() * TAU
+	for i in 5:
+		var d := Vector2.from_angle(a0 + TAU * (i + rng.randf_range(-0.3, 0.3)) / 5.0)
+		_add("soft", game.view.at(p + d * 11.0 * big, 0.03), Vector3(d.x, 0.12, d.y) * rng.randf_range(0.7, 1.2) * big, rng.randf_range(0.06, 0.11) * big, rng.randf_range(0.28, 0.45), col)
+
+
 func trail(p: Vector2, up: float, col: Color) -> void:
 	_add("glow", game.view.at(p, up), Vector3.ZERO, 0.20, 0.28, col, 0.0, -0.7)
 

@@ -68,6 +68,21 @@ Thời gian hoãn = (mốc chạm − giây bắt đầu) ÷ tốc độ.
 - [x] **4.2 Động tác theo dáng mới.** Lúc đúc, đặt lại độ cao hông từng khung để chân luôn chạm đất; lúc nằm thì gập tay chân cho xác sát đất.
 - [x] **4.3 Sải bước.** Nhịp chân tính theo chân mới để không trượt.
 
+## Gói 5: Bộ xương thú và kiểu ngã
+- [x] **5.1 Sói.** 27 xương, da liền co giãn theo khớp; đi, kiệu, phi theo tốc độ, bàn chân bám đất. 20 kiểu ngã.
+- [x] **5.2 Dơi.** 29 xương, màng cánh gập khi đập lên và căng khi đập xuống. 20 kiểu rơi.
+- [x] **5.3 Thuồng luồng.** 27 xương, trườn đúng theo vệt đã đi, đớp có lấy đà, quất đuôi cả thân. 9 kiểu gục tính thẳng lúc chơi.
+- [x] **5.4 Trâu.** 36 xương, bước chân thật, dồn trọng lượng, co một chân nghỉ, con cò giữ thăng bằng.
+- [x] **5.5 Người và quái.** 28 kiểu ngã tính theo vật lý (`tools/ragdoll.gd`, `tools/falls.gd`), chọn theo đòn kết liễu, hai con liền nhau không trùng kiểu. Quái xương có lúc rã từng khúc.
+- [x] **5.6 Trùm và tướng.** Mỗi trùm một nhóm kiểu ngã riêng. Mỗi tướng ba kiểu ngất, tỉnh lại thì chống tay ngồi dậy.
+- [x] **5.7 Khói bụi lúc gục.** Bỏ cục khói che mất cú ngã; chỉ còn bụi mỏng bốc đúng lúc thân chạm đất.
+
+## Gói 6: Hình nét, nhân vật rõ
+- [x] **6.1 Khung hình nét.** Vẽ 3D lớn gấp rưỡi rồi thu lại, khử răng cưa 4x, thêm lớp làm nét, bóng đổ gọn mép. Tắt được trong Cài đặt.
+- [x] **6.2 Viền mực.** Người, quái, thú có viền tối theo màu từng mảng, sáng hơn cảnh vật một chút.
+- [x] **6.3 Khe tối.** Lúc đúc, tính chỗ bị che rồi tô sẫm vào màu đỉnh; lúc chơi không tốn máy.
+- [x] **6.4 Trang phục.** Giáp vai, bao tay, giáp váy, hộ tâm kính, vân kiên, ống tên cho năm tướng; sửa màu da, tóc bị nhuộm nhầm; quái xương mắt phát sáng.
+
 ## Cách làm
 1. Tạo nhánh mới từ `main`, làm lần lượt Gói 1 → 2 → 3.
 2. Xong mỗi gói thì mở game lên xem, chỉnh rồi mới qua gói sau.

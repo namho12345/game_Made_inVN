@@ -3,6 +3,7 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/bake_cast.gd
 ## Kết quả: models/cast/<tên>.res, models/cast/rig.scn
 
+const Falls = preload("res://tools/falls.gd")
 const Cast = preload("res://scripts/view/cast.gd")
 const Kit = preload("res://scripts/view/mesh_kit.gd")
 const DIR := "res://models/cast/"
@@ -74,6 +75,20 @@ func _save_rig(knight: Node, skel: Skeleton3D, skin: Skin) -> void:
 		_refit(an, skel)
 		an.loop_mode = Animation.LOOP_LINEAR if Cast.ANIMS[n][1] else Animation.LOOP_NONE
 		lib.add_animation(n, an)
+	# các kiểu ngã tính bằng vật lý, bắt đầu từ thế đứng "idle"
+	var start: Array[Transform3D] = []
+	var idle := lib.get_animation("idle")
+	for b in KEEP_BONES:
+		var l := sk.get_bone_rest(b)
+		for t in idle.get_track_count():
+			if String(idle.track_get_path(t).get_concatenated_subnames()) == sk.get_bone_name(b):
+				if idle.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+					l.basis = Basis(idle.rotation_track_interpolate(t, 0.0))
+				elif idle.track_get_type(t) == Animation.TYPE_POSITION_3D:
+					l.origin = idle.position_track_interpolate(t, 0.0)
+		start.append(start[sk.get_bone_parent(b)] * l if b > 0 else l)
+	for n in Falls.NAMES:
+		lib.add_animation(n, Falls.new().make(n, sk, start, KEEP_BONES))
 	var ap := AnimationPlayer.new()
 	ap.name = "Anim"
 	ap.add_animation_library("", lib)
@@ -289,13 +304,21 @@ func _sample(mat: Material, uv: Vector2) -> Color:
 	return i.get_pixel(clampi(int(fposmod(uv.x, 1.0) * i.get_width()), 0, i.get_width() - 1), clampi(int(fposmod(uv.y, 1.0) * i.get_height()), 0, i.get_height() - 1))
 
 
+var _metal := 0.0   # độ ánh kim của luật vừa dùng
+
+
 func _dye(part: String, c: Color, rules: Array) -> Color:
+	_metal = 0.0
 	for r in rules:
 		if r[0] != "" and not part.contains(r[0]):
 			continue
 		var grey: bool = r[1] < 0
 		if grey != (c.s <= 0.22) and r[2] < 1.0 or (not grey and (c.h < r[1] or c.h > r[2])):
 			continue
+		if r[3] == null:   # luật "giữ nguyên": da mặt, da tay
+			return c
+		if r.size() > 4:
+			_metal = r[4]
 		var to: Color = r[3]
 		var k := clampf(c.v / 0.62, 0.45, 1.45)
 		return Color(minf(to.r * k, 1.0), minf(to.g * k, 1.0), minf(to.b * k, 1.0))
@@ -308,11 +331,12 @@ var C: PackedColorArray
 var B: PackedInt32Array
 var W: PackedFloat32Array
 var I: PackedInt32Array
+var D: PackedFloat32Array   # khe tối tới mức nào: 1 ở quần áo giáp trụ, ít hơn ở mặt, 0 ở chỗ tự sáng
 var U: PackedVector2Array   # x: độ ánh kim, y: độ mềm của vải; xem mesh_kit.gd
 
 
 func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin) -> void:
-	V = []; N = []; C = []; B = []; W = []; I = []; U = []
+	V = []; N = []; C = []; B = []; W = []; I = []; U = []; D = []
 	var src = load("res://models/kaykit/%s.glb" % spec.base).instantiate()
 	for m in src.find_children("*", "MeshInstance3D", true, false):
 		var nm := String(m.name)
@@ -325,6 +349,7 @@ func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin) -> void:
 		for m in ps.find_children("*", "MeshInstance3D", true, false):
 			_add_part(m, String(pr[0]), spec.dye, skel, pr[1], m.transform)
 		ps.free()
+	_deep = 1.0
 	for g in spec.gear:
 		var k := Kit.new(3)
 		var bone := skel.find_bone(Cast.gear(k, g))
@@ -343,6 +368,8 @@ func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin) -> void:
 	arr[Mesh.ARRAY_BONES] = B
 	arr[Mesh.ARRAY_WEIGHTS] = W
 	arr[Mesh.ARRAY_INDEX] = I
+	Kit.ink(arr)
+	_shade(arr)
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
 	im.generate_lods(60.0, 25.0, [])
@@ -354,8 +381,52 @@ func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin) -> void:
 	print("%s verts=%d tris=%d lods=%d save=%d" % [key, V.size(), I.size() / 3, im.get_surface_lod_count(0), ResourceSaver.save(mesh, DIR + key + ".res", ResourceSaver.FLAG_COMPRESS)])
 
 
+var _deep := 1.0
+
+
+## Tô khe tối vào màu đỉnh: từ mỗi đỉnh bắn tia ra quanh, càng bị che càng sẫm; chân sẫm hơn đầu một chút.
+func _shade(arr: Array) -> void:
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var faces := PackedVector3Array()
+	var top := 0.1
+	for i in idx:
+		faces.append(V[i])
+	for p in V:
+		top = maxf(top, p.y)
+	var tm := TriangleMesh.new()
+	tm.create_from_faces(faces)
+	const RAYS := 28
+	const FAR := 0.5
+	var col: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+	for i in V.size():
+		if D[i] <= 0.0:
+			continue
+		var n := N[i]
+		var x := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
+		var y := n.cross(x)
+		var shut := 0.0
+		for r in RAYS:
+			var z := sqrt((r + 0.5) / RAYS)   # dày hơn quanh hướng pháp tuyến
+			var a := r * 2.39996
+			var s := sqrt(1.0 - z * z)
+			var dir := x * cos(a) * s + y * sin(a) * s + n * z
+			var o := V[i] + n * 0.015 + dir * 0.01
+			var hit := tm.intersect_ray(o, dir)
+			if hit.is_empty():
+				continue
+			var t: int = hit.face_index * 3
+			if (faces[t + 2] - faces[t]).cross(faces[t + 1] - faces[t]).dot(dir) < 0.0:   # trúng mặt trong nghĩa là đỉnh đang nằm lút trong khối khác
+				shut += maxf(0.0, 1.0 - o.distance_to(hit.position) / FAR)
+		var k := clampf(shut / RAYS * 1.7, 0.0, 1.0) * D[i]
+		var lift := lerpf(0.84, 1.06, smoothstep(0.0, 2.0, V[i].y)) if D[i] > 0.9 else 1.0
+		var c := col[i]
+		col[i] = Color(minf(c.r * lift * lerpf(1.0, 0.42, k), 1.0), minf(c.g * lift * lerpf(1.0, 0.34, k), 1.0), minf(c.b * lift * lerpf(1.0, 0.42, k), 1.0), c.a)
+	arr[Mesh.ARRAY_COLOR] = col
+
+
 func _vert(p: Vector3, n: Vector3, c: Color, b: Array, w: Array, shine := Vector2.ZERO) -> void:
 	U.append(shine)
+	D.append(_deep if c.a > 0.9 else 0.0)
 	V.append(p)
 	N.append(n)
 	C.append(c)
@@ -373,6 +444,7 @@ func _soft(part: String, p: Vector3, box: AABB) -> float:
 func _add_part(m: MeshInstance3D, part: String, rules: Array, skel: Skeleton3D, bone_name: String, xf: Transform3D) -> void:
 	var cloth := part.contains("Cape") or part.contains("Cloak")
 	var box: AABB = m.mesh.get_aabb()
+	_deep = 0.45 if part.contains("Head") else 1.0
 	for s in m.mesh.get_surface_count():
 		var a: Array = m.mesh.surface_get_arrays(s)
 		var mat: Material = m.mesh.surface_get_material(s)
@@ -386,7 +458,7 @@ func _add_part(m: MeshInstance3D, part: String, rules: Array, skel: Skeleton3D, 
 		for i in a[Mesh.ARRAY_VERTEX].size():
 			var c := _dye(part, _sample(mat, a[Mesh.ARRAY_TEX_UV][i]), rules)
 			c.a = 0.12 if part.ends_with("Eyes") else 1.0
-			var shine := Vector2(0.0, _soft(part, a[Mesh.ARRAY_VERTEX][i], box) if cloth else 0.0)
+			var shine := Vector2(_metal, _soft(part, a[Mesh.ARRAY_VERTEX][i], box) if cloth else 0.0)
 			if bone >= 0:
 				_vert(to * a[Mesh.ARRAY_VERTEX][i], (to.basis * a[Mesh.ARRAY_NORMAL][i]).normalized(), c, [bone, 0, 0, 0], [1.0, 0.0, 0.0, 0.0], shine)
 			else:

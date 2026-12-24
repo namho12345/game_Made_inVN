@@ -360,6 +360,35 @@ func arrays(skinned := false) -> Array:
 	return arr
 
 
+## Chuẩn bị lưới cho viền mực (ink.gdshader): xếp đỉnh cho mặt trước quay đúng hướng pháp tuyến,
+## rồi ghi vào TANGENT pháp tuyến chung của các đỉnh trùng chỗ, để lưới nở ra mà không rách ở cạnh gãy.
+static func ink(arr: Array) -> void:
+	var p: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var nm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(p.size()))
+	var sum := {}
+	for t in range(0, idx.size(), 3):
+		var a := idx[t]
+		var b := idx[t + 1]
+		var d := idx[t + 2]
+		var face := (p[d] - p[a]).cross(p[b] - p[a])   # Godot: mặt trước xếp theo chiều kim đồng hồ
+		if face.dot(nm[a] + nm[b] + nm[d]) < 0.0:
+			idx[t + 1] = d
+			idx[t + 2] = b
+			face = -face
+		face = face.normalized()
+		for q in [[a, b, d], [b, d, a], [d, a, b]]:
+			var key := Vector3i((p[q[0]] * 2000.0).round())
+			sum[key] = sum.get(key, Vector3.ZERO) + face * (p[q[1]] - p[q[0]]).angle_to(p[q[2]] - p[q[0]])
+	var tan := PackedFloat32Array()
+	for i in p.size():
+		var s: Vector3 = sum.get(Vector3i((p[i] * 2000.0).round()), nm[i])
+		s = s.normalized() if s.length() > 0.05 else nm[i]
+		tan.append_array([s.x, s.y, s.z, 1.0])
+	arr[Mesh.ARRAY_TANGENT] = tan
+	arr[Mesh.ARRAY_INDEX] = idx
+
+
 func mesh(mat: Material, skinned := false) -> ArrayMesh:
 	var arr := arrays(skinned)
 	var m := ArrayMesh.new()

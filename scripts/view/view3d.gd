@@ -7,6 +7,7 @@ const Props = preload("res://scripts/view/props3d.gd")
 const Buffalo = preload("res://scripts/view/buffalo.gd")
 const Levels = preload("res://scripts/levels.gd")
 const ToonShader = preload("res://shaders/toon.gdshader")
+const InkShader = preload("res://shaders/ink.gdshader")
 const Ambience = preload("res://scripts/view/ambience.gd")
 
 const PX := 0.025
@@ -85,6 +86,19 @@ static func toon(wind := 0.0, glow := 0.0) -> ShaderMaterial:
 		if wind > 0.0:
 			_windy.append(m)
 	return _mats[key]
+
+
+## Vật liệu của người và quái: như toon() nhưng tươi hơn một chút và có viền mực.
+static func living() -> ShaderMaterial:
+	if not _mats.has("living"):
+		var m := ShaderMaterial.new()
+		m.shader = ToonShader
+		m.set_shader_parameter("pop", 1.0)
+		var ink := ShaderMaterial.new()
+		ink.shader = InkShader
+		m.next_pass = ink
+		_mats["living"] = m
+	return _mats["living"]
 
 
 ## Dựng mô hình một lần rồi dùng lại. fn(kit) thêm hình vào kit.
@@ -263,7 +277,7 @@ func _lights() -> void:
 	sun.light_energy = mood.sun_e
 	sun.shadow_enabled = true
 	sun.shadow_opacity = 0.82
-	sun.shadow_blur = 1.3
+	sun.shadow_blur = 0.8
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL

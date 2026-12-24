@@ -438,11 +438,17 @@ func _fall(r: Rec) -> void:
 		return
 	var frozen: bool = r.end.get("frozen", false)
 	var cause: String = r.end.get("cause", "")
-	r.a.die(cause, _push(r, r.end), r.end.get("heavy", false), frozen)
+	var yaw := _push(r, r.end)
+	r.a.die(cause, yaw, r.end.get("heavy", false), frozen)
 	if frozen:
 		game.fx.shatter(_chest(r), r.a.scl / 0.35)   # 1.0 = cỡ người thường
 	elif cause == "burn":
 		r.smoke = 1.0
+	if not frozen:
+		# bụi bốc lên đúng lúc thân chạm đất, không phải lúc trúng đòn
+		var at: Vector2 = r.last + Vector2(sin(yaw), cos(yaw)) * 12.0 * r.a.scl / 0.35
+		var big := 1.8 if r.major else 1.0
+		game.fx.after(r.a.thud, func(): game.fx.thump(at, big))
 	_dying.append(r)
 
 

@@ -54,6 +54,11 @@ func _process(_delta: float) -> bool:
 			_hero_skills()
 			_terrain()
 		16:
+			var vols := [game.save.sfx_vol, game.save.music_vol]
+			game.click(Data.BTN_SOUND)
+			_check(game.save.mute and AudioServer.is_bus_mute(0), "nút loa phải tắt hết âm thanh")
+			game.click(Data.BTN_SOUND)
+			_check(not game.save.mute and not AudioServer.is_bus_mute(0) and vols == [game.save.sfx_vol, game.save.music_vol], "bấm lại thì có tiếng, âm lượng giữ nguyên")
 			game.toggle_pause()
 			_check(game.paused, "tạm dừng")
 		18:
@@ -98,7 +103,7 @@ func _menus_fit() -> void:
 		_check(not g.menu.is_empty() and g.menu.p == g.slots[i].p, "bấm ô %d phải mở đúng ô đó" % i)
 		for b in g.menu_buttons():
 			_check(Rect2(24, 24, Data.W - 48, Data.H - 48).has_point(b.p), "nút ô %d lọt ra ngoài màn hình %s" % [i, b.p])
-			for q in [Data.BTN_SPEED, Data.BTN_PAUSE]:
+			for q in [Data.BTN_SOUND, Data.BTN_SPEED, Data.BTN_PAUSE]:
 				_check(b.p.distance_to(q) > 44.0, "nút ô %d đè nút góc phải" % i)
 	g.menu = {}
 
