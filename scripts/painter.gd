@@ -81,6 +81,11 @@ func scale(s: Vector2) -> void:
 	xf = xf * Transform2D(0.0, s, 0.0, Vector2.ZERO)
 
 
+## Phóng to k lần quanh điểm `at`: nơi vẽ vẫn dùng toạ độ như cũ.
+func zoom(at: Vector2, k: float) -> void:
+	xf = xf * Transform2D(0.0, Vector2(k, k), 0.0, at * (1.0 - k))
+
+
 func reset() -> void:
 	xf = Transform2D.IDENTITY
 	_stack.clear()
@@ -400,8 +405,15 @@ func text(font: Font, s: String, p: Vector2, size: int, col: Color, align := "le
 		x -= w
 	var pos := Vector2(x, p.y + size * 0.36)
 	var outline := Color(SHADOW, SHADOW.a * col.a)
-	ci.draw_string_outline(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(3, int(size / 4.0)), outline)
-	ci.draw_string(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+	var fine := sharp()
+	ci.draw_string_outline(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(3, int(size / 4.0)), outline, 3, 0, 0, fine)
+	ci.draw_string(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col, 3, 0, 0, fine)
+
+
+## Chữ nằm trong khối phóng to phải dựng nét ở cỡ thật, không thì nhoè. 0: để máy tự tính.
+func sharp() -> float:
+	var k := xf.get_scale().x
+	return 0.0 if k < 1.01 else ci.get_viewport().get_oversampling() * k
 
 
 static func ellipse_pts(c: Vector2, rx: float, ry: float, n := 28) -> PackedVector2Array:

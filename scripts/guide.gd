@@ -51,12 +51,19 @@ func step() -> int:
 
 ## Khung chữ nằm sát góc phải dưới màn hình.
 func box() -> Rect2:
-	return Rect2(BOX.position + game.edge.end - Vector2(Data.W, Data.H), BOX.size)
+	var k := zoom()
+	return Rect2(game.edge.end + (BOX.position - Vector2(Data.W, Data.H)) * k, BOX.size * k)
+
+
+## Khung chữ to theo cỡ nút, nhưng không được chạm hàng nút góc trái dưới.
+func zoom() -> float:
+	return minf(game.ui, (game.edge.end.x - 8.0 - game.low(Vector2(388, 0)).x) / BOX.size.x)
 
 
 func skip_rect() -> Rect2:
 	var r := box()
-	return Rect2(r.end.x - 92, r.position.y + 8, 82, 26)
+	var k := zoom()
+	return Rect2(r.end.x - 92 * k, r.position.y + 8 * k, 82 * k, 26 * k)
 
 
 func finish() -> void:

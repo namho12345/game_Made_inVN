@@ -7,6 +7,8 @@ const Data = preload("res://scripts/data.gd")
 ## 3:2, 16:9, 20:9, 21:9, 16:10, 4:3, gần vuông (máy gập).
 const SIZES := [Vector2i(1440, 960), Vector2i(1920, 1080), Vector2i(2400, 1080), Vector2i(2520, 1080), Vector2i(2560, 1600), Vector2i(2048, 1536), Vector2i(2208, 1840)]
 const LEVELS := [0, 9, 34]
+## Cỡ nút của từng màn hình trên: điện thoại nhỏ thì nút to nhất, máy gập to vừa, tablet giữ nguyên.
+const UI := [1.0, 1.4, 1.4, 1.4, 1.0, 1.0, 1.1]
 
 var game
 var frame := 0
@@ -41,18 +43,22 @@ func _process(_d: float) -> bool:
 	var n := SIZES.size()
 	if frame % 4 == 1 and k < n * LEVELS.size():
 		root.size = SIZES[k % n]
+		game.ui = UI[k % n]
 		game.start_level(LEVELS[k / n])
 	elif frame % 4 == 3 and k < n * LEVELS.size():
 		_screen(SIZES[k % n], "%s màn %d: " % [SIZES[k % n], LEVELS[k / n] + 1])
 		k += 1
 	elif k == n * LEVELS.size() and frame % 4 == 1:
 		root.size = SIZES[2]
+		game.ui = UI[2]
 		game.start_level(0)
 	elif k == n * LEVELS.size() and frame % 4 == 3:
 		_taps()
 		_fingers()
 		_back()
 		_pace()
+		_sizes()
+		_boards()
 		fails += errors.n
 		print("TOUCH_DONE fails=%d" % fails)
 		quit(1 if fails > 0 else 0)
@@ -77,16 +83,43 @@ func _pace() -> void:
 	Engine.max_fps = was
 
 
+## Điện thoại 6,5 inch thì nút phải to lên, tablet 11 inch thì thôi, máy khai mật độ sai cũng không được quá cỡ.
+func _sizes() -> void:
+	_check(game.ui_for(1080 / 640.0, 400.0) > 1.3, "điện thoại thì nút phải to lên")
+	_check(game.ui_for(1600 / 640.0, 280.0) == 1.0, "tablet thì nút giữ nguyên")
+	for dpi in [0.0, -1.0, 9999.0]:
+		var u: float = game.ui_for(1.7, dpi)
+		_check(u >= 1.0 and u <= game.UI_MAX, "mật độ %s mà nút to %s lần" % [dpi, u])
+
+
+## Bảng tạm dừng, cài đặt, hết ván phóng to rồi vẫn phải nằm gọn trong màn hình.
+func _boards() -> void:
+	var g = game
+	g.ui = g.UI_MAX
+	g.start_level(0)
+	var seen: Rect2 = g.edge.grow(1.0)
+	for q in [["tạm dừng", g.menus._pause], ["cài đặt", g.menus._settings], ["thắng", g.menus.show_end.bind(true, 2)], ["thua", g.menus.show_end.bind(false, 0)]]:
+		q[1].call()
+		var cc: Control = g.menus._box.get_children().filter(func(c): return c is CenterContainer)[-1]
+		var need: Vector2 = cc.get_child(0).get_combined_minimum_size() * cc.scale
+		_check(cc.scale.x >= 1.0 and seen.encloses(Rect2(Vector2(480, 320) - need / 2.0, need)), "bảng %s ra ngoài màn hình: %s, phóng %.2f" % [q[0], need, cc.scale.x])
+
+
 func _screen(size: Vector2i, who: String) -> void:
 	var g = game
 	var see: Vector2 = g.get_viewport().get_visible_rect().size
 	_check(absf(see.x / see.y - float(size.x) / size.y) < 0.01 and see.x >= 959.0 and see.y >= 639.0, who + "khung nhìn %s" % see)
 	_check(g.edge.size.is_equal_approx(see) and g.edge.get_center().is_equal_approx(Vector2(480, 320)), who + "khung 960×640 phải nằm giữa %s" % g.edge)
 	g.view.settle()
+	var u: float = g.ui
+	var corner := [Data.BTN_SOUND, Data.BTN_SPEED, Data.BTN_PAUSE].map(func(q): return g.spot(q))
 	for b in g.action_buttons():
-		_check(g.edge.grow(-20.0).has_point(b.p), who + "nút %s ra ngoài" % b.id)
-	for q in [Data.BTN_SOUND, Data.BTN_SPEED, Data.BTN_PAUSE]:
-		_check(g.edge.grow(-20.0).has_point(g.spot(q)), who + "nút góc phải ra ngoài")
+		_check(g.edge.grow(-20.0 * u).has_point(b.p), who + "nút %s ra ngoài" % b.id)
+	for q in corner:
+		_check(g.edge.grow(-20.0 * u).has_point(q), who + "nút góc phải ra ngoài")
+	var boss: Rect2 = g.hud.boss_rect()
+	_check(boss.position.x >= g.edge.position.x + 310.0 * u and boss.end.x <= corner[0].x - 20.0 * u, who + "thanh máu trùm đè bảng trên cùng")
+	_check(g.guide.box().position.x >= g.action_buttons()[-1].p.x + 27.0 * u and g.edge.encloses(g.guide.box()), who + "khung hướng dẫn đè hàng nút")
 	for w in g.wave_buttons():
 		_check(g.edge.grow(-10.0).has_point(w), who + "nút gọi đợt ra ngoài %s" % w)
 	for i in g.slots.size():
@@ -95,7 +128,10 @@ func _screen(size: Vector2i, who: String) -> void:
 		g.click(g.scr(s.p))
 		_check(not g.menu.is_empty() and g.menu.p == s.p, who + "bấm ô %d phải mở đúng ô đó" % i)
 		for b in g.menu_buttons():
-			_check(g.edge.grow(-24.0).has_point(b.p), who + "nút ô %d ra ngoài" % i)
+			_check(g.edge.grow(-24.0 * u).has_point(b.p), who + "nút ô %d ra ngoài" % i)
+			for q in corner:
+				_check(b.p.distance_to(q) > 44.0 * u, who + "nút ô %d đè nút góc phải" % i)
+			_check(g.hovered_button(b.p).p == b.p, who + "nút ô %d bấm nhầm sang nút khác" % i)
 	g.menu = {}
 
 

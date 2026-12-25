@@ -59,7 +59,9 @@ func _draw() -> void:
 	_bars(P)
 	_floaters(P, f)
 	var o: Vector2 = g.edge.position
-	if not Sprites.draw(self, "ui_panel", 0, Transform2D(0.0, o + Vector2(8, 7))):
+	P.push()
+	P.zoom(o, g.ui)
+	if not Sprites.draw(self, "ui_panel", 0, P.xf * Transform2D(0.0, o + Vector2(8, 7))):
 		P.box(panel_sb, Rect2(o + Vector2(10, 10), Vector2(PANEL_W, 40)))
 	_heart(P, o + Vector2(32, 30))
 	P.text(f, str(g.lives), o + Vector2(46, 30), 17, Color("#ff9a8a") if g.lives <= 5 else Color.WHITE)
@@ -67,21 +69,29 @@ func _draw() -> void:
 	P.text(f, str(int(_shown_gold)), o + Vector2(112, 30), 17, Color("#ffe07a"))
 	_skull(P, o + Vector2(184, 30), 0.9)
 	P.text(f, Lang.t("Đợt %d ∞") % g.wave if g.mode == "endless" else Lang.t("Đợt %d/%d") % [g.wave, g.total_waves()], o + Vector2(198, 30), 17, Color.WHITE)
+	P.pop()
 
-	_round_btn(P, g.spot(Data.BTN_SOUND), 20.0, false)
-	_speaker(P, g.spot(Data.BTN_SOUND), not g.save.mute)
-	_round_btn(P, g.spot(Data.BTN_SPEED), 20.0, g.speed == 2)
-	P.text(f, "x%d" % g.speed, g.spot(Data.BTN_SPEED), 15, Color.WHITE, "center")
-	var bp: Vector2 = g.spot(Data.BTN_PAUSE)
+	P.push()
+	P.zoom(Vector2(g.edge.end.x, o.y), g.ui)
+	var top := Vector2(g.edge.end.x - Data.W, o.y)   # spot() đã nhân cỡ, trong khối phóng thì dùng toạ độ gốc
+	_round_btn(P, top + Data.BTN_SOUND, 20.0, false)
+	_speaker(P, top + Data.BTN_SOUND, not g.save.mute)
+	_round_btn(P, top + Data.BTN_SPEED, 20.0, g.speed == 2)
+	P.text(f, "x%d" % g.speed, top + Data.BTN_SPEED, 15, Color.WHITE, "center")
+	var bp: Vector2 = top + Data.BTN_PAUSE
 	_round_btn(P, bp, 20.0, g.paused)
 	P.rect(Rect2(bp.x - 6, bp.y - 7, 4, 14), Color.WHITE)
 	P.rect(Rect2(bp.x + 2, bp.y - 7, 4, 14), Color.WHITE)
+	P.pop()
 
 	if g.mode != "":
 		var s: String = Lang.t("Mức Khó") if g.mode == "hard" else Lang.t("Vô tận, kỷ lục đợt %d") % g.save.best_of(g.level)
 		var r := Rect2(o.x + 10, o.y + 55, f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 24.0, 24)
+		P.push()
+		P.zoom(o, g.ui)
 		P.box(panel_sb, r)
 		P.text(f, s, r.get_center(), 15, Color("#ffb08a"), "center")
+		P.pop()
 	_boss_bar(P, f)
 	_abilities(P, f)
 	if not g.over and not g.win and not g.paused:
@@ -112,9 +122,12 @@ func _faint(P, h) -> void:
 		for j in 10:
 			pts.append(q + Vector2.from_angle(-PI / 2 + j * PI / 5.0) * (4.6 if j % 2 == 0 else 2.0) * k)
 		P.poly(pts, Color("#ffe066"))
+	P.push()
+	P.zoom(c, game.ui)
 	P.circle(c, 12.0, Color(0.08, 0.05, 0.03, 0.78))
 	P.ring(c, 12.0, Color("#ffd24a"), 2.6, -PI / 2, -PI / 2 + TAU * clampf(1.0 - h.respawn / h.HERO_DOWN, 0.01, 1.0))
 	P.text(game.font, str(ceili(h.respawn)), c, 15, Color.WHITE, "center")
+	P.pop()
 
 
 func _foe_bar(P, p: Vector2, up: float, flying: bool, big: bool, left: float, elite := false) -> void:
@@ -172,7 +185,10 @@ func _floaters(P, f: Font) -> void:
 	for q in game.fx.texts:
 		var c: Vector2 = game.scr(q.p, q.up)
 		var a := clampf(q.life * 2.0, 0.0, 1.0)
+		P.push()
+		P.zoom(c, game.ui)
 		P.text(f, q.s, c, 16, Color(q.col, a), "center")
+		P.pop()
 
 
 func _boss_bar(P, f: Font) -> void:
@@ -188,13 +204,24 @@ func _boss_bar(P, f: Font) -> void:
 
 ## Tên trùm vừa vào sân, hiện to đúng chỗ sẽ là thanh máu của nó: dải trên cùng không có ô xây nào.
 const BANNER := Rect2(330, 6, 470, 50)
+const BOSS_W := 330.0
+
+## Khung thanh máu trùm: giữa bảng mạng vàng và ba nút góc phải, chật thì nhỏ lại.
+func boss_rect() -> Rect2:
+	var room: Vector2 = game.top_room()
+	var w: float = minf(BOSS_W * game.ui, room.y - room.x)
+	return Rect2(clampf(510.0 - w / 2.0, room.x, room.y - w), game.edge.position.y + 6.0, w, 50.0 * w / BOSS_W)
+
 
 func _banner(P, f: Font) -> bool:
 	var q: Dictionary = game.banner
 	if q.is_empty():
 		return false
 	var a := clampf(q.life / 0.3, 0.0, 1.0) * clampf((q.T - q.life) / 0.2, 0.0, 1.0)
-	var c: Vector2 = Vector2(510, BANNER.get_center().y + game.edge.position.y)
+	var at := boss_rect()
+	var c: Vector2 = at.position + Vector2(at.size.x / 2.0, 25.0)
+	P.push()
+	P.zoom(Vector2(c.x, at.position.y), at.size.x / BOSS_W)
 	var w: float = (300.0 if q.big else 200.0) * (0.6 + 0.4 * ease(clampf((q.T - q.life) / 0.35, 0.0, 1.0), 0.3))
 	var h := 46.0 if q.big else 30.0
 	P.lit = false
@@ -207,6 +234,7 @@ func _banner(P, f: Font) -> bool:
 				PackedColorArray([side, mid, mid, side] if i == 0 else [mid, side, side, mid]))
 	P.lit = true
 	P.text(f, q.text, c, 27 if q.big else 17, Color(1.0, 0.88, 0.55, a), "center")
+	P.pop()
 	return true
 
 
@@ -214,7 +242,10 @@ func _boss_hp(P, f: Font, title: String, left: float, angry := false) -> void:
 	if _banner(P, f):
 		return
 	var w := 300.0
-	var r := Rect2(480 - w / 2 + 30, 34 + game.edge.position.y, w, 12)
+	var at := boss_rect()
+	P.push()
+	P.zoom(at.position, at.size.x / BOSS_W)
+	var r := Rect2(at.position + Vector2(15, 28), Vector2(w, 12))
 	P.box(panel_sb, r.grow_individual(12, 26, 12, 8))
 	P.text(f, title, Vector2(r.position.x + w / 2, r.position.y - 13), 16, Color("#ffb0a0"), "center")
 	P.lit = false
@@ -222,6 +253,7 @@ func _boss_hp(P, f: Font, title: String, left: float, angry := false) -> void:
 	P.rect(Rect2(r.position, Vector2(w * clampf(left, 0.0, 1.0), r.size.y)), Color("#ff7a1f") if angry else Color("#d8402f"))
 	P.rect(Rect2(r.position + Vector2(w / 2 - 1, 0), Vector2(2, r.size.y)), Color("#ffe0a0"))   # mốc đổi giai đoạn
 	P.lit = true
+	P.pop()
 
 
 ## Thông báo lớn: nước dâng, núi lửa phun.
@@ -232,10 +264,13 @@ func _notice(P, f: Font) -> void:
 	var a := clampf(q.life / 0.4, 0.0, 1.0)
 	var w := f.get_string_size(q.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 44.0
 	var r := Rect2(Data.W / 2 - w / 2, 84 + game.edge.position.y, w, 40)
+	P.push()
+	P.zoom(Vector2(Data.W / 2, game.edge.position.y), minf(game.ui, game.edge.size.x / (w + 16.0)))
 	bubble_sb.fill = Color(Woodcut.RED, a)
 	bubble_sb.ink = Color(Woodcut.INK, a)
 	P.box(bubble_sb, r)
 	P.text(f, q.text, r.get_center(), 18, Color(1.0, 0.95, 0.8, a), "center")
+	P.pop()
 
 
 # ---------------------------------------------------------------- khối giao diện
@@ -251,7 +286,7 @@ func _wave_buttons(P, f: Font, now: float) -> void:
 		var pulse := 1.0 + sin(now * 5.0) * 0.06
 		P.push()
 		P.translate(c)
-		P.scale(Vector2(pulse, pulse))
+		P.scale(Vector2(pulse, pulse) * g.ui)
 		P.circle(Vector2(1, 3), 23.0, Color(0, 0, 0, 0.35))
 		P.circle(Vector2.ZERO, 22.0, Color("#8a1d1d"))
 		P.ring(Vector2.ZERO, 22.0, Color("#ffcf5a"), 3.0)
@@ -259,7 +294,7 @@ func _wave_buttons(P, f: Font, now: float) -> void:
 			P.ring(Vector2.ZERO, 26.0, Color("#ffef9a"), 4.0, -PI / 2, -PI / 2 + TAU * minf(g.countdown / g.map.gap, 1.0))
 		_skull(P, Vector2.ZERO, 1.15)
 		P.pop()
-		if g.mouse.distance_to(c) < (36.0 if g.touch else 26.0):
+		if g.on_wave(g.mouse, c):
 			over = c
 	# chỉ hiện khi rê vào nút, kẻo che mất ô xây
 	preview = over
@@ -281,16 +316,19 @@ func _wave_preview(P, f: Font, c: Vector2) -> void:
 	for q in rows:
 		w = maxf(w, maxf(wide.call(Lang.t("%d %s") % [q[1], Lang.t(Data.ENEMIES[q[0]].name)], 15), wide.call(Lang.t(Data.ENEMIES[q[0]].desc), 13)) + 68.0)
 	var h := 40.0 + rows.size() * 34.0 + 24.0 + (20.0 if wet else 0.0) + (20.0 if elite != "" else 0.0)
-	var x := clampf(c.x + 34.0, 8.0, Data.W - w - 8.0)
-	if x < c.x + 28.0 and c.x > Data.W / 2:
-		x = c.x - w - 34.0
-	var y := clampf(c.y - 30.0, 58.0, Data.H - h - 60.0)
+	var k: float = minf(g.ui, (Data.H - 118.0) / h)
+	var x := clampf(c.x + 34.0 * g.ui, g.edge.position.x + 8.0, g.edge.end.x - w * k - 8.0)
+	if x < c.x + 28.0 * g.ui and c.x > Data.W / 2:
+		x = c.x - w * k - 34.0 * g.ui
+	var y := clampf(c.y - 30.0 * k, 58.0, Data.H - h * k - 60.0)
+	P.push()
+	P.zoom(Vector2(x, y), k)
 	P.box(panel_sb, Rect2(x, y, w, h))
 	P.text(f, Lang.t("Đợt %d") % (g.wave + 1), Vector2(x + 14, y + 20), 16, YELLOW)
 	for i in rows.size():
 		var d: Dictionary = Data.ENEMIES[rows[i][0]]
 		var yy := y + 54.0 + i * 34.0
-		g.icons.draw(self, rows[i][0], Vector2(x + 30, yy), 19.0)
+		g.icons.draw(self, rows[i][0], Vector2(x + 30, yy), 19.0, Color.WHITE, P.xf)
 		P.text(f, Lang.t("%d %s") % [rows[i][1], Lang.t(d.name)], Vector2(x + 54, yy - 7), 15, Color("#ffb0a0") if d.get("boss", false) else Color.WHITE)
 		P.text(f, Lang.t(d.desc), Vector2(x + 54, yy + 9), 13, CREAM)
 	if wet:
@@ -298,6 +336,7 @@ func _wave_preview(P, f: Font, c: Vector2) -> void:
 	if elite != "":
 		P.text(f, elite, Vector2(x + 14, y + h - (55 if wet else 35)), 14, ELITE)
 	P.text(f, foot, Vector2(x + 14, y + h - 15), 14, YELLOW)
+	P.pop()
 
 
 func _abilities(P, f: Font) -> void:
@@ -310,17 +349,18 @@ func _abilities(P, f: Font) -> void:
 		var id: String = b.id
 		var h = b.h
 		var c: Vector2 = b.p
+		P.push()
+		P.zoom(c, g.ui)
 		_round_btn(P, c, 27.0, (id == "hero" and g.hero_sel == h) or (id != "hero" and g.ability == id and (h == null or g.caster == h)))
 		match id:
 			"meteor":
 				_icon_meteor(P, c)
 			"reinf":
-				g.icons.draw(self, "reinf", c, 20.0)
+				g.icons.draw(self, "reinf", c, 20.0, Color.WHITE, P.xf)
 			"skill":
 				SkillIcons.draw(P, h.hdef.skills[0].id, c)
 			_:
-				g.icons.draw(self, h.hdef.look, c + Vector2(0, -1), 21.0)
-		P.reset()
+				g.icons.draw(self, h.hdef.look, c + Vector2(0, -1), 21.0, Color.WHITE, P.xf)
 		var frac := 0.0
 		var left := 0.0
 		if id == "hero":
@@ -345,7 +385,8 @@ func _abilities(P, f: Font) -> void:
 			P.rect(Rect2(c.x - 21, c.y + 36, 42 * h.xp_progress(), 2), Color("#7fd0ff"))
 			P.circle(c + Vector2(20, -19), 9.0, Color("#123247"))
 			P.text(f, str(h.level), c + Vector2(20, -19), 14, Color("#bfe8ff"), "center")
-		if g.mouse.distance_to(c) < 27.0:
+		P.pop()
+		if g.mouse.distance_to(c) < 27.0 * g.ui:
 			tip_x = c.x
 			match id:
 				"hero":
@@ -360,7 +401,11 @@ func _abilities(P, f: Font) -> void:
 			if not g.touch:
 				tip += " [%d]" % (i + 1)
 	if tip != "":
-		_tip(P, f, Vector2(maxf(g.edge.position.x + 14.0, tip_x - 28.0), 530 + g.low().y), tip)
+		var at := Vector2(maxf(g.edge.position.x + 14.0, tip_x - 28.0 * g.ui), g.low(Vector2(0, 530)).y)
+		P.push()
+		P.zoom(at, g.ui)
+		_tip(P, f, at, tip)
+		P.pop()
 
 
 ## Dòng hướng dẫn ở đáy màn hình, chỉ hiện khi cần.
@@ -383,9 +428,16 @@ func _hint(P, f: Font) -> void:
 		if g.touch:   # không có chuột phải: bấm lại chính nút đó để hủy
 			s = s.replace(Lang.t(", chuột phải để hủy"), "")
 		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 28.0
-		var r := Rect2(clampf(600 - w / 2, 388.0, Data.W - w - 8.0), 592 + g.low().y, w, 32)
+		var x0: float = g.low(Vector2(388, 0)).x   # bên phải hàng nút
+		var x1: float = g.edge.end.x - 8.0
+		var k: float = minf(g.ui, (x1 - x0) / w)
+		var at := Vector2(clampf(600 - w * k / 2, x0, x1 - w * k), g.low(Vector2(0, 592)).y)
+		var r := Rect2(at, Vector2(w, 32))
+		P.push()
+		P.zoom(at, k)
 		P.box(panel_sb, r)
 		P.text(f, s, r.get_center(), 15, YELLOW, "center")
+		P.pop()
 
 
 ## Vòng sáng quanh chỗ cần bấm ở bước đang dạy, nằm trên cả vòng nút tháp.
@@ -396,8 +448,11 @@ func _guide_ring(P, now: float) -> void:
 	var at: Vector2 = q.target()
 	if at.is_finite():
 		var k := fmod(now, 1.1) / 1.1
+		P.push()
+		P.zoom(at, game.ui)
 		P.ring(at, 30.0 + 14.0 * k, Color(1.0, 0.92, 0.45, 1.0 - k), 4.0)
 		P.ring(at, 30.0, Color("#ffe96a"), 3.0)
+		P.pop()
 
 
 ## Khung dạy từng bước ở màn 1.
@@ -405,17 +460,23 @@ func _guide(P, f: Font) -> void:
 	var q = game.guide
 	if not q.active() or q.step() < 0:
 		return
+	var k: float = q.zoom()
 	var r: Rect2 = q.box()
-	P.box(panel_sb, r)
-	P.text(f, Lang.t("Hướng dẫn %d/%d") % [q.step() + 1, q.TEXT.size()], r.position + Vector2(14, 20), 15, Color("#9fe0ff"))
 	var sk: Rect2 = q.skip_rect()
 	var hot := sk.has_point(game.mouse)
+	P.push()
+	P.zoom(r.position, k)
+	sk = Rect2(r.position + (sk.position - r.position) / k, sk.size / k)
+	r.size /= k
+	P.box(panel_sb, r)
+	P.text(f, Lang.t("Hướng dẫn %d/%d") % [q.step() + 1, q.TEXT.size()], r.position + Vector2(14, 20), 15, Color("#9fe0ff"))
 	P.rect(sk, Color("#4a3722") if hot else Color("#2c1f12"))
 	P.rect_line(sk, GOLD, 1.0)
 	P.text(f, Lang.t("Bỏ qua"), sk.get_center(), 15, Color.WHITE if hot else CREAM, "center")
 	var lines := Painter.wrap(f, _no_keys(Lang.t(q.TEXT[q.step()])), 15, r.size.x - 28.0)
 	for i in lines.size():
 		P.text(f, lines[i], r.position + Vector2(14, 45 + i * 20), 15, YELLOW)
+	P.pop()
 
 
 ## Màn cảm ứng không có phím: bỏ số phím "[1]" trong câu.
@@ -431,16 +492,18 @@ func _menu(P, f: Font) -> void:
 	if g.menu.is_empty():
 		return
 	var mc: Vector2 = g.menu_center()
-	P.ring(mc, 66.0 if g.menu.kind != "build" else 70.0, Color(1.0, 0.9, 0.6, 0.55), 2.0)
+	P.ring(mc, (66.0 if g.menu.kind != "build" else 70.0) * g.ui, Color(1.0, 0.9, 0.6, 0.55), 2.0)
 	var hb = g.hovered_button(g.mouse)
 	for b in g.menu_buttons():
 		var c: Vector2 = b.p
 		var icon: String = b.icon
 		var hot: bool = hb != null and hb.p == c
 		var r := 26.0 if hot and b.ok else 24.0
+		P.push()
+		P.zoom(c, g.ui)
 		_round_btn(P, c, r, hot and b.ok)
 		if Data.TOWERS.has(icon):
-			g.icons.draw(self, "%s_%d" % [icon, b.look], c + Vector2(0, -5), 25.0, Color.WHITE if b.ok else Color(0.45, 0.42, 0.42))
+			g.icons.draw(self, "%s_%d" % [icon, b.look], c + Vector2(0, -5), 25.0, Color.WHITE if b.ok else Color(0.45, 0.42, 0.42), P.xf)
 		elif icon == "up":
 			var arrow := PackedVector2Array([Vector2(0, -12), Vector2(11, 1), Vector2(5, 1), Vector2(5, 11),
 				Vector2(-5, 11), Vector2(-5, 1), Vector2(-11, 1)])
@@ -464,6 +527,7 @@ func _menu(P, f: Font) -> void:
 			P.rect_line(rr, GOLD, 1.0)
 			P.lit = true
 			P.text(f, ("+%d" if icon == "sell" else "%d") % b.cost, Vector2(c.x, c.y + 23), 14, Color("#ffd84a") if b.ok else Color("#ff9a8a"), "center")
+		P.pop()
 	var title := ""
 	var line1 := ""
 	var line2 := ""
@@ -504,15 +568,18 @@ func _menu(P, f: Font) -> void:
 	for q in [[title, 16], [line1, 14], [line2, 14]]:
 		w = maxf(w, f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, q[1]).x + 24.0)
 	var h := 50.0 if line2 == "" else 68.0
-	var x := clampf(mc.x - w / 2, 8.0, Data.W - w - 8.0)
-	var y := mc.y - 106.0 - h
-	if y < 56.0:
-		y = mc.y + (102.0 if g.menu.kind != "build" else 112.0)
+	var x := clampf(mc.x - w * g.ui / 2, g.edge.position.x + 8.0, g.edge.end.x - w * g.ui - 8.0)
+	var y: float = mc.y - (106.0 + h) * g.ui
+	if y < 56.0 * g.ui:
+		y = mc.y + (102.0 if g.menu.kind != "build" else 112.0) * g.ui
+	P.push()
+	P.zoom(Vector2(x, y), g.ui)
 	P.box(panel_sb, Rect2(x, y, w, h))
 	P.text(f, title, Vector2(x + 12, y + 16), 16, YELLOW)
 	P.text(f, line1, Vector2(x + 12, y + 35), 14, CREAM)
 	if line2 != "":
 		P.text(f, line2, Vector2(x + 12, y + 53), 14, col2)
+	P.pop()
 
 
 # ---------------------------------------------------------------- icon
@@ -521,8 +588,13 @@ func _menu(P, f: Font) -> void:
 func _bubble(P, f: Font, anchor: Vector2, text: String, a: float) -> void:
 	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 24.0
 	var h := 28.0
-	var x := clampf(anchor.x - w / 2, 6.0, Data.W - w - 6.0)
-	var y := clampf(anchor.y - h, 56.0, Data.H - h - 70.0)
+	var u: float = game.ui
+	var at := Vector2(clampf(anchor.x - w * u / 2, 6.0, Data.W - w * u - 6.0), clampf(anchor.y - h * u, 56.0 * u, Data.H - (h + 70.0) * u))
+	var x := at.x
+	var y := at.y
+	P.push()
+	P.zoom(at, u)
+	anchor = at + (anchor - at) / u
 	var paper := Color(Woodcut.SHEET, a)
 	paper_sb.fill = paper
 	paper_sb.ink = Color(Woodcut.INK, a)
@@ -532,8 +604,9 @@ func _bubble(P, f: Font, anchor: Vector2, text: String, a: float) -> void:
 	P.poly(PackedVector2Array([Vector2(tx - 6, y + h - 2), Vector2(tx + 6, y + h - 2), Vector2(tx, y + h + 8)]), paper)
 	P.polyline(PackedVector2Array([Vector2(tx - 6, y + h - 1), Vector2(tx, y + h + 8), Vector2(tx + 6, y + h - 1)]), Color(Woodcut.INK, a), 1.8)
 	P.lit = true
-	P.reset()
-	Ink.write(self, f, text, Vector2(x + w / 2, y + h / 2), 15, Color(Woodcut.INK, a), "center")
+	P._apply()
+	Ink.write(self, f, text, Vector2(x + w / 2, y + h / 2), 15, Color(Woodcut.INK, a), "center", P.sharp())
+	P.pop()
 
 
 ## Kiểu ưu tiên bắn: tâm ngắm, ở giữa là cổng thành, con to, con nhỏ hoặc đôi cánh.
@@ -576,7 +649,7 @@ func _tip(P, f: Font, pos: Vector2, label: String) -> void:
 func _round_btn(P, c: Vector2, r: float, active: bool) -> void:
 	if active:
 		P.circle(c, r + 5.0, Color(1.0, 0.9, 0.45, 0.35))
-	if not Sprites.draw(self, "ui_btn", 1 if active else 0, Transform2D(0.0, Vector2(r, r) / 25.0, 0.0, c)):
+	if not Sprites.draw(self, "ui_btn", 1 if active else 0, P.xf * Transform2D(0.0, Vector2(r, r) / 25.0, 0.0, c)):
 		_btn_art(P, active)
 
 

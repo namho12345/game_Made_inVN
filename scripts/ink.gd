@@ -122,10 +122,10 @@ static func seal(ci: CanvasItem, c: Vector2, r: float, tilt := -0.08) -> void:
 
 
 ## Chữ không viền, canh theo tâm dọc.
-static func write(ci: CanvasItem, f: Font, s: String, p: Vector2, fs: int, col: Color, align := "left") -> void:
+static func write(ci: CanvasItem, f: Font, s: String, p: Vector2, fs: int, col: Color, align := "left", fine := 0.0) -> void:
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var x := p.x - (w / 2.0 if align == "center" else (w if align == "right" else 0.0))
-	ci.draw_string(f, Vector2(x, p.y + fs * 0.33), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	ci.draw_string(f, Vector2(x, p.y + fs * 0.33), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col, 3, 0, 0, fine)
 
 
 ## Thanh đo kiểu nét mực: khung mảnh, phần đã đạt tô son.

@@ -124,6 +124,9 @@ var touch := phone
 var pad := Vector2.ZERO
 ## Phần nhìn thấy và bấm được, đã trừ tai thỏ: các nút trong trận bám theo mép này.
 var edge := Rect2(0, 0, Data.W, Data.H)
+## Nút và chữ trong trận to gấp mấy lần: 1 trên máy bàn và tablet, tới UI_MAX trên điện thoại nhỏ (xem ui_for).
+var ui := 1.0
+const UI_MAX := 1.4
 var _glass: ColorRect
 ## Số dòng khung 3D trên điện thoại. Máy yếu bị giật thì tự hạ dần (xem _ease).
 var _lines := 720.0
@@ -256,9 +259,15 @@ func fit() -> void:
 	View3D.pad = pad
 	Ink.room = room
 	if phone:
+		ui = ui_for(get_viewport().get_final_transform().get_scale().x, DisplayServer.screen_get_dpi())
 		set_sharp(save.sharp)
 	if room != was:
 		menus.refit()
+
+
+## Một đơn vị của khung 960×640 phải dài ít nhất 0,15 mm thì nút mới vừa ngón tay. px: một đơn vị bằng mấy điểm ảnh.
+static func ui_for(px: float, dpi: float) -> float:
+	return clampf(0.15 / maxf(px * 25.4 / maxf(dpi, 1.0), 0.01), 1.0, UI_MAX)
 
 
 ## Đổi ngôn ngữ, cả chữ lẫn giọng hô.
@@ -270,13 +279,19 @@ func set_lang(want: String) -> void:
 	speech = []
 
 
-## Chỗ thật của ba nút góc phải trên, và độ dời của hàng nút góc trái dưới.
+## Chỗ thật của ba nút góc phải trên.
 func spot(b: Vector2) -> Vector2:
-	return b + Vector2(edge.end.x - Data.W, edge.position.y)
+	return Vector2(edge.end.x, edge.position.y) + (b - Vector2(Data.W, 0)) * ui
 
 
-func low() -> Vector2:
-	return Vector2(edge.position.x, edge.end.y - Data.H)
+## Chỗ thật của điểm b (theo khung 960×640) bám góc trái dưới.
+func low(b: Vector2) -> Vector2:
+	return Vector2(edge.position.x, edge.end.y) + (b - Vector2(0, Data.H)) * ui
+
+
+## Khoảng trống ở dải trên cùng, giữa bảng mạng vàng và ba nút góc phải: x là đầu trái, y là đầu phải.
+func top_room() -> Vector2:
+	return Vector2(edge.position.x + 318.0 * ui, edge.end.x - 150.0 * ui)
 
 
 ## Toàn màn hình hoặc cửa sổ. Test tự động thì không đụng tới màn hình thật.
@@ -1369,9 +1384,10 @@ func cancel_modes() -> void:
 ## Tâm vòng nút: bám theo tháp nhưng luôn chừa đủ chỗ cho mọi nút trong khung hình.
 func menu_center() -> Vector2:
 	var c: Vector2 = scr(menu.p, 0.45)
+	var x := clampf(c.x, edge.position.x + 96.0 * ui, edge.end.x - 96.0 * ui)
 	if menu.kind == "build":
-		return Vector2(clampf(c.x, 96.0, Data.W - 96.0), clampf(c.y, 144.0, Data.H - 110.0))
-	return Vector2(clampf(c.x, 96.0, Data.W - 96.0), clampf(c.y, 132.0, Data.H - 104.0))
+		return Vector2(x, clampf(c.y, 144.0 * ui, Data.H - 110.0 * ui))
+	return Vector2(x, clampf(c.y, 132.0 * ui, Data.H - 104.0 * ui))
 
 
 func menu_buttons() -> Array:
@@ -1389,7 +1405,7 @@ func menu_buttons() -> Array:
 			var d: Dictionary = Data.TOWERS[k]
 			var cost := price(k, d.cost[0])
 			var allowed: bool = map.towers.has(k)
-			B.append({"p": c + offs[i], "icon": k, "look": 0, "cost": cost, "ok": gold >= cost and allowed, "banned": not allowed,
+			B.append({"p": c + offs[i] * ui, "icon": k, "look": 0, "cost": cost, "ok": gold >= cost and allowed, "banned": not allowed,
 				"title": Lang.t(d.name), "info": Lang.t(d.desc), "lock": "" if allowed else lock_text(k), "act": build.bind(slot, k)})
 	else:
 		var tw = menu.tw
@@ -1397,22 +1413,22 @@ func menu_buttons() -> Array:
 			pass
 		elif tw.level < 2:
 			var cost := price(tw.kind, tw.def.cost[tw.level + 1])
-			B.append({"p": c + Vector2(0, -66), "icon": "up", "cost": cost, "ok": gold >= cost,
+			B.append({"p": c + Vector2(0, -66) * ui, "icon": "up", "cost": cost, "ok": gold >= cost,
 				"title": Lang.t("Nâng cấp %d") % (tw.level + 2), "info": _gain_text(tw), "act": upgrade.bind(tw)})
 		else:
 			for i in 2:
 				var b: Dictionary = tw.def.branch[i]
 				var cost := price(tw.kind, b.cost)
-				B.append({"p": c + Vector2(-46 if i == 0 else 46, -56), "icon": tw.kind, "look": 3 + i, "cost": cost, "ok": gold >= cost,
+				B.append({"p": c + Vector2(-46 if i == 0 else 46, -56) * ui, "icon": tw.kind, "look": 3 + i, "cost": cost, "ok": gold >= cost,
 					"title": Lang.t(b.name), "info": Lang.t(b.desc), "act": upgrade.bind(tw, i)})
 		var v := sell_value(tw)
-		B.append({"p": c + Vector2(0, 62), "icon": "sell", "cost": v, "ok": true,
+		B.append({"p": c + Vector2(0, 62) * ui, "icon": "sell", "cost": v, "ok": true,
 			"title": Lang.t("Bán"), "info": Lang.t("+%d vàng") % v, "act": sell.bind(tw)})
 		if tw.kind == "barracks":
-			B.append({"p": c + Vector2(-66, 14), "icon": "rally", "cost": -1, "ok": true,
+			B.append({"p": c + Vector2(-66, 14) * ui, "icon": "rally", "cost": -1, "ok": true,
 				"title": Lang.t("Dời lính"), "info": Lang.t("Chọn chỗ đứng mới"), "act": _begin_rally.bind(tw)})
 		elif tw.kind != "drum":
-			B.append({"p": c + Vector2(-66, 14), "icon": "aim", "aim": Tower.AIMS[tw.aim][0], "cost": -1, "ok": true, "keep": true,
+			B.append({"p": c + Vector2(-66, 14) * ui, "icon": "aim", "aim": Tower.AIMS[tw.aim][0], "cost": -1, "ok": true, "keep": true,
 				"title": Lang.t("Ưu tiên %s") % Lang.t(Tower.AIMS[tw.aim][1]), "info": Lang.t("Đổi sang %s") % Lang.t(Tower.AIMS[tw.next_aim()][1]), "act": _turn_aim.bind(tw)})
 	return B
 
@@ -1450,7 +1466,7 @@ func _begin_rally(tw) -> void:
 func hovered_button(p: Vector2):
 	var best = null
 	for b in menu_buttons():   # ngón tay to hơn con trỏ: chạm gần là được, lấy nút gần nhất
-		if p.distance_to(b.p) <= (33.0 if touch else 24.0) and (best == null or p.distance_to(b.p) < p.distance_to(best.p)):
+		if p.distance_to(b.p) <= (maxf(33.0, 27.0 * ui) if touch else 24.0) and (best == null or p.distance_to(b.p) < p.distance_to(best.p)):
 			best = b
 	return best
 
@@ -1470,24 +1486,29 @@ func wave_buttons() -> Array:
 	var out := []
 	for i in Waves.entries(map, wave, paths.size(), detour(wave)):
 		var c := scr(paths[i].pos_at(0.0), 0.5)
-		out.append(Vector2(clampf(c.x, 34.0, Data.W - 34.0), clampf(c.y, 84.0, Data.H - 120.0)))
+		out.append(Vector2(clampf(c.x, 34.0 * ui, Data.W - 34.0 * ui), clampf(c.y, 84.0 * ui, Data.H - 120.0 * ui)))
 	if not menu.is_empty():   # vòng nút tháp đang mở đè lên thì nhường chỗ cho nó
 		var near := menu_buttons()
-		out = out.filter(func(w): return near.all(func(b): return w.distance_to(b.p) > 50.0))
+		out = out.filter(func(w): return near.all(func(b): return w.distance_to(b.p) > 50.0 * ui))
 	return out
+
+
+## Ngón tay hay con trỏ ở s có trúng nút gọi đợt w không.
+func on_wave(s: Vector2, w: Vector2) -> bool:
+	return s.distance_to(w) <= (maxf(36.0, 28.0 * ui) if touch else 26.0)
 
 
 ## Hàng nút góc trái dưới, trái sang phải trùng với phím 1–6: mỗi tướng một nút chân dung và một nút chiêu, rồi hai phép chung.
 func action_buttons() -> Array:
 	var out := []
-	var x := 40.0 + low().x
-	var y := 594.0 + low().y
+	var x := 40.0
+	var y := 594.0
 	for h in heroes:
-		out.append({"id": "hero", "h": h, "p": Vector2(x, y)})
-		out.append({"id": "skill", "h": h, "p": Vector2(x + 58, y)})
+		out.append({"id": "hero", "h": h, "p": low(Vector2(x, y))})
+		out.append({"id": "skill", "h": h, "p": low(Vector2(x + 58, y))})
 		x += 126.0
 	for id in ["meteor", "reinf"]:
-		out.append({"id": id, "h": null, "p": Vector2(x, y)})
+		out.append({"id": id, "h": null, "p": low(Vector2(x, y))})
 		x += 58.0
 	return out
 
@@ -1550,7 +1571,7 @@ func click(s: Vector2) -> void:
 		return
 	var was := _armed
 	_armed = Vector2.INF
-	var near := 24.0 if touch else 22.0
+	var near := (24.0 if touch else 22.0) * ui
 	if s.distance_to(spot(Data.BTN_SOUND)) <= near:
 		toggle_sound()
 		return
@@ -1581,11 +1602,11 @@ func click(s: Vector2) -> void:
 				sfx.play("denied", 0.15, 0.0)
 			return
 	for b in action_buttons():
-		if s.distance_to(b.p) <= (29.0 if touch else 27.0):
+		if s.distance_to(b.p) <= (29.0 if touch else 27.0) * ui:
 			press_action(b)
 			return
 	for w in wave_buttons():
-		if s.distance_to(w) <= (36.0 if touch else 26.0):
+		if on_wave(s, w):
 			if _first_tap(w, was):
 				return
 			_calm = true

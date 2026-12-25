@@ -130,10 +130,10 @@ func _people(t: Node3D, kind: String, look: int) -> void:
 
 
 ## Vẽ biểu tượng `key` vào ô vuông tâm c, nửa cạnh r.
-func draw(ci: CanvasItem, key: String, c: Vector2, r: float, tint := Color.WHITE) -> void:
+func draw(ci: CanvasItem, key: String, c: Vector2, r: float, tint := Color.WHITE, xf := Transform2D.IDENTITY) -> void:
 	if tex == null or not _at.has(key):
 		return
-	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	ci.draw_set_transform_matrix(xf)
 	ci.draw_texture_rect_region(tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), _at[key], tint)
 
 

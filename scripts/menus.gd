@@ -354,6 +354,11 @@ func _panel(items: Array, w := 380.0, gap := 12, title := "", board := "red") ->
 	pc.add_child(v)
 	for i in items:
 		v.add_child(i)
+	# điện thoại thì bảng to lên theo cỡ nút, miễn còn nằm gọn trong màn hình
+	var need := stack.get_combined_minimum_size()
+	var k := clampf(minf((game.edge.size.y - 16.0) / need.y, (game.edge.size.x - 16.0) / need.x), 1.0, game.ui)
+	cc.pivot_offset = Vector2(Data.W, Data.H) / 2.0
+	cc.scale = Vector2(k, k)
 
 
 func _focus(b: Control) -> void:

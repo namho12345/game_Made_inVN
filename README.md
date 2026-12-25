@@ -6,7 +6,7 @@ Game thủ thành 3D góc nhìn nghiêng: 40 màn chơi trên 5 vùng đất, 5 
 **[Tải game cho Windows](https://github.com/namho12345/game_Made_inVN/releases/latest/download/ThanhLuyCuoiCung-windows.zip)**, giải nén rồi bấm đúp `ThanhLuyCuoiCung.exe`. Cần Windows 64-bit, không cần cài Godot.
 Nếu Windows hiện cảnh báo SmartScreen (do file chưa có chữ ký số), bấm **More info** → **Run anyway**.
 
-**Điện thoại, tablet Android** (Android 7 trở lên, máy có Vulkan): chép `ThanhLuyCuoiCung.apk` vào máy rồi bấm để cài, cho phép cài ứng dụng không rõ nguồn khi được hỏi. Cách đóng gói ở mục Xuất bản Android. Trên điện thoại, game vẽ 30 hình/giây cho máy mát và đỡ tốn pin; muốn mượt hơn thì vào Cài đặt bật **60 hình/giây**.
+**Điện thoại, tablet Android** (Android 7 trở lên, máy có Vulkan): chép `ThanhLuyCuoiCung.apk` vào máy rồi bấm để cài, cho phép cài ứng dụng không rõ nguồn khi được hỏi. Cách đóng gói ở mục Xuất bản Android. Trên điện thoại, game vẽ 30 hình/giây cho máy mát và đỡ tốn pin; muốn mượt hơn thì vào Cài đặt bật **60 hình/giây**. Điện thoại nhỏ thì nút, chữ và bảng trong trận tự to lên (tới 1,4 lần), tablet giữ cỡ thường.
 
 **Ngôn ngữ:** tiếng Việt và tiếng Anh, cả chữ lẫn giọng hô. Mặc định theo ngôn ngữ của máy, đổi trong **Cài đặt**.
 
