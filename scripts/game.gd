@@ -29,6 +29,7 @@ const Toast = preload("res://scripts/toast.gd")
 const Rage = preload("res://scripts/rage.gd")
 const Keep = preload("res://scripts/keep.gd")
 const Gfx = preload("res://scripts/gfx.gd")
+const Road = preload("res://scripts/road.gd")
 const Showcase = preload("res://scripts/showcase.gd")
 
 ## Cách chơi một màn: thường, Khó (quái trâu hơn, ít vàng hơn, có tinh nhuệ, trùm nổi giận sớm), Vô tận (giữ được bao nhiêu đợt thì giữ).
@@ -81,6 +82,8 @@ var countdown := -1.0
 var menu: Dictionary = {}
 ## Tướng đang được chọn để ra lệnh đi (null = không).
 var hero_sel = null
+## Mạng đường cho tướng đi (road.gd).
+var road
 ## "" | "meteor" | "reinf" | "skill" (chiêu của `caster`, đang chờ bấm chỗ thả)
 var ability := ""
 var caster = null
@@ -390,6 +393,7 @@ func load_level(idx: int) -> void:
 			await get_tree().process_frame
 			view.queue_free()
 		paths = map.paths.map(func(p): return GamePath.new(p))
+		road = Road.new(paths)
 		slots = map.slots.map(func(p): return {"p": p, "tower": null})
 		view = View3D.new()
 		add_child(view)
@@ -526,7 +530,7 @@ func new_game() -> void:
 	for i in ids.size():
 		var h = Unit.new()
 		var along: Vector2 = paths[0].dir_at(near_path(map.hero).d)
-		h.setup_hero(self, ids[i], map.hero + along * (20.0 if i == 0 else -20.0))
+		h.setup_hero(self, ids[i], road.snap(map.hero + along * (20.0 if i == 0 else -20.0)))
 		heroes.append(h)
 		add_unit(h)
 	guide.reset()
@@ -737,9 +741,6 @@ func on_enemy_killed(e) -> void:
 	save.slay(e.kind, e.boss)
 	if e.poison_t > 0.0 and e.poison_spread > 0:
 		_infect(e)
-	for h in heroes:
-		if not h.dead and h.position.distance_to(e.position) < Heroes.XP_NEAR:
-			h.gain_xp(e.gold * 0.8 * map.xp)
 	Rage.raise(self, e)
 	# tiếng và vụn chờ tới lúc lưỡi đao chạm
 	var at: Vector2 = e.position
@@ -1591,6 +1592,20 @@ func press_action(b: Dictionary) -> void:
 		sfx.play("select")
 
 
+## Con quái dưới con trỏ, null nếu không có (s: điểm trên khung giao diện).
+func foe_at(s: Vector2):
+	var best = null
+	var bd := INF
+	for e in enemies:
+		if e.dead or e.under or e.d < 0.0:
+			continue
+		var dd := s.distance_to(scr(e.position, e.up()))
+		if dd < maxf((24.0 if touch else 16.0) * ui, (e.r + 6.0) * px_at(e.position)) and dd < bd:
+			bd = dd
+			best = e
+	return best
+
+
 ## Tháp hoặc ô đất dưới con trỏ (s: điểm trên khung giao diện).
 func slot_at(s: Vector2):
 	var best = null
@@ -1672,6 +1687,13 @@ func click(s: Vector2) -> void:
 			try_rally(rally_tower, p)
 		rally_tower = null
 		return
+	if hero_sel != null and not hero_sel.dead:
+		var e = foe_at(s)
+		# bấm lại chính tướng đang chọn thì vẫn là bỏ chọn, dù quái đang vây sát
+		if e != null and s.distance_to(scr(e.position, e.up())) <= s.distance_to(scr(hero_sel.position, 0.45)):
+			if hero_sel.order_focus(e):
+				hero_sel = null
+			return
 	for h in heroes:
 		if not h.dead and s.distance_to(scr(h.position, 0.45)) < 26.0 * px_at(h.position):
 			select_hero(h)

@@ -192,6 +192,8 @@ func _unpack(g, q: Dictionary) -> void:
 			_fill(_lists.quai[i].rage, q.enemies[i].rage)
 	for i in q.units.size():
 		_fill(_lists.quan[i], q.units[i])
+		if q.units[i].kind == "hero":   # ván lưu từ bản cũ có thể để tướng đứng ngoài đường
+			_lists.quan[i].home = g.road.snap(_lists.quan[i].home)
 	g._extend_waves()
 	g.view.flood = q.flood
 

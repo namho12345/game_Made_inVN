@@ -48,6 +48,8 @@ var page := "loading"
 var _foe := ""
 ## Tướng đang xem chi tiết ở trang Tướng.
 var _look := ""
+## Thắng xong thì ghé trang Tướng, Trụ để nâng cấp: đây là màn kế tiếp, cho nút Đi tiếp. -1 là đang không giữa hai màn.
+var _next := -1
 ## Loại trụ đang xem ở trang Trụ, và dạng đang xem hình (0–2: cấp, 3–4: nhánh).
 var _tower := "archer"
 ## Vừa bấm nâng cột thứ mấy (trang Tướng, trang Trụ), để dựng lại màn hình thì viền chọn vẫn nằm ở nút đó.
@@ -396,12 +398,19 @@ func _open_page(title: String, links := []) -> void:
 	_dress(back_to, "plank", "left", Vector2(14, 4))
 	_put(_left(title, 34, CREAM if dark else INK, true), Vector2(124, 5))
 	var x: float = Data.W - 20.0
+	if _next >= 0:   # đang giữa hai màn: nâng xong thì đi tiếp, khỏi vòng qua trang Chọn màn
+		links = links.map(func(q): return ["", Lang.t("Đi tiếp")] if q[0] == "levels" else q)
 	for q in links:
 		var wide := maxf(92.0, ceilf(game.big.get_string_size(Lang.t(q[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x) + 46.0)
 		x -= wide + 8.0
-		var b := _button(q[1], func(): game.go_screen(q[0]), "plank", wide, 19)
+		var look := "red" if q[0] == "" else "plank"
+		var b := _button(q[1], func():
+			if q[0] == "":
+				_play(_next)
+			else:
+				game.go_screen(q[0]), look, wide, 19)
 		_put(b, Vector2(x, 9), Vector2(wide, 42))
-		_dress(b, "plank", "right", Vector2(14, 4))
+		_dress(b, look, "right", Vector2(14, 4))
 		if q[0] in ["heroes", "towers"] and page == "levels":
 			_count(b)
 
@@ -447,6 +456,8 @@ func back() -> bool:
 func show_screen(name: String) -> void:
 	_fresh = page != name
 	page = name
+	if not name in ["heroes", "towers"]:
+		_next = -1
 	match name:
 		"menu":
 			_main()
@@ -920,7 +931,7 @@ func _hero_card(id: String, stars: int) -> Button:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	_put(v, Vector2(86, 6), Vector2(90, 100), b)
 	v.add_child(_left(d.name, 17, INK if open else SOFT, true))
-	v.add_child(_left(d.role, 16, SOFT))
+	v.add_child(_left(Lang.t("Cấp %d") % Heroes.level(game.save.ranks_of(id)) if open else d.role, 16, SOFT))
 	v.add_child(_left(Lang.t("Ra trận") if on else (Lang.t("Bấm để chọn") if open else Lang.t("Cần %d sao") % d.stars), 16, RED if on or not open else BLUE))
 	return b
 
@@ -988,11 +999,17 @@ func _hero_detail() -> void:
 	var pc := _sheet(Vector2(326, 64), Vector2(Data.W - 24 - 326, 430), 41, Woodcut.SHEET, Vector2(20, 12))
 	var v := _column_box(7)
 	pc.add_child(v)
-	v.add_child(_left(d.desc, 20, INK, true))
+	var top := _row_box(10)
+	var say := _left(d.desc, 20, INK, true)
+	say.size_flags_horizontal = SIZE_EXPAND_FILL
+	top.add_child(say)
+	top.add_child(_left(Lang.t("Nâng một bậc là lên một cấp"), 16, SOFT))
+	v.add_child(top)
 	var rows := [["", Lang.t("Máu"), Lang.t("Giáp"), Lang.t("Sát thương"), Lang.t("Tốc độ đánh"), Lang.t("Tầm đánh")]]
-	for L in [1, Heroes.MAX_LEVEL]:
-		var t := Heroes.stats(_look, ranks, L)
-		rows.append([Lang.t("Cấp %d") % L, str(roundi(t.hp)), "%d%%" % roundi(t.armor * 100), "%d-%d" % t.dmg, Lang.t("%s giây") % Lang.num(t.rate), str(roundi(t.range)) if t.range > 0 else Lang.t("Cận chiến")])
+	var lv := Heroes.level(ranks)
+	for more in [0, 1] if lv < Heroes.MAX_LEVEL else [0]:
+		var t := Heroes.stats(_look, ranks, more)
+		rows.append([Lang.t("Cấp %d") % (lv + more), str(roundi(t.hp)), "%d%%" % roundi(t.armor * 100), "%d-%d" % t.dmg, Lang.t("%s giây") % Lang.num(t.rate), str(roundi(t.range)) if t.range > 0 else Lang.t("Cận chiến")])
 	v.add_child(_table(rows))
 	var why: String = "" if Heroes.unlocked(_look, sv.total_stars()) else Lang.t("Cần %d sao") % d.stars
 	for i in 3:
@@ -1023,7 +1040,8 @@ func _hero_detail() -> void:
 
 func _raise(i: int) -> void:
 	if game.save.raise_skill(_look, i):
-		game.sfx.play("upgrade", 0.1, 0.0)
+		game.sfx.play("levelup", 0.2, 0.0)
+		game.sfx.speak(Heroes.HEROES[_look].voice + "_levelup", 0)
 	_raised = i
 	_heroes()
 	_raised = -1
@@ -1453,7 +1471,9 @@ func show_end(win: bool, stars: int) -> void:
 			items.append(_label(Lang.t("Đã phá đảo"), 22, RED, true))
 			main = _button(Lang.t("Về trang chính"), func(): game.go_screen("menu"), "red", 260.0, 24)
 		else:
-			main = _button(Lang.t("Màn tiếp theo"), func(): _play(game.level + 1), "red", 260.0, 24)
+			main = _button(Lang.t("Đi tiếp"), func():   # ghé trang nâng cấp trước, ở đó có nút sang màn kế
+				_next = game.level + 1
+				game.go_screen("heroes"), "red", 260.0, 24)
 		items.append(main)
 	else:
 		if game.mode == "endless":

@@ -947,7 +947,11 @@ func _sync_ground() -> void:
 			var R: float = game.caster.hdef.skills[0].aim if game.ability == "skill" else Data.ABIL[game.ability].r
 			add.call(game.mouse_ground, R, 2.0, Color(1.0, 0.55, 0.2, 1.0) if game.ability == "meteor" else blue)
 		elif game.hero_sel != null:
-			add.call(game.mouse_ground, 14.0, 2.0, warm)
+			var foe = game.foe_at(game.mouse)
+			if foe != null:
+				add.call(foe.position, foe.r + 12.0, 2.0, Color(1.0, 0.35, 0.2, 1.0))
+			else:   # chỉ đúng chỗ trên đường mà tướng sẽ tới
+				add.call(game.road.snap(game.mouse_ground), 14.0, 2.0, warm)
 		var h = game.hero_sel
 		if h != null and not h.dead:
 			add.call(h.position, 21.0, 2.0, Color(1.0, 0.85, 0.3, 1.0))
@@ -957,6 +961,9 @@ func _sync_ground() -> void:
 			var s = game.slot_at(game.mouse)
 			if s != null:
 				add.call(s.p, 29.0, 0.0, warm)
+	for h in game.heroes:
+		if game.alive(h.focus) and not h.focus.under:
+			add.call(h.focus.position, h.focus.r + 12.0, 0.0, Color(1.0, 0.12, 0.05, 1.0))
 	for w in game.pools:
 		add.call(w.p, w.R, 1.0, Color(0.16, 0.42, 0.05, 0.85 * minf(1.0, w.life)))
 		add.call(w.p, w.R, 0.0, Color(0.55, 1.0, 0.25, 0.8 * minf(1.0, w.life)))

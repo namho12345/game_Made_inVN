@@ -594,8 +594,11 @@ msgstr "%s (knocked out)"
 msgid "Gọi 2 dân quân trong 15 giây"
 msgstr "Calls 2 militia for 15 s"
 
-msgid "Chọn chỗ cho %s, chuột phải để hủy"
-msgstr "Pick a spot for %s, right-click to cancel"
+msgid "%s: bấm chỗ trên đường, hoặc bấm quái cần đánh"
+msgstr "%s: pick a spot on the road, or an enemy to attack"
+
+msgid "Không với tới quái bay"
+msgstr "Can't reach flyers"
 
 msgid "Chọn chỗ dùng %s, chuột phải để hủy"
 msgstr "Pick a target for %s, right-click to cancel"
@@ -1044,9 +1047,6 @@ msgstr "Upgrade points: +%d"
 msgid "Đã phá đảo"
 msgstr "You beat the game"
 
-msgid "Màn tiếp theo"
-msgstr "Next level"
-
 msgid "Kỷ lục mới"
 msgstr "New record"
 
@@ -1119,8 +1119,11 @@ msgstr "the north road"
 msgid "Hoả Diệm Sơn"
 msgstr "Mount Inferno"
 
-msgid "LÊN CẤP %d!"
-msgstr "LEVEL %d!"
+msgid "Nâng một bậc là lên một cấp"
+msgstr "Each rank adds a level"
+
+msgid "Đi tiếp"
+msgstr "Next"
 
 msgid "Chí mạng!"
 msgstr "Critical!"
@@ -1143,14 +1146,14 @@ msgstr "Build a Barracks on another slot to block foes."
 msgid "Bấm Trại Lính, bấm lá cờ, chọn chỗ mới trên đường."
 msgstr "Pick the Barracks, press the flag, pick a new spot on the road."
 
-msgid "Chọn tướng [1], bấm chỗ cần tới."
-msgstr "Pick a hero [1], then where to go."
+msgid "Chọn tướng [1], bấm chỗ trên đường hoặc con quái cần đánh."
+msgstr "Pick a hero [1], then a spot on the road or an enemy."
 
 msgid "Bấm đầu lâu để gọi quái."
 msgstr "Press the skull to call the foes."
 
-msgid "Dùng chiêu của tướng [2] khi quái tới gần."
-msgstr "Use the hero's skill [2] when foes get close."
+msgid "Tướng tự ra chiêu khi quái tụ đông, cần gấp thì bấm [2]."
+msgstr "Heroes use skills on their own when foes bunch up. Tap [2] to use one now."
 
 msgid "Thả thiên thạch [5] vào quái, hoặc gọi dân quân [6]."
 msgstr "Drop meteors [5] on foes, or call the militia [6]."

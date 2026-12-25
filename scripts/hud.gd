@@ -381,8 +381,6 @@ func _abilities(P, f: Font) -> void:
 			P.text(f, "%ds" % ceili(left), c, 15, Color.WHITE, "center")
 		if id == "hero":
 			P.hp_bar(c + Vector2(0, 31), 42.0, clampf(h.hp_seen() / h.max_hp, 0.0, 1.0), Color("#ffd24a"))
-			P.rect(Rect2(c.x - 21, c.y + 36, 42, 2), Color(0, 0, 0, 0.6))
-			P.rect(Rect2(c.x - 21, c.y + 36, 42 * h.xp_progress(), 2), Color("#7fd0ff"))
 			P.circle(c + Vector2(20, -19), 9.0, Color("#123247"))
 			P.text(f, str(h.level), c + Vector2(20, -19), 14, Color("#bfe8ff"), "center")
 		P.pop()
@@ -413,7 +411,7 @@ func _hint(P, f: Font) -> void:
 	var g = game
 	var s := ""
 	if g.hero_sel != null:
-		s = Lang.t("Chọn chỗ cho %s, chuột phải để hủy") % Lang.t(g.hero_sel.hdef.name)
+		s = Lang.t("%s: bấm chỗ trên đường, hoặc bấm quái cần đánh") % Lang.t(g.hero_sel.hdef.name)
 	elif g.ability == "skill":
 		s = Lang.t("Chọn chỗ dùng %s, chuột phải để hủy") % Lang.t(g.caster.hdef.skills[0].name)
 	elif g.ability == "meteor":

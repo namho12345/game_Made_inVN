@@ -63,6 +63,7 @@ func _process(_delta: float) -> bool:
 			_drums()
 			_venom()
 			_hero_faint()
+			_hero_orders()
 			_hero_points()
 			_tower_perks()
 			_hero_skills()
@@ -124,6 +125,12 @@ func _process(_delta: float) -> bool:
 			game.menus.show_end(true, 3)
 			var next: Array = game.menus._box.find_children("*", "Button", true, false).filter(func(b): return not _dying(b))
 			_check(next.size() == 1, "thắng thì chỉ có một nút, đang có %s" % [next.map(func(b): return b.text)])
+			if lv + 1 < Levels.count():
+				next[0].pressed.emit()
+				_check(game.menus.page == "heroes" and _buttons("Đi tiếp").size() == 1, "thắng xong phải ghé trang nâng cấp, ở đó có nút đi tiếp")
+				game.go_screen("towers")
+				next = _buttons("Đi tiếp")
+				_check(next.size() == 1, "sang trang Trụ vẫn phải đi tiếp được")
 			var fresh: bool = lv + 1 < Levels.count() and not game.save.been_to(Levels.get_level(lv + 1).region)
 			next[0].pressed.emit()
 			_check((game.menus.page == "intro") == fresh, "sang vùng mới thì hiện lời mở đầu, cùng vùng thì không")
@@ -186,6 +193,9 @@ func _menus_fit() -> void:
 
 func _full_run() -> void:
 	var g = game
+	# tướng chỉ lên cấp ở ngoài trận: cho nâng bằng mỗi màn đã qua một điểm, chưa tới nửa số người chơi thường có
+	g.save.ranks = Heroes.spread(g.save.heroes, lv)
+	g.new_game()
 	seed(1)   # ván nào cũng như nhau, kẻo lâu lâu xui một lần lại báo hỏng oan
 	g.gold = 99999
 	var kinds: Array = g.map.towers
@@ -227,6 +237,7 @@ func _full_run() -> void:
 			g.press_action(g.action_buttons()[0])
 			_check(g.hero_sel != null or g.heroes[0].dead, "chọn tướng")
 			g.click(g.scr(g.paths[0].pos_at(500)))
+	g.save.ranks = {}
 	_check(g.win, "đầy đủ tháp mạnh nhất phải thắng")
 	_check(g.stats.kills > 0 and g.stats.lost.dmg == 0.0 and g.stats.total() > 0.0, "cả ván phải biết rõ nguồn sát thương, còn %d không rõ" % g.stats.lost.dmg)
 	print("FULL map=%d win=%s lives=%d wave=%d/%d steps=%d hero_lv=%s stars=%d" % [lv, g.win, g.lives, g.wave, g.total_waves(), n, g.heroes.map(func(h): return h.level), g.stars()])
@@ -251,7 +262,6 @@ func _hero_faint() -> void:
 	var g = game
 	g.new_game()
 	var h = g.heroes[0]
-	h.position += Vector2(30, 0)
 	var at: Vector2 = h.position
 	g.hero_sel = h
 	h.hurt(1e5)
@@ -267,7 +277,87 @@ func _hero_faint() -> void:
 	print("FAINT ok")
 
 
-## Từng tướng: lên cấp đủ điểm, nâng chiêu qua đúng nút trên bảng, chiêu nào cũng phải có tác dụng.
+## Tướng chỉ đứng và đi trên đường; chỉ con nào thì đuổi đánh con đó; tự ra chiêu khi quái tụ đông.
+func _hero_orders() -> void:
+	var g = game
+	var off := func(p: Vector2) -> float: return g.near_path(p).dist
+	for id in ["phong", "nguyet"]:
+		g.save.heroes = ["phong", "nguyet"]
+		g.new_game()
+		g.countdown = -2.0
+		g.spawn_queue.append({"t": 1e9, "type": "goblin", "wave": 0, "path": 0})
+		var h = g.heroes[0 if id == "phong" else 1]
+		g.heroes[1 if id == "phong" else 0].respawn = 1e9
+		g.heroes[1 if id == "phong" else 0].dead = true
+		_check(off.call(h.position) < 17.0, "%s phải ra trận trên đường" % id)
+		for i in g.paths.size():   # bấm ra bãi cỏ cạnh từng ngả
+			var w = g.paths[i]
+			var spot: Vector2 = w.pos_at(w.total * 0.5) + w.dir_at(w.total * 0.5).orthogonal() * 60.0
+			h.order_move(spot)
+			var far := 0.0
+			for k in 900:
+				g.step(1.0 / 30.0)
+				far = maxf(far, off.call(h.position))
+				if not h.moving:
+					break
+			_check(not h.moving and h.position.distance_to(h.home) < 2.0, "%s không tới được ngả %d" % [id, i])
+			_check(far < 26.0, "%s đi ra ngoài đường %d" % [id, far])
+		# hai con quái: chỉ con ở xa thì phải đánh con đó trước
+		var near: Dictionary = g.near_path(h.position)
+		var foes := []
+		for k in 2:
+			var e = g.spawn_enemy("orc", 0, near.path)
+			e.d = near.d - 30.0 - k * (60.0 if id == "phong" else 200.0)
+			e.max_hp = 1e4
+			e.hp = 1e4
+			e.spd = 0.0
+			e._place()
+			foes.append(e)
+		h.skill_cd = 1e9
+		g.hero_sel = h
+		g.click(g.scr(foes[1].position, foes[1].up()))
+		_check(h.focus == foes[1] and g.hero_sel == null, "%s: bấm vào quái phải hiểu là chỉ định con đó" % id)
+		for k in 150:
+			h.hp = h.max_hp
+			g.step(1.0 / 30.0)
+		_check(foes[1].hp < 1e4 - 20.0 and foes[0].hp > foes[1].hp, "%s phải ưu tiên con được chỉ: %d, %d" % [id, foes[0].hp, foes[1].hp])
+		foes[1].hurt(1e6, "true")
+		var left: float = foes[0].hp
+		for k in 200:
+			h.hp = h.max_hp
+			g.step(1.0 / 30.0)
+		_check(h.focus == null and (id == "phong" or foes[0].hp < left), "%s: con được chỉ gục rồi thì đánh con khác" % id)
+		if id == "phong":
+			var fly = g.spawn_enemy("bat", 0)
+			fly.d = 200.0
+			_check(not h.order_focus(fly) and h.focus == null, "đánh gần thì không đuổi được quái bay")
+			fly.dead = true
+		# đông quái thì tự ra chiêu, lẻ một con thường thì để dành
+		h.order_move(foes[0].position)
+		foes[0].hp = 1e4
+		for k in 300:
+			h.hp = h.max_hp
+			g.step(1.0 / 30.0)
+		h.skill_cd = 0.0
+		for k in 240:
+			h.hp = h.max_hp   # bị vây lâu, đừng để ngất giữa bài
+			g.step(1.0 / 30.0)
+		_check(h.skill_cd <= 0.0, "%s: một con lẻ thì đừng phí chiêu" % id)
+		for k in 4:
+			var e = g.spawn_enemy("orc", 0, near.path)
+			e.d = foes[0].d - 6.0 * k
+			e.max_hp = 1e4
+			e.hp = 1e4
+			e.spd = 0.0
+			e._place()
+		for k in 60:
+			g.step(1.0 / 30.0)
+		_check(h.skill_cd > 0.0, "%s: quái tụ đông thì phải tự ra chiêu" % id)
+	g.new_game()
+	print("ORDERS ok")
+
+
+## Từng tướng: cấp theo bậc đã nâng, nâng chiêu qua đúng nút trên bảng, chiêu nào cũng phải có tác dụng.
 func _hero_skills() -> void:
 	var g = game
 	for i in Levels.count():
@@ -282,8 +372,7 @@ func _hero_skills() -> void:
 		var o = g.heroes[1]
 		o.dead = true
 		o.respawn = 1e9
-		h.gain_xp(1e6)
-		_check(h.level == Heroes.MAX_LEVEL, "%s lên cấp tối đa" % id)
+		_check(h.level == Heroes.MAX_LEVEL and g.heroes[1].level == 1, "%s nâng hết thì phải ở cấp tối đa" % id)
 		_check(h.ranks == [Heroes.SKILL_MAX, Heroes.SKILL_MAX, Heroes.SKILL_MAX], "%s phải ra trận với bậc đã nâng: %s" % [id, h.ranks])
 		# bốn con quái trâu đứng sát, cho đánh 12 giây
 		var foes := []
@@ -376,8 +465,12 @@ func _hero_points() -> void:
 	sv.heroes = ["phong", "nguyet"]
 	g.new_game()
 	_check(g.heroes[0].ranks == [1, 2, 0], "vào trận phải mang đúng bậc")
-	g.heroes[0].gain_xp(1e6)
-	_check(g.heroes[0].ranks == [1, 2, 0], "lên cấp trong trận không đổi bậc kỹ năng")
+	_check(g.heroes[0].level == 3 and Heroes.stats("phong", [1, 2, 0]).hp > Heroes.stats("phong", [1, 1, 0]).hp, "nâng một bậc thì lên một cấp, thêm máu")
+	var e = g.spawn_enemy("orc", 0)
+	e.d = 100.0
+	var tough: float = g.heroes[0].max_hp
+	g.heroes[0].strike(e, 1e6, "true")
+	_check(e.dead and g.heroes[0].level == 3 and g.heroes[0].max_hp == tough, "trong trận thì không được lên cấp")
 	sv.reset_skills("phong")
 	_check(sv.points() == 3 and sv.ranks_of("phong") == [1, 0, 0], "đặt lại phải hoàn đủ điểm")
 	for i in Levels.count():
@@ -454,7 +547,7 @@ func _tower_perks() -> void:
 	for id in Heroes.ORDER:
 		g.menus._look = id
 		g.menus._heroes()
-		var h: Dictionary = Heroes.stats(id, sv.ranks_of(id), 1)
+		var h: Dictionary = Heroes.stats(id, sv.ranks_of(id))
 		sv.heroes = [id, "phong" if id != "phong" else "nguyet"]
 		g.new_game()
 		_check(is_equal_approx(g.heroes[0].max_hp, h.hp) and is_equal_approx(g.heroes[0].armor, h.armor), "bảng chỉ số %s phải khớp trong trận" % id)
@@ -729,6 +822,7 @@ func _terrain() -> void:
 				e._place()
 			for h in g.heroes:
 				h.rate = 1e9
+				h.skill_cd = 1e9   # kẻo tướng tự ra chiêu lẫn vào
 			g.erupt_t = 0.0
 			g.step(1.0 / 30.0)
 			var stones: Array = g.projectiles.filter(func(p): return p.k == "lava")

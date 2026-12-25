@@ -20,6 +20,8 @@ Tiến trình lưu ở `%APPDATA%/Godot/app_userdata/Thành Lũy Cuối Cùng/sa
 | Bấm nút đầu lâu | Gọi đợt quái (rê chuột vào để xem trước); gọi sớm được thưởng vàng (càng về cuối càng nhiều) và chiêu hồi luôn số giây vừa bỏ qua |
 | Lăn chuột / kéo chuột | Phóng to / dời bản đồ |
 | Phím 1, 2 · 3, 4 | Tướng thứ nhất và chiêu của tướng đó · tướng thứ hai và chiêu |
+| Chọn tướng rồi bấm lên đường | Tướng tới đó. Tướng chỉ đứng và đi trên đường, bấm ra bãi cỏ thì tướng tới chỗ gần nhất trên đường |
+| Chọn tướng rồi bấm vào quái | Tướng đuổi theo và đánh con đó trước, tới khi nó gục (có vòng đỏ dưới chân) |
 | Phím 5, 6 | Mưa thiên thạch, dân quân |
 | Tướng hết máu | Ngất tại chỗ, 20 giây sau tỉnh lại; quái xúm vào vây được tối đa 3 con một lúc |
 | F · Space · Esc · M | Tốc độ x2 · tạm dừng · huỷ chọn · tắt/bật âm thanh (cũng là nút loa góc phải trên) |
@@ -31,11 +33,12 @@ Trên màn cảm ứng: chạm một lần vào nút trụ, nút nâng cấp ho�
 Lần đầu vào màn 1 có hướng dẫn từng bước; muốn xem lại thì bật trong Cài đặt rồi chơi ván mới. Chuyển sang cửa sổ khác thì ván tự tạm dừng.
 
 ## Tướng và chiêu
-Mỗi ván mang **2 tướng**. Mỗi tướng có 1 chiêu chủ động (bấm nút) và 2 chiêu bị động, mỗi chiêu 5 bậc.
+Mỗi ván mang **2 tướng**. Mỗi tướng có 1 chiêu chủ động (tướng tự ra chiêu khi quái tụ đông, hoặc bấm nút để ra ngay) và 2 chiêu bị động, mỗi chiêu 5 bậc.
 
 - **Nâng chiêu sau khi thắng màn**: mỗi sao mới giành được là **1 điểm nâng cấp**; thắng mức Khó và vài thành tựu cũng cho điểm. Tiêu điểm ở trang **Tướng** hoặc trang **Trụ** (hai trang dùng chung điểm); nâng xong giữ mãi cho các ván sau.
 - Lên bậc N tốn N điểm. Cả game có 170 điểm (120 từ sao, 40 từ mức Khó, 10 từ thành tựu), một tướng nâng hết cần 44 điểm, một loại trụ cần 45, nên phải chọn. Bấm **Đặt lại** để lấy lại toàn bộ điểm, không mất gì.
-- Trong ván, tướng vẫn lên cấp nhờ quái gục gần mình (tối đa cấp 7), mỗi cấp thêm máu và sức đánh; cấp này tính lại từ đầu ở mỗi ván. Trang **Tướng** ghi chỉ số ở cấp 1 và cấp 7.
+- **Cấp tướng chỉ tăng ở ngoài trận**: nâng chiêu nào lên một bậc thì tướng cũng lên một cấp (từ 1 tới 15), thêm máu, giáp và sức đánh, giữ mãi. Trong trận tướng không lên cấp. Trang **Tướng** ghi chỉ số ở cấp đang có và cấp kế.
+- **Thắng màn xong** thì vào trang nâng cấp (Tướng, Trụ), nâng xong bấm **Đi tiếp** là sang màn kế.
 
 | Tướng | Vai trò | Chiêu chủ động | Hai chiêu bị động | Mở khoá |
 |---|---|---|---|---|
@@ -101,12 +104,13 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | File | Vai trò |
 |---|---|
 | `scripts/data.gd` | Con số cân bằng: tháp, nhánh nâng cấp, quái, kỹ năng, câu hô |
-| `scripts/heroes.gd` | Năm tướng: chỉ số, chiêu, số sao để mở khoá, đường kinh nghiệm |
+| `scripts/heroes.gd` | Năm tướng: chỉ số, chiêu, số sao để mở khoá, cấp |
 | `scripts/skill_icons.gd` | Biểu tượng của 15 chiêu |
 | `data/levels.json` | 35 màn sinh sẵn: đường đi, ô tháp, đợt quái, luật riêng (không sửa tay, xem mục Thêm màn chơi) |
 | `scripts/levels.gd` | Đọc danh sách màn; chứa năm màn trùm vẽ tay (10, 20, 30, 35, 40), nước dâng, núi lửa |
 | `scripts/waves.gd` | Đợt quái, vàng khởi đầu, độ trâu của năm màn vẽ tay, sói với dơi chậm lại ở mấy màn đầu (`CALM`) |
 | `scripts/game.gd` | Điều phối ván chơi: `step(dt)`, xử lý chuột, chuyển màn hình |
+| `scripts/road.gd` | Mạng đường cho tướng: chỗ đứng gần nhất, lối đi giữa các ngả |
 | `scripts/tower.gd`, `enemy.gd`, `unit.gd` | Luật của tháp / quái / lính và tướng (không vẽ gì) |
 | `scripts/rage.gd` | Giai đoạn hai của năm trùm |
 | `scripts/hud.gd`, `menus.gd` | Giao diện trong trận / các màn menu |

@@ -1,21 +1,14 @@
 extends RefCounted
 ## Năm tướng và mười lăm chiêu. Mỗi ván người chơi mang PICK tướng ra trận.
 ## Kỹ năng nâng ngoài trận: mỗi ngôi sao mới giành được là một điểm, lên bậc n tốn n điểm (xem save.gd).
-## Trong trận tướng vẫn lên cấp nhưng chỉ tăng máu, giáp, sát thương.
+## Mỗi bậc kỹ năng đã nâng là một cấp tướng, thêm máu, giáp, sát thương. Trong trận tướng không lên cấp.
 ## Luật của từng chiêu nằm ở unit.gd, ở đây chỉ có con số và lời mô tả.
 
 const Lang = preload("res://scripts/lang.gd")
 
 const PICK := 2
-const MAX_LEVEL := 7
 const SKILL_MAX := 5
-## Kinh nghiệm cần để đạt cấp 1, 2, 3...
-const XP := [0, 45, 130, 290, 540, 880, 1300]
-## Màn ngắn thì lên cấp nhanh hơn, để ván nào tướng cũng kịp mạnh lên: hệ số = XP_GOAL / tổng vàng của mọi quái trong màn.
-const XP_GOAL := 3750.0
-const XP_MUL_MAX := 3.0
-## Tướng đứng trong tầm này khi quái gục cũng được chia kinh nghiệm.
-const XP_NEAR := 190.0
+const MAX_LEVEL := 3 * SKILL_MAX
 
 const ORDER := ["phong", "nguyet", "son", "van", "hac"]
 
@@ -27,7 +20,7 @@ const HEROES := {
 	"phong": {
 		"name": "Vân Phong", "role": "Đại đao", "desc": "Cận chiến, đánh lan",
 		"look": "hero", "voice": "hero", "col": "#7fe6de", "stars": 0,
-		"hp": [140.0, 25.0], "armor": [0.1, 0.03], "dmg": [9, 15], "dmg_up": [3, 4], "dtype": "phys",
+		"hp": [165.0, 9.0], "armor": [0.13, 0.011], "dmg": [12, 19], "dmg_up": [1.1, 1.5], "dtype": "phys",
 		"spd": 110.0, "rate": 0.8, "range": 0.0, "hold": 3, "reach": 75.0,
 		"skills": [
 			{"id": "whirl", "name": "Xoay Đao", "cd": 18.0, "aim": 0.0, "r": 72.0, "val": [40, 56, 76, 98, 124], "info": "%d sát thương xung quanh"},
@@ -38,7 +31,7 @@ const HEROES := {
 	"nguyet": {
 		"name": "Thu Nguyệt", "role": "Nỏ thủ", "desc": "Đánh xa, bắn được quái bay, ít máu",
 		"look": "hero_nguyet", "voice": "nguyet", "col": "#b9c4ff", "stars": 0,
-		"hp": [85.0, 14.0], "armor": [0.0, 0.02], "dmg": [8, 13], "dmg_up": [2, 4], "dtype": "phys",
+		"hp": [100.0, 5.0], "armor": [0.02, 0.007], "dmg": [10, 17], "dmg_up": [0.7, 1.5], "dtype": "phys",
 		"spd": 115.0, "rate": 0.9, "range": 165.0, "hold": 1, "reach": 0.0,
 		"skills": [
 			{"id": "rain", "name": "Mưa Tên", "cd": 20.0, "aim": 62.0, "val": [13, 17, 21, 26, 32], "info": "20 mũi tên, mỗi mũi %d sát thương"},
@@ -49,7 +42,7 @@ const HEROES := {
 	"son": {
 		"name": "Thạch Sơn", "role": "Hộ vệ", "desc": "Nhiều máu, chặn nhiều quái",
 		"look": "hero_son", "voice": "son", "col": "#ffc978", "stars": 6,
-		"hp": [220.0, 36.0], "armor": [0.22, 0.03], "dmg": [8, 12], "dmg_up": [2, 3], "dtype": "phys",
+		"hp": [255.0, 13.5], "armor": [0.25, 0.011], "dmg": [10, 15], "dmg_up": [0.7, 1.1], "dtype": "phys",
 		"spd": 88.0, "rate": 1.1, "range": 0.0, "hold": 4, "reach": 70.0,
 		"skills": [
 			{"id": "quake", "name": "Nện Đất", "cd": 20.0, "aim": 0.0, "r": 85.0, "val": [25, 36, 48, 62, 80], "stun": [1.2, 1.5, 1.8, 2.1, 2.5], "show": ["val", "stun"], "info": "%s sát thương xung quanh, choáng %s giây"},
@@ -60,7 +53,7 @@ const HEROES := {
 	"van": {
 		"name": "Bạch Vân", "role": "Pháp sư", "desc": "Sát thương phép, hồi máu đồng đội",
 		"look": "hero_van", "voice": "van", "col": "#cfefff", "stars": 15,
-		"hp": [90.0, 15.0], "armor": [0.0, 0.02], "dmg": [10, 16], "dmg_up": [3, 5], "dtype": "magic",
+		"hp": [105.0, 5.5], "armor": [0.02, 0.007], "dmg": [13, 21], "dmg_up": [1.1, 1.9], "dtype": "magic",
 		"spd": 98.0, "rate": 1.25, "range": 145.0, "hold": 1, "reach": 0.0,
 		"skills": [
 			{"id": "frost", "name": "Băng Phong", "cd": 22.0, "aim": 75.0, "val": [25, 37, 51, 66, 85], "stun": [1.0, 1.2, 1.5, 1.8, 2.1], "show": ["stun", "val"], "info": "Đóng băng %s giây, %s sát thương, làm chậm"},
@@ -71,7 +64,7 @@ const HEROES := {
 	"hac": {
 		"name": "Hắc Phong", "role": "Thích khách", "desc": "Nhanh, chí mạng cao, ít máu",
 		"look": "hero_hac", "voice": "hac", "col": "#ff9a8a", "stars": 30,
-		"hp": [105.0, 16.0], "armor": [0.0, 0.02], "dmg": [7, 11], "dmg_up": [2, 3], "dtype": "phys",
+		"hp": [120.0, 6.0], "armor": [0.02, 0.007], "dmg": [9, 14], "dmg_up": [0.7, 1.1], "dtype": "phys",
 		"spd": 150.0, "rate": 0.45, "range": 0.0, "hold": 1, "reach": 100.0,
 		"skills": [
 			{"id": "dash", "name": "Lướt Bóng", "cd": 16.0, "aim": 0.0, "r": 170.0, "val": [40, 51, 64, 78, 95], "hits": [4, 5, 6, 7, 8], "show": ["hits", "val"], "info": "Chém %s mục tiêu, mỗi mục tiêu %s sát thương"},
@@ -101,13 +94,18 @@ static func value(id: String, ranks: Array, skill: String, key := "val") -> floa
 	return 0.0
 
 
-## Chỉ số của tướng ở một cấp trong trận, đã tính chiêu bị động.
-static func stats(id: String, ranks: Array, level: int) -> Dictionary:
+## Cấp tướng: mới có thì cấp 1, nâng kỹ năng nào lên một bậc cũng thêm một cấp.
+static func level(ranks: Array) -> int:
+	return ranks[0] + ranks[1] + ranks[2]
+
+
+## Chỉ số của tướng với các bậc kỹ năng này, đã tính chiêu bị động. more: tính thử khi thêm mấy cấp nữa.
+static func stats(id: String, ranks: Array, more := 0) -> Dictionary:
 	var d: Dictionary = HEROES[id]
-	var L := level - 1
+	var L := level(ranks) + more - 1
 	return {
 		"hp": d.hp[0] + L * d.hp[1] + value(id, ranks, "vigor"),
-		"dmg": [d.dmg[0] + L * d.dmg_up[0], d.dmg[1] + L * d.dmg_up[1]],
+		"dmg": [roundi(d.dmg[0] + L * d.dmg_up[0]), roundi(d.dmg[1] + L * d.dmg_up[1])],
 		"armor": d.armor[0] + L * d.armor[1] + (value(id, ranks, "vigor", "armor") + value(id, ranks, "thorns", "armor")) / 100.0,
 		"rate": d.rate,
 		"range": d.range + value(id, ranks, "eagle", "reach"),

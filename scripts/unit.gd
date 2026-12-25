@@ -44,7 +44,6 @@ var hit_n := 0
 var calm := 0.0
 var moving := false
 var level := 1
-var xp := 0.0
 # ---- riêng cho tướng
 var hid := ""
 var hdef: Dictionary
@@ -61,6 +60,14 @@ var crit := 0.0
 var crit_x := 2.0
 var dodge := 0.0
 var _heal_t := 0.0
+## Con quái người chơi chỉ định: đuổi theo và đánh nó trước, tới khi nó gục hoặc có lệnh khác.
+var focus = null
+## Các điểm còn phải đi qua để tới `home`, vì tướng chỉ đi trên đường.
+var _route: Array = []
+var _plan_t := 0.0
+## Chiêu đã sẵn sàng mà còn chờ quái tụ lại được mấy giây.
+var _itch := 0.0
+var _think_t := 0.0
 ## Quái còn phải lướt qua trong chiêu Lướt Bóng.
 var _dash: Array = []
 var _dash_t := 0.0
@@ -94,6 +101,7 @@ func setup_hero(g, id: String, p: Vector2) -> void:
 	hid = id
 	hdef = Heroes.HEROES[id]
 	ranks = g.save.ranks_of(id)
+	level = Heroes.level(ranks)
 	position = p
 	home = p
 	r = 12.0
@@ -141,7 +149,7 @@ func val(id: String, key := "val") -> float:
 
 
 func _apply_hero_stats() -> void:
-	var q := Heroes.stats(hid, ranks, level)
+	var q := Heroes.stats(hid, ranks)
 	max_hp = q.hp
 	dmg = q.dmg
 	armor = q.armor
@@ -151,30 +159,6 @@ func _apply_hero_stats() -> void:
 	crit = (val("eagle") + val("crit")) / 100.0
 	crit_x = 2.5 if hid == "hac" else 2.0
 	dodge = val("evade") / 100.0
-
-
-## Tướng nhận kinh nghiệm khi quái gục gần mình, tự tay hạ thì được thêm.
-func gain_xp(amount: float) -> void:
-	if kind != "hero" or level >= Heroes.MAX_LEVEL:
-		return
-	xp += amount
-	while level < Heroes.MAX_LEVEL and xp >= Heroes.XP[level]:
-		level += 1
-		var old := max_hp
-		_apply_hero_stats()
-		hp += max_hp - old   # chỉ thêm phần máu mới, không đầy lại cả bình
-		game.fx.text(position, Lang.t("LÊN CẤP %d!") % level, Color("#ffe07a"), 1.9)
-		game.fx.burst(position, Color("#ffe07a"), 20, 120.0, 0.6)
-		game.fx.ring(position, 46.0, Color("#ffe07a"), 0.6)
-		game.sfx.play("levelup", 0.2, 0.0)
-		game.say(hdef.voice + "_levelup", self)
-
-
-func xp_progress() -> float:
-	if level >= Heroes.MAX_LEVEL:
-		return 1.0
-	var lo: float = Heroes.XP[level - 1]
-	return (xp - lo) / (Heroes.XP[level] - lo)
 
 
 # ---------------------------------------------------------------- chiêu của tướng
@@ -200,8 +184,6 @@ func strike(e, amount: float, dtype: String, pierce := 0.0, how := {}) -> void:
 	if not game.alive(e):
 		return
 	e.hurt(amount, dtype, pierce, how.merged({"by": self}))
-	if e.dead and kind == "hero":
-		gain_xp(e.gold * 1.2)
 
 
 ## Sát thương một đòn thường, đã tính chí mạng.
@@ -329,6 +311,8 @@ func _shoot(e) -> void:
 
 ## Mục tiêu của tướng đánh xa: con đang áp sát mình trước, rồi tới con gần thành nhất.
 func _aim():
+	if game.alive(focus) and not focus.under and focus.position.distance_to(position) <= range_a:
+		return focus
 	var best = null
 	for e in game.enemies:
 		if e.dead or e.under or e.d < 0.0 or e.position.distance_to(position) > range_a:
@@ -360,9 +344,118 @@ func update_home() -> void:
 
 
 func order_move(p: Vector2) -> void:
-	home = p
+	focus = null
+	_head(p)
+
+
+## Lên đường tới chỗ đứng được gần p nhất.
+func _head(p: Vector2) -> void:
+	home = game.road.snap(p)
+	_route = game.road.route(position, home)
 	moving = true
 	release()
+
+
+## Người chơi chỉ định con quái phải đánh trước. false: tướng này không đánh tới được.
+func order_focus(e) -> bool:
+	if e.flying and range_a <= 0.0:
+		game.fx.text(e.position, Lang.t("Không với tới quái bay"), Color("#ff9a8a"), e.up() + 0.4)
+		game.sfx.play("denied", 0.15, 0.0)
+		return false
+	focus = e
+	_plan_t = 0.0
+	game.fx.ring(e.position, e.r + 14.0, Color("#ff6a4a"), 0.5)
+	game.say(hdef.voice + "_move", self)
+	return true
+
+
+## Đuổi theo con được chỉ định cho tới lúc đánh tới nơi.
+func _chase(dt: float) -> void:
+	if not game.alive(focus):
+		focus = null
+		moving = false
+		home = game.road.snap(position)
+		return
+	if focus.under:
+		return
+	var gap: float = position.distance_to(focus.position)
+	if gap <= (range_a * 0.92 if range_a > 0.0 else focus.r + r + 30.0):
+		if moving:
+			moving = false
+			_route.clear()
+		if range_a <= 0.0:
+			home = game.road.snap(focus.position)
+			if target != focus:
+				release()
+				target = focus
+		elif home.distance_to(position) > 1.0:
+			home = game.road.snap(position)
+		return
+	_plan_t -= dt
+	if _plan_t <= 0.0 or not moving:
+		_plan_t = 0.35
+		var lead: float = 0.0 if focus.is_stopped() else minf(gap / spd * focus.speed() * 0.5, 120.0)
+		_head(focus.path.pos_at(minf(focus.d + lead, focus.path.total)))
+
+
+## Đi tiếp theo _route. true: tới nơi.
+func _walk(dt: float) -> bool:
+	while not _route.is_empty():
+		var gap := position.distance_to(_route[0])
+		if not move_to(_route[0], dt):
+			return false
+		_route.pop_front()
+		dt = maxf(0.0, dt - gap / spd)
+	return move_to(home, dt)
+
+
+## Hết quái thì về chỗ đứng; tướng bị kéo đi xa thì cũng phải về bằng đường.
+func _return(dt: float) -> void:
+	if kind != "hero" or position.distance_to(home) < 40.0:
+		move_to(home, dt)
+		return
+	if _route.is_empty():
+		_route = game.road.route(position, home)
+	_walk(dt)
+
+
+## Tự ra chiêu: đợi quái tụ đông, đợi lâu thì bớt kén dần; trùm, quái to, tinh nhuệ được tính bằng mấy con thường.
+func _auto_cast(dt: float) -> void:
+	if skill_cd > 0.0:
+		_itch = 0.0
+		return
+	_think_t -= dt
+	if _think_t > 0.0:
+		return
+	_think_t = 0.25
+	var s: Dictionary = hdef.skills[0]
+	var at := position
+	var best := 0
+	if s.aim <= 0.0:
+		best = _worth(position, s.r, false)
+	else:
+		for e in game.enemies:
+			if e.dead or e.under or e.d < 0.0 or e.position.distance_to(position) > range_a + 30.0:
+				continue
+			# mưa tên rơi hơn một giây, nên phải đón đầu
+			var p: Vector2 = e.position if s.id != "rain" or e.is_stopped() else e.path.pos_at(e.d + e.speed())
+			var n := _worth(p, s.aim, true)
+			if n > best:
+				best = n
+				at = p
+	if best > 0:
+		_itch += 0.25
+	if best >= (4 if _itch < 2.0 else (3 if _itch < 4.0 else 2)):
+		cast(at)
+
+
+## Quái quanh p đáng ra chiêu tới đâu.
+func _worth(p: Vector2, R: float, air: bool) -> int:
+	var n := 0
+	for e in _around(p, R, air):
+		n += 3 if e.boss else (2 if e.elite or e.def.get("big", false) else 1)
+		n += int(e == focus) + int(e.left() < 140.0)
+	return n
 
 
 func release() -> void:
@@ -414,6 +507,8 @@ func hurt(amount: float, by = null, how := {}) -> void:
 		respawn = HERO_DOWN if kind == "hero" else 10.0
 		release()
 		moving = false
+		focus = null
+		_route.clear()
 		var g = game
 		var at := position
 		var cry := "hero_die" if kind == "hero" else "soldier_die"
@@ -495,10 +590,16 @@ func update(dt: float) -> void:
 			return
 	if stun_t > 0.0:
 		return
-	if kind == "hero" and moving:
-		if move_to(home, dt):
-			moving = false
-		return
+	if kind == "hero":
+		if focus != null:
+			_chase(dt)
+		if moving:
+			if _walk(dt):
+				moving = false
+			return
+		_auto_cast(dt)
+		if not _dash.is_empty():
+			return
 	if range_a > 0.0:
 		_gather()
 		target = _aim()
@@ -507,7 +608,7 @@ func update(dt: float) -> void:
 			atk_cd = rate
 			_shoot(target)
 		if target == null:
-			move_to(home, dt)
+			_return(dt)
 		if calm > HERO_REST:
 			hp = minf(max_hp, hp + HERO_REGEN * dt)
 		return
@@ -533,6 +634,7 @@ func update(dt: float) -> void:
 		target = best
 		mob.erase(best)
 	if target != null:
+		_route.clear()
 		var e = target
 		if e.blocker == null:
 			e.blocker = self
@@ -560,7 +662,7 @@ func update(dt: float) -> void:
 						if q != e:
 							strike(q, x * val("cleave") / 100.0, "phys", 0.0, how)
 	else:
-		move_to(home, dt)
+		_return(dt)
 		if kind != "hero":
 			hp = minf(max_hp, hp + 4.0 * dt)
 		elif calm > HERO_REST:

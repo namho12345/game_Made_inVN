@@ -17,9 +17,9 @@ const TEXT := [
 	"Bấm ô đá, chọn Chòi Nỏ Tre.",
 	"Xây Trại Lính ở ô khác để chặn quái.",
 	"Bấm Trại Lính, bấm lá cờ, chọn chỗ mới trên đường.",
-	"Chọn tướng [1], bấm chỗ cần tới.",
+	"Chọn tướng [1], bấm chỗ trên đường hoặc con quái cần đánh.",
 	"Bấm đầu lâu để gọi quái.",
-	"Dùng chiêu của tướng [2] khi quái tới gần.",
+	"Tướng tự ra chiêu khi quái tụ đông, cần gấp thì bấm [2].",
 	"Thả thiên thạch [5] vào quái, hoặc gọi dân quân [6].",
 	"Bấm trụ, bấm mũi tên xanh để nâng cấp.",
 ]

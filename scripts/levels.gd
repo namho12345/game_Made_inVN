@@ -5,7 +5,6 @@ extends RefCounted
 const Lang = preload("res://scripts/lang.gd")
 const Data = preload("res://scripts/data.gd")
 const Waves = preload("res://scripts/waves.gd")
-const Heroes = preload("res://scripts/heroes.gd")
 const FILE := "res://data/levels.json"
 const ALL_TOWERS := ["archer", "barracks", "mage", "artillery", "drum", "poison"]
 
@@ -99,22 +98,12 @@ static func _read() -> void:
 			m = _from_json(q)
 		m.merge({"night": false, "gap": Data.WAVE_GAP, "lives": Data.START_LIVES, "towers": towers_in(r), "poor": false})
 		m.boss = m.waves.any(func(w): return w.any(func(g): return Data.ENEMIES[g.t].get("boss", false)))
-		m.xp = clampf(Heroes.XP_GOAL / _loot(m), 1.0, Heroes.XP_MUL_MAX)
 		m.id = q.id
 		m.region = r
 		m.theme = _regions[r].theme
 		_regions[r].levels.append(_list.size())
 		m.num = _list.size() + 1
 		_list.append(m)
-
-
-## Tổng số vàng mọi quái của màn mang theo.
-static func _loot(m: Dictionary) -> float:
-	var s := 0.0
-	for w in m.waves:
-		for g in w:
-			s += g.n * Data.ENEMIES[g.t].gold
-	return s
 
 
 ## JSON chỉ có số thực và mảng: đổi về Vector2 và số nguyên cho đúng kiểu game cần.
