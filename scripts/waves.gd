@@ -10,6 +10,21 @@ const HP_MUL := [1.35, 1.2, 1.95, 1.7, 1.6]
 const HP_STEP := [0.055, 0.06, 0.06, 0.06, 0.06]
 ## Thưởng vàng khi gọi mỗi đợt mới (từ đợt 2): gốc + bước × số đợt.
 const BONUS := [48, 10]
+## Gọi sớm: mỗi giây bỏ qua được bấy nhiêu vàng = gốc + bước × số đợt đã gọi (tính tới đợt cuối cùng trong ngoặc).
+const EARLY := [1.0, 0.25, 12]
+## Mã màn -> đợt cuối trâu thêm bao nhiêu phần (mức tăng dần từ giữa trận), do bot chơi thử mà ra. Mấy màn này vàng dồn về cuối,
+## không có nó thì đợt cuối thành dễ nhất. Đổi lại nửa đầu trận nhẹ bớt DIP phần.
+## Màn trùm thì không: trùm lọt là thua luôn, trâu thêm chút nữa là thành ăn may.
+const SWELL := {
+	"v3_09": 0.24, "v4_11": 0.1, "v4_12": 0.5, "v4_13": 0.6, "v4_14": 0.65,
+	"v5_11": 0.38, "v5_12": 0.65, "v5_13": 0.1, "v5_14": 0.5,
+}
+const DIP := 0.1
+## Mức Khó: cuối trận đã có hai tinh nhuệ nên chỉ lấy ngần này phần của SWELL; HARD là mã màn -> chỉnh thêm độ trâu cho các màn đều sức nhau.
+const SWELL_HARD := 0.5
+const HARD := {"v3_10": 1.08, "v4_11": 0.92, "v4_12": 0.95, "v4_14": 1.1, "v4_01": 1.08, "v5_11": 0.95, "v5_12": 0.92, "v5_13": 0.92, "v5_14": 1.05}
+## Mức Khó: từ đợt thứ hai có tinh nhuệ, từ nửa trận trở đi mỗi đợt có hai.
+const ELITE_FROM := 1
 
 const WAVES := [
 	[
@@ -107,6 +122,31 @@ static func more(base: Array, k: int) -> Array:
 	if k % 5 == 4:
 		out.append({"t": ENDLESS_BOSS[(k / 5) % ENDLESS_BOSS.size()], "n": 1 + k / 25, "i": 8.0, "d": 6.0})
 	return out
+
+
+## Quái đợt idx (từ 0) trong n đợt trâu hơn hay nhẹ hơn mấy lần so với độ trâu chung của màn.
+static func swell(map: Dictionary, idx: int, n: int, hard := false) -> float:
+	if not SWELL.has(map.id):
+		return 1.0
+	var u := clampf(idx / maxf(n - 1.0, 1.0), 0.0, 1.0)
+	return lerpf(1.0 - DIP * smoothstep(0.0, 0.2, u), 1.0 + float(SWELL[map.id]) * (SWELL_HARD if hard else 1.0), smoothstep(0.55, 1.0, u))
+
+
+## Thưởng gọi sớm khi còn sec giây và đã gọi wave đợt.
+static func early(sec: float, wave: int) -> int:
+	return ceili(maxf(sec, 0.0) * (EARLY[0] + EARLY[1] * mini(wave, EARLY[2])))
+
+
+## Mức Khó: loại quái làm tinh nhuệ ở đợt idx và số con, rỗng nếu đợt đó không có. Chọn loại trâu nhất, trừ trùm.
+static func elites(waves: Array, idx: int) -> Array:
+	if idx < ELITE_FROM:
+		return []
+	var best := ""
+	for g in waves[idx]:
+		var q: Dictionary = Data.ENEMIES[g.t]
+		if not q.get("boss", false) and (best == "" or q.hp > Data.ENEMIES[best].hp):
+			best = g.t
+	return [] if best == "" else [best, 1 if idx * 2 < waves.size() else 2]
 
 
 ## Tổng hợp một đợt thành [[loại, số lượng], ...] để xem trước.

@@ -518,7 +518,7 @@ func _main() -> void:
 
 # ---------------------------------------------------------------- chọn màn
 
-const MODES := [["", "Thường", ""], ["hard", "Khó", "quái nhiều máu hơn, ít vàng hơn, thắng lần đầu được 1 điểm nâng cấp"], ["endless", "Vô tận", "không giới hạn đợt"]]
+const MODES := [["", "Thường", ""], ["hard", "Khó", "có quái tinh nhuệ, trùm nổi giận sớm, ít vàng hơn, thắng lần đầu được 1 điểm nâng cấp"], ["endless", "Vô tận", "không giới hạn đợt"]]
 
 
 ## Hàng thẻ trên chọn vùng, dưới là bản đồ của vùng đó (bấm nút tròn là chơi), bên phải là thông tin màn đang trỏ vào, dưới cùng chọn mức chơi.

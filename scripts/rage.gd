@@ -1,5 +1,5 @@
 extends RefCounted
-## Trùm còn nửa máu thì nổi giận: đứng gầm một lúc rồi có thêm một kiểu đánh riêng (khoá "rage" trong data.gd).
+## Trùm còn nửa máu (mức Khó: ba phần tư) thì nổi giận: đứng gầm một lúc rồi có thêm một kiểu đánh riêng (khoá "rage" trong data.gd).
 ## Chiêu nguy hiểm nào cũng báo trước bằng vòng trên đất trong `warn` giây, đủ để kéo tướng hoặc dời lính ra ngoài.
 ##   rocks   Chúa Quỷ Núi ném đá tảng vào chỗ đông quân
 ##   charge  Sói Tinh lao dọc đường, không ai chặn được
@@ -11,6 +11,7 @@ const Data = preload("res://scripts/data.gd")
 
 ## Còn từng này phần máu thì nổi giận.
 const AT := 0.5
+const AT_HARD := 0.75
 ## Đứng gầm bao lâu lúc đổi giai đoạn.
 const ROAR := 1.3
 const CHARGE_SPD := 430.0
@@ -37,7 +38,7 @@ func _init(enemy) -> void:
 
 ## Gọi sau mỗi đòn trúng.
 func check() -> void:
-	if on or e.hp > e.max_hp * AT:
+	if on or e.hp > e.max_hp * (AT_HARD if e.game.mode == "hard" else AT):
 		return
 	on = true
 	cd = ROAR + 1.0

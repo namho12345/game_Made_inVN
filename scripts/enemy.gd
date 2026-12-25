@@ -12,6 +12,8 @@ const HEAL_RADIUS := 70.0
 const DIG_SPEED := 1.3
 const DIG_MAX := 5.0
 const DIG_END := 130.0
+## Tinh nhuệ (mức Khó): máu gấp mấy lần, to hơn mấy lần, vàng gấp mấy lần; đồng bọn cách nó chừng này thì chạy nhanh thêm bấy nhiêu.
+const ELITE := {"hp": 2.2, "size": 1.28, "gold": 3, "r": 85.0, "lead": 0.2}
 const ATTACK_SFX := {"goblin": "atk_stab", "shaman": "atk_stab", "orc": "atk_axe", "wolf": "atk_bite", "ogre": "atk_smash"}
 
 var game
@@ -61,6 +63,9 @@ var ward := 0.0
 var ward_max := 0.0
 ## Do Vua Xương dựng dậy, gục nữa là hết.
 var raised := false
+var elite := false
+## Còn bấy nhiêu giây được tinh nhuệ dẫn đường (chạy nhanh hơn).
+var led_t := 0.0
 ## Giai đoạn hai của trùm (xem rage.gd), null nếu không phải trùm.
 var rage = null
 ## Trúng độc: còn mấy giây, mất máu mỗi giây, trụ nào gây ra, lúc chết lây sang mấy con. Đang có độc thì không hồi máu được.
@@ -115,6 +120,19 @@ func setup(g, k: String, hp_mul: float, path_idx := 0) -> void:
 	_place()
 
 
+## Thành tinh nhuệ. Gọi ngay sau setup.
+func promote() -> void:
+	elite = true
+	max_hp = roundf(max_hp * ELITE.hp)
+	hp = max_hp
+	gold *= ELITE.gold
+
+
+## Phóng to mấy lần so với mẫu.
+func size() -> float:
+	return def.get("size", 1.0) * (ELITE.size if elite else 1.0)
+
+
 ## Quãng đường còn lại tới thành.
 func left() -> float:
 	return path.total - d
@@ -139,7 +157,7 @@ func speed() -> float:
 		return Rage.CHARGE_SPD
 	if stun_t > 0.0 or root_t > 0.0:
 		return 0.0
-	return spd * (DIG_SPEED if under else 1.0) * (1.0 - slow_k if slow_t > 0.0 else 1.0) * (1.4 if haste_t > 0.0 else 1.0) * (0.5 if not flying and not def.get("wade", false) and game.in_flood(position) else 1.0)
+	return spd * (DIG_SPEED if under else 1.0) * (1.0 - slow_k if slow_t > 0.0 else 1.0) * (1.4 if haste_t > 0.0 else (1.0 + ELITE.lead if led_t > 0.0 else 1.0)) * (0.5 if not flying and not def.get("wade", false) and game.in_flood(position) else 1.0)
 
 
 ## how: {cause, from, lag, heavy} cho phần hình, xem `hits`; by: nguồn sát thương, xem stats.gd.
@@ -251,6 +269,7 @@ func update(dt: float) -> void:
 	slow_t -= dt
 	stun_t -= dt
 	haste_t -= dt
+	led_t -= dt
 	root_t -= dt
 	deaf_t -= dt
 	if poison_t > 0.0:
@@ -271,6 +290,10 @@ func update(dt: float) -> void:
 			return
 	if def.has("dig"):
 		_dig(dt)
+	if elite and not under:
+		for e in game.enemies:
+			if e != self and not e.elite and not e.boss and e.position.distance_to(position) <= ELITE.r:
+				e.led_t = 0.3
 	if blocker != null and (not is_instance_valid(blocker) or blocker.dead or not blocker.holds(self)):
 		blocker = null
 	stopped = blocker != null and not flying and position.distance_to(blocker.position) < r + blocker.r + 8.0

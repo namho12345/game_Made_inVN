@@ -17,7 +17,7 @@ Tiến trình lưu ở `%APPDATA%/Godot/app_userdata/Thành Lũy Cuối Cùng/sa
 | Thao tác | Tác dụng |
 |---|---|
 | Bấm bệ đá | Xây tháp; bấm tháp để nâng cấp, chọn nhánh, bán, dời lính |
-| Bấm nút đầu lâu | Gọi đợt quái (rê chuột vào để xem trước); gọi sớm được thưởng vàng |
+| Bấm nút đầu lâu | Gọi đợt quái (rê chuột vào để xem trước); gọi sớm được thưởng vàng (càng về cuối càng nhiều) và chiêu hồi luôn số giây vừa bỏ qua |
 | Lăn chuột / kéo chuột | Phóng to / dời bản đồ |
 | Phím 1, 2 · 3, 4 | Tướng thứ nhất và chiêu của tướng đó · tướng thứ hai và chiêu |
 | Phím 5, 6 | Mưa thiên thạch, dân quân |
@@ -79,7 +79,7 @@ Trang **Thành tựu** có 21 mục kèm tiến độ. Mười mục khó cho m�
 
 ## Mức Khó, Vô tận và sổ tay quái
 Thắng một màn thì mở thêm hai cách chơi của màn đó, chọn ở cuối trang **Chọn màn**:
-- **Khó**: quái trâu hơn 20%, vàng khởi đầu ít hơn 10%. Thắng thì sao của màn đổi sang màu đỏ cam. Lần đầu thắng mức Khó ở mỗi màn được thêm 1 điểm nâng cấp.
+- **Khó**: quái trâu hơn khoảng 10%, vàng khởi đầu ít hơn 10%, trùm nổi giận từ lúc còn ba phần tư máu. Từ đợt hai có quái **tinh nhuệ** (to hơn, viên thoi vàng ở thanh máu, máu gấp 2,2 lần, cho gấp ba vàng), nửa sau trận mỗi đợt có hai con; quái đi gần tinh nhuệ chạy nhanh hơn 20% cho tới khi nó gục. Thắng thì sao của màn đổi sang màu đỏ cam. Lần đầu thắng mức Khó ở mỗi màn được thêm 1 điểm nâng cấp.
 - **Vô tận**: hết các đợt có sẵn thì quái vẫn ra tiếp, mỗi đợt một đông và trâu hơn, cứ 5 đợt có một trùm. Game nhớ đợt xa nhất của từng màn.
 
 Trang **Quái** ghi chỉ số và cách khắc chế của những loại quái đã gặp.

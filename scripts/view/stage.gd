@@ -30,6 +30,7 @@ class Rec:
 	var major := false
 	var big := false
 	var boss := false
+	var elite := false
 	var flying := false
 	## Đã có bụi riêng theo nhịp giậm chân trong luật chơi (Quỷ Núi, Vua Xương, Hoả Thần).
 	var stomper := false
@@ -191,10 +192,11 @@ func _spawn(id: int, o, at: Vector2, face: float, size: float, how: String) -> R
 
 func _spawn_enemy(id: int, e) -> Rec:
 	var how := "land" if e.kind == "yetling" else "rise" if e.d > SUMMONED_D and not e.flying and e.snd != "wolf" else "run"
-	var r := _spawn(id, e, e.position, yaw_of(e.path.dir_at(e.d)), e.def.get("size", 1.0), how)
+	var r := _spawn(id, e, e.position, yaw_of(e.path.dir_at(e.d)), e.size(), how)
 	r.enemy = true
 	r.big = e.def.get("big", false)
-	r.major = r.big
+	r.elite = e.elite
+	r.major = r.big or r.elite
 	r.boss = e.boss
 	r.flying = e.flying
 	r.stomper = e.snd == "ogre"
@@ -244,6 +246,8 @@ func _sync_actors(dt: float) -> void:
 				r.a.act(Moves.STOMP[0] if e.def.has("stomp") else "cast", Moves.STOMP[2])
 		if e.rage != null and e.rage.on:
 			_furious(r, e, dt)
+		if e.elite and not e.under:
+			_gilded(e, dt)
 		var tint := Color.WHITE if e.rage == null or not e.rage.on else Color(1.25, 0.86, 0.80).lerp(e.rage.color(), 0.15 + 0.12 * sin(_t * 5.0))
 		if iced:
 			tint = Color(0.8, 1.15, 1.75)   # đông cứng: xanh băng, không phải vàng choáng
@@ -401,6 +405,14 @@ func _furious(r: Rec, e, dt: float) -> void:
 	if f.rng.randf() < dt * 16.0:
 		var o: Vector2 = Vector2(f.rng.randf_range(-1, 1), f.rng.randf_range(-1, 1)) * e.r * 0.9
 		f._add("glow", game.view.at(e.position + o, f.rng.randf_range(0.1, e.up() * 1.7)), Vector3(0, f.rng.randf_range(0.7, 1.5), 0), f.rng.randf_range(0.10, 0.20), 0.6, e.rage.color(), 0.0, -0.5)
+
+
+## Tinh nhuệ: bụi vàng bay lên quanh người.
+func _gilded(e, dt: float) -> void:
+	var f = game.fx
+	if f.rng.randf() < dt * 7.0:
+		var o: Vector2 = Vector2(f.rng.randf_range(-1, 1), f.rng.randf_range(-1, 1)) * e.r
+		f._add("glow", game.view.at(e.position + o, f.rng.randf_range(0.1, e.up() * 1.7)), Vector3(0, f.rng.randf_range(0.5, 1.0), 0), 0.13, 0.6, Color("#ffc93a"), 0.0, -0.5)
 
 
 func _move(r: Rec, o, dt: float, face: float, up: float, spd: float) -> void:
@@ -952,6 +964,8 @@ func _sync_ground() -> void:
 			var o: Vector2 = Vector2.from_angle(game.fx.rng.randf() * TAU) * w.R * game.fx.rng.randf()
 			game.fx._add("glow", game.view.at(w.p + o, 0.05), Vector3(0, 0.5, 0), 0.12, 0.5, Color("#a8f060"), 0.0, -0.4)
 	for e in game.enemies:
+		if e.elite and not e.dead and not e.under:   # quái đứng trong vòng này chạy nhanh hơn
+			add.call(e.position, e.ELITE.r, 2.0, Color(1.0, 0.79, 0.23, 0.6))
 		if e.rage == null or e.dead:
 			continue
 		if e.rage.aura() > 0.0:

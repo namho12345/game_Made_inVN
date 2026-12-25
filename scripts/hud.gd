@@ -16,6 +16,7 @@ const GOLD := Color("#d9b25a")
 const CREAM := Color("#f0e4c8")
 const YELLOW := Color("#ffe7a0")
 const GREEN := Color("#5fd35f")
+const ELITE := Color("#ffc93a")
 const PANEL_W := 300.0
 
 var game
@@ -116,9 +117,14 @@ func _faint(P, h) -> void:
 	P.text(game.font, str(ceili(h.respawn)), c, 15, Color.WHITE, "center")
 
 
-func _foe_bar(P, p: Vector2, up: float, flying: bool, big: bool, left: float) -> void:
-	var c: Vector2 = game.scr(p, up * 1.9 + (0.25 if not flying else -0.6))
-	P.hp_bar(c, (46.0 if big else 24.0) * game.px_at(p), left, GREEN)
+func _foe_bar(P, p: Vector2, up: float, flying: bool, big: bool, left: float, elite := false) -> void:
+	var c: Vector2 = game.scr(p, up * (2.3 if elite else 1.9) + (0.25 if not flying else -0.6))
+	var w: float = (46.0 if big else 24.0) * (1.4 if elite else 1.0) * game.px_at(p)
+	P.hp_bar(c, w, left, ELITE if elite else GREEN)
+	if elite:   # viên thoi vàng đầu thanh máu
+		var q := c - Vector2(w / 2 + 5.0, 0)
+		P.poly(PackedVector2Array([q + Vector2(0, -7), q + Vector2(6, 0), q + Vector2(0, 7), q + Vector2(-6, 0)]), Color("#2a1a08"))
+		P.poly(PackedVector2Array([q + Vector2(0, -5), q + Vector2(4, 0), q + Vector2(0, 5), q + Vector2(-4, 0)]), ELITE)
 
 
 func _ally_bar(P, p: Vector2, hero: bool, left: float) -> void:
@@ -131,9 +137,9 @@ func _bars(P) -> void:
 		var hp: float = e.hp_seen()
 		if e.ward > 0.0 and e.ward < e.ward_max:
 			P.hp_bar(g.scr(e.position, e.up() * 1.9 + 0.42), 24.0 * g.px_at(e.position), e.ward / e.ward_max, Color("#8fdcff"))
-		if e.dead or hp >= e.max_hp or e.boss or e.under:
+		if e.dead or (hp >= e.max_hp and not e.elite) or e.boss or e.under:
 			continue
-		_foe_bar(P, e.position, e.up(), e.flying, e.def.get("big", false), hp / e.max_hp)
+		_foe_bar(P, e.position, e.up(), e.flying, e.def.get("big", false), hp / e.max_hp, e.elite)
 	for h in g.heroes:
 		# hết máu nhưng đòn chưa chạm thì trên hình vẫn đang đứng
 		if h.dead and h.respawn < 1000.0 and g.stage.now >= h.end.get("when", 0.0):
@@ -148,7 +154,7 @@ func _bars(P) -> void:
 		if not r.enemy:
 			_ally_bar(P, r.last, r.hero, left)
 		elif not r.boss:
-			_foe_bar(P, r.last, r.up, r.flying, r.big, left)
+			_foe_bar(P, r.last, r.up, r.flying, r.big, left, r.elite)
 	# số cấp dưới chân tháp
 	for tw in g.towers:
 		if tw.frozen_t > 0.0:   # còn bao lâu thì bắn lại được
@@ -267,12 +273,14 @@ func _wave_preview(P, f: Font, c: Vector2) -> void:
 	var rows: Array = Waves.summary(g.map, g.wave)
 	var wet: bool = not g.detour(g.wave).is_empty()
 	var tide := Lang.t("Nước ngập %s, quái đi %s") % [Lang.t(g.map.flood.name), Lang.t(g.map.flood.alt)] if wet else ""
-	var foot := Lang.t("Gọi sớm +%d vàng") % ceili(g.countdown) if g.countdown > 0.0 else (Lang.t("Bấm lần nữa để gọi quái") if g.touch else Lang.t("Bấm để gọi quái"))
+	var foot := Lang.t("Gọi sớm +%d vàng, chiêu hồi thêm %d giây") % [Waves.early(g.countdown, g.wave), ceili(g.countdown)] if g.countdown > 0.0 else (Lang.t("Bấm lần nữa để gọi quái") if g.touch else Lang.t("Bấm để gọi quái"))
 	var wide := func(s: String, fs: int) -> float: return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var w := maxf(wide.call(foot, 14), wide.call(tide, 14)) + 28.0
+	var top: Array = Waves.elites(g.map.waves, g.wave) if g.mode == "hard" else []
+	var elite := Lang.t("Tinh nhuệ: %d %s") % [top[1], Lang.t(Data.ENEMIES[top[0]].name)] if not top.is_empty() else ""
+	var w := maxf(wide.call(foot, 14), maxf(wide.call(tide, 14), wide.call(elite, 14))) + 28.0
 	for q in rows:
 		w = maxf(w, maxf(wide.call(Lang.t("%d %s") % [q[1], Lang.t(Data.ENEMIES[q[0]].name)], 15), wide.call(Lang.t(Data.ENEMIES[q[0]].desc), 13)) + 68.0)
-	var h := 40.0 + rows.size() * 34.0 + 24.0 + (20.0 if wet else 0.0)
+	var h := 40.0 + rows.size() * 34.0 + 24.0 + (20.0 if wet else 0.0) + (20.0 if elite != "" else 0.0)
 	var x := clampf(c.x + 34.0, 8.0, Data.W - w - 8.0)
 	if x < c.x + 28.0 and c.x > Data.W / 2:
 		x = c.x - w - 34.0
@@ -287,6 +295,8 @@ func _wave_preview(P, f: Font, c: Vector2) -> void:
 		P.text(f, Lang.t(d.desc), Vector2(x + 54, yy + 9), 13, CREAM)
 	if wet:
 		P.text(f, tide, Vector2(x + 14, y + h - 35), 14, Color("#9fe0ff"))
+	if elite != "":
+		P.text(f, elite, Vector2(x + 14, y + h - (55 if wet else 35)), 14, ELITE)
 	P.text(f, foot, Vector2(x + 14, y + h - 15), 14, YELLOW)
 
 

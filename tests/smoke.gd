@@ -536,8 +536,9 @@ func _modes() -> void:
 		g.mode = q
 		g.new_game()
 		hp[q] = [g.spawn_enemy("orc", 0).max_hp, g.gold]
-	_check(absf(hp.hard[0] - hp[""][0] * g.HARD_HP) <= 1.5 and hp.hard[0] > hp[""][0] and hp.hard[1] < hp[""][1], "mức Khó phải khó hơn: %s" % hp)
+	_check(absf(hp.hard[0] - hp[""][0] * g.HARD_HP * g.Waves.HARD.get(m.id, 1.0)) <= 1.5 and hp.hard[0] > hp[""][0] and hp.hard[1] < hp[""][1], "mức Khó phải khó hơn: %s" % hp)
 	_check(not g.save.hard_won(lv), "chưa thắng mức Khó")
+	_elites(waves)
 	g.countdown = -3.0
 	g.spawn_queue.clear()
 	for e in g.enemies:
@@ -546,6 +547,7 @@ func _modes() -> void:
 	_check(g.win and g.save.hard_won(lv), "thắng mức Khó phải được ghi lại")
 	g.menus.show_end(true, 3)
 
+	_early()
 	g.mode = "endless"
 	g.new_game()
 	var last := 0.0
@@ -572,6 +574,57 @@ func _modes() -> void:
 	g.new_game()
 	_check(g.total_waves() == waves, "chơi thường lại đủ số đợt")
 	print("MODES ok")
+
+
+## Mức Khó: đợt nào cũng phải có đúng số tinh nhuệ như bảng xem trước báo, và nó dẫn đồng bọn chạy nhanh hơn.
+func _elites(waves: int) -> void:
+	var g = game
+	for i in waves:
+		var want: Array = g.Waves.elites(g.map.waves, i)
+		g.spawn_queue.clear()
+		g.countdown = -1.0
+		g.start_wave()
+		var got: Array = g.spawn_queue.filter(func(s): return s.get("elite", false))
+		_check(got.size() == (want[1] if not want.is_empty() else 0) or got.size() == g.spawn_queue.filter(func(s): return s.type == want[0]).size(), "đợt %d phải có %s tinh nhuệ, đang có %d" % [i + 1, want, got.size()])
+		_check(got.all(func(s): return s.type == want[0]) and (i > 0 or got.is_empty()), "tinh nhuệ đúng loại, đợt đầu không có")
+	g.new_game()
+	var plain = g.spawn_enemy("goblin", 0)
+	var lead = g.spawn_enemy("goblin", 0)
+	lead.promote()
+	plain.d = 200.0
+	lead.d = 210.0
+	_check(lead.max_hp > plain.max_hp * 2.0 and lead.gold > plain.gold and lead.size() > plain.size(), "tinh nhuệ phải trâu, to và nhiều vàng hơn")
+	g.step(1.0 / 30.0)
+	g.step(1.0 / 30.0)
+	_check(plain.led_t > 0.0 and lead.led_t <= 0.0 and plain.speed() > plain.spd * 1.15, "đi gần tinh nhuệ thì chạy nhanh hơn")
+	lead.dead = true
+	for i in 12:
+		g.step(1.0 / 30.0)
+	_check(plain.led_t <= 0.0, "tinh nhuệ chết thì hết chạy nhanh")
+	plain.dead = true
+
+
+## Gọi sớm: vàng thưởng đúng như bảng xem trước báo, chiêu hồi luôn số giây bỏ qua.
+func _early() -> void:
+	var g = game
+	g.mode = ""
+	g.new_game()
+	g.start_wave()
+	g.spawn_queue.clear()
+	g.countdown = 10.0
+	g.cd.meteor = 30.0
+	g.heroes[0].skill_cd = 4.0
+	var had: int = g.gold
+	var pay: int = g.Waves.early(10.0, 1)
+	g.start_wave()
+	_check(g.gold - had == pay + g.Waves.BONUS[0] + g.Waves.BONUS[1] and pay > 10, "thưởng gọi sớm %d vàng" % (g.gold - had))
+	_check(is_equal_approx(g.cd.meteor, 20.0) and g.heroes[0].skill_cd == 0.0, "gọi sớm thì chiêu hồi theo")
+	g.spawn_queue.clear()
+	had = g.gold
+	g.countdown = 0.0
+	g.cd.meteor = 30.0
+	g.start_wave()
+	_check(g.gold - had == g.Waves.BONUS[0] + 2 * g.Waves.BONUS[1] and g.cd.meteor == 30.0, "hết giờ mới ra thì không có thưởng gọi sớm")
 
 
 ## Hướng dẫn ở màn 1: làm theo đúng chỗ nó chỉ thì phải đi hết mọi bước.

@@ -570,8 +570,14 @@ msgstr "Hard mode"
 msgid "Vô tận, kỷ lục đợt %d"
 msgstr "Endless, best wave %d"
 
-msgid "Gọi sớm +%d vàng"
-msgstr "Call early: +%d gold"
+msgid "Gọi sớm +%d vàng, chiêu hồi thêm %d giây"
+msgstr "Call early: +%d gold, cooldowns -%d s"
+
+msgid "Tinh nhuệ: %d %s"
+msgstr "Elite: %d %s"
+
+msgid "Tinh nhuệ tới, đồng bọn quanh nó chạy nhanh hơn"
+msgstr "An elite is coming, foes near it move faster"
 
 msgid "Bấm lần nữa để gọi quái"
 msgstr "Tap again to call the wave"
@@ -690,8 +696,8 @@ msgstr "Normal"
 msgid "Khó"
 msgstr "Hard"
 
-msgid "quái nhiều máu hơn, ít vàng hơn, thắng lần đầu được 1 điểm nâng cấp"
-msgstr "tougher foes, less gold, 1 upgrade point for the first win"
+msgid "có quái tinh nhuệ, trùm nổi giận sớm, ít vàng hơn, thắng lần đầu được 1 điểm nâng cấp"
+msgstr "elite foes, bosses enrage sooner, less gold, 1 upgrade point for the first win"
 
 msgid "Vô tận"
 msgstr "Endless"

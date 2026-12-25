@@ -29,8 +29,8 @@ const Toast = preload("res://scripts/toast.gd")
 const Rage = preload("res://scripts/rage.gd")
 const Keep = preload("res://scripts/keep.gd")
 
-## Cách chơi một màn: thường, Khó (quái trâu hơn, ít vàng hơn), Vô tận (giữ được bao nhiêu đợt thì giữ).
-const HARD_HP := 1.2
+## Cách chơi một màn: thường, Khó (quái trâu hơn, ít vàng hơn, có tinh nhuệ, trùm nổi giận sớm), Vô tận (giữ được bao nhiêu đợt thì giữ).
+const HARD_HP := 1.1
 const HARD_GOLD := 0.9
 ## Vô tận: sau các đợt có sẵn, mỗi đợt thêm quái trâu lên bấy nhiêu lần.
 const ENDLESS_HP := 1.08
@@ -533,7 +533,8 @@ func start_wave() -> void:
 	if wave >= total_waves():
 		return
 	var at: Vector2 = paths[0].pos_at(70.0)
-	var early := ceili(countdown) if countdown > 0.0 else 0
+	var early := Waves.early(countdown, wave)
+	_skip_time(maxf(countdown, 0.0))
 	var bonus: int = early + (Waves.BONUS[0] + Waves.BONUS[1] * wave if wave > 0 else 0)
 	if bonus > 0:
 		gold += bonus
@@ -546,6 +547,7 @@ func start_wave() -> void:
 			var lane: int = lanes[k % lanes.size()]
 			spawn_queue.append({"t": t + g.d + k * g.i, "type": g.t, "wave": wave, "path": turn.get(lane, lane)})
 	spawn_queue.sort_custom(func(a, b): return a.t < b.t)
+	_pick_elites()
 	wave += 1
 	if mode == "endless":
 		_extend_waves()
@@ -555,6 +557,27 @@ func start_wave() -> void:
 	if wave == 1:
 		say("wave", heroes[0])
 	keep()
+
+
+## Gọi sớm thì chiêu, tướng và lính đang chờ cũng được hồi luôn số giây vừa bỏ qua.
+func _skip_time(sec: float) -> void:
+	for k in cd:
+		cd[k] = maxf(0.0, cd[k] - sec)
+	for h in heroes:
+		h.skill_cd = maxf(0.0, h.skill_cd - sec)
+	for u in units:
+		if u.dead and u.kind != "reinf":
+			u.respawn = maxf(0.0, u.respawn - sec)
+
+
+## Mức Khó: chọn mấy con tinh nhuệ cho đợt sắp ra, nằm rải đều trong đám cùng loại.
+func _pick_elites() -> void:
+	var q: Array = Waves.elites(map.waves, wave) if mode == "hard" else []
+	if q.is_empty():
+		return
+	var same := spawn_queue.filter(func(s): return s.wave == wave and s.type == q[0])
+	for i in mini(q[1], same.size()):
+		same[i * same.size() / q[1]].elite = true
 
 
 ## Đợt idx (tính từ 0) có ngập không; trả về {ngả ngập: ngả đi thay}, rỗng nếu khô.
@@ -616,9 +639,11 @@ func spawn_enemy(kind: String, wave_idx: int, path_idx := 0):
 	var e = Enemy.new()
 	var tough: float = map.hp * (1.0 + wave_idx * map.hp_step)
 	if mode == "hard":
-		tough *= HARD_HP
+		tough *= HARD_HP * float(Waves.HARD.get(map.id, 1.0))
 	elif mode == "endless":
 		tough *= pow(ENDLESS_HP, maxi(0, wave_idx + 1 - Levels.get_level(level).waves.size()))
+	if mode != "endless":
+		tough *= Waves.swell(map, wave_idx, map.waves.size(), mode == "hard")
 	e.setup(self, kind, tough, path_idx)
 	save.meet(kind)
 	enemies.append(e)
@@ -1039,7 +1064,12 @@ func step(dt: float) -> void:
 
 	while not spawn_queue.is_empty() and spawn_queue[0].t <= t:
 		var s: Dictionary = spawn_queue.pop_front()
-		spawn_enemy(s.type, s.wave, s.path)
+		var e = spawn_enemy(s.type, s.wave, s.path)
+		if s.get("elite", false):
+			e.promote()
+			if s.wave == Waves.ELITE_FROM:
+				notice = {"text": Lang.t("Tinh nhuệ tới, đồng bọn quanh nó chạy nhanh hơn"), "life": 4.0}
+				sfx.play("horn", 0.5, 0.0)
 	for q in _summoned:
 		var e = spawn_enemy(q.kind, wave - 1, q.path)
 		e.d = q.d
