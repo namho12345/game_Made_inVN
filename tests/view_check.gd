@@ -64,7 +64,9 @@ func _run() -> void:
 			game.save.stars["__thu%d" % s] = 999
 		game.start_level(lv)
 		await _ready_level()
-		for part in ["_sharp", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_aid", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_resume", "_dice", "_soak"]:
+		game.save.gfx = 3   # máy chạy test chậm thì Tự động sẽ đổi mức giữa chừng
+		game.use_gfx()
+		for part in ["_sharp", "_levels", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_aid", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_resume", "_dice", "_soak"]:
 			var t0 := Time.get_ticks_msec()
 			var e0 := errors.n
 			await call(part)
@@ -118,7 +120,7 @@ func _shown() -> int:
 
 # ---------------------------------------------------------------- từng tình huống
 
-## Nhân vật không có viền; công tắc "Đồ hoạ chất lượng cao" đổi được cả hai chiều.
+## Nhân vật không có viền.
 func _sharp() -> void:
 	_board()
 	for k in game.Data.ENEMIES:
@@ -126,10 +128,63 @@ func _sharp() -> void:
 		var mesh: Mesh = a.body.mesh
 		var mat: Material = a.body.material_override if a.body.material_override != null else mesh.surface_get_material(0)
 		_check(mat.next_pass == null, "%s: vẫn còn viền" % k)
-	for on in [false, true]:
-		game.set_sharp(on)
-		await _frames(2)
-		_check(root.scaling_3d_scale == (1.5 if on else 1.0), "đồ hoạ cao %s: tỉ lệ vẽ sai" % on)
+
+
+## Bốn mức đồ hoạ: khung 3D đúng cỡ; mức nào vẽ sẵn nền thì nền phải chụp được, phóng to thì bỏ, đứng yên thì chụp lại,
+## và nhìn phải giống hệt lúc vẽ thẳng.
+func _levels() -> void:
+	_board()
+	game.view.settle()
+	for i in 4:
+		var q: Dictionary = game.Gfx.DESK[i]
+		game.save.gfx = i
+		game.use_gfx()
+		await _frames(12)
+		_check(is_equal_approx(root.scaling_3d_scale, q.res / 100.0) and root.msaa_3d == q.aa, "mức %d: khung 3D sai cỡ" % i)
+		_check(game.view.still.on != q.sway, "mức %d: nền vẽ sẵn đang %s" % [i, game.view.still.on])
+	game.save.gfx = 1
+	game.use_gfx()
+	await _frames(12)
+	game.stage.visible = false
+	await _frames(3)
+	var a := _tone()
+	game.View3D.keep_still = false
+	await _frames(3)
+	_check(not game.view.still.on, "tắt nền vẽ sẵn mà vẫn dùng")
+	var b := _tone()
+	game.View3D.keep_still = true
+	game.stage.visible = true
+	for k in a.size():
+		var d := absf(a[k].r - b[k].r) + absf(a[k].g - b[k].g) + absf(a[k].b - b[k].b)
+		_check(d < 0.06, "góc %d: nền vẽ sẵn lệch màu %.3f, %s thay vì %s" % [k, d, a[k], b[k]])
+	await _frames(12)
+	var had: int = game.view.still.shots
+	game.view.set_zoom(1.8)
+	await _frames(3)
+	_check(not game.view.still.on, "đang phóng bản đồ mà vẫn dùng nền cũ")
+	for t in 200:
+		if game.view.still.on:
+			break
+		await _frames(1)
+	_check(game.view.still.on and game.view.still.shots > had, "phóng xong không chụp lại nền")
+	game.view.set_zoom(1.0)
+	game.view.settle()
+	game.save.gfx = 3
+	game.use_gfx()
+	await _frames(3)
+
+
+## Màu trung bình của 4×3 mảng trên màn hình.
+func _tone() -> Array:
+	var im := root.get_texture().get_image()
+	while im.get_width() >= 8 and im.get_height() >= 6:   # thu đôi từng bước mới ra trung bình thật
+		im.resize(im.get_width() / 2, im.get_height() / 2, Image.INTERPOLATE_BILINEAR)
+	im.resize(4, 3, Image.INTERPOLATE_BILINEAR)
+	var out := []
+	for y in 3:
+		for x in 4:
+			out.append(im.get_pixel(x, y))
+	return out
 
 
 func _born(kind: String):

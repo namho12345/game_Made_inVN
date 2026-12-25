@@ -20,33 +20,47 @@ void fragment() {
 	float r = edge * (1.0 + clamp(wob.x, -0.35, 0.45));
 	float body = texture(TEXTURE, UV).a;
 	float fat = body;
-	for (int i = 0; i < 16; i++) {
-		float a = float(i) * 0.3927;
-		vec2 d = vec2(cos(a), sin(a)) * t;
-		fat = max(fat, max(texture(TEXTURE, UV + d * r).a, texture(TEXTURE, UV + d * r * 0.5).a));
+	bool rim = edge > 0.0 && body < 0.97;   // giữa mảng màu thì khỏi dò viền
+	if (rim) {   // dò thưa trước: chỗ trống không, chiếm phần lớn màn hình, thì thôi luôn
+		for (int i = 0; i < 8; i++) {
+			float a = float(i) * 0.7854;
+			fat = max(fat, texture(TEXTURE, UV + vec2(cos(a), sin(a)) * t * r).a);
+		}
+		rim = fat > 0.004;
 	}
-	// màu lấy lệch đi một chút so với nét
-	vec4 s = texture(TEXTURE, UV - t * vec2(0.9, 0.7));
-	s = s.a > 0.35 ? s : texture(TEXTURE, UV);
-	vec3 c = s.rgb / max(s.a, 0.001);
-	float l = lum(c);
-	c = max(mix(vec3(l), c, vivid), vec3(0.0));
-	float v = l * steps + (worn - 0.93) * 0.9;
-	float q = (floor(v) - 0.40 + smoothstep(0.0, clamp(fwidth(v) * 1.2, 0.02, 0.6), fract(v))) / steps;   // bậc phẳng, mép bậc mịn
-	q = max(q, 0.0);
-	c = clamp(c * mix(1.0, q / max(l, 0.02), 0.72), 0.0, 1.0);
-	c = c * vec3(0.97, 0.90, 0.74) + vec3(0.045, 0.030, 0.012);  // ám màu giấy
-	c *= 0.90 + 0.12 * smoothstep(0.86, 0.97, worn);             // chỗ mực ăn không đều
-	// nét trong: chỗ sáng tối đổi gắt
-	float g = 0.0;
-	if (line > 0.0) {
-		vec2 e = t * line;
-		float x = lum(texture(TEXTURE, UV + vec2(e.x, 0.0)).rgb) - lum(texture(TEXTURE, UV - vec2(e.x, 0.0)).rgb);
-		float y = lum(texture(TEXTURE, UV + vec2(0.0, e.y)).rgb) - lum(texture(TEXTURE, UV - vec2(0.0, e.y)).rgb);
-		g = smoothstep(bite, bite * 1.8, length(vec2(x, y))) * 0.85;
+	if (rim) {
+		for (int i = 0; i < 16; i++) {
+			float a = float(i) * 0.3927;
+			vec2 d = vec2(cos(a), sin(a)) * t;
+			fat = max(fat, max(texture(TEXTURE, UV + d * r).a, texture(TEXTURE, UV + d * r * 0.5).a));
+		}
 	}
-	float outer = smoothstep(0.92, 0.25, body);
-	vec3 o = mix(c, ink, max(g, outer));
-	if (ghost.a > 0.0) o = mix(ghost.rgb, ghost.rgb * 0.8, smoothstep(0.93, 0.87, worn));
-	COLOR = vec4(o, smoothstep(0.12, 0.88, ghost.a > 0.0 ? body : fat)) * tone;
+	if (fat <= 0.004) {
+		COLOR = vec4(0.0);
+	} else {
+		// màu lấy lệch đi một chút so với nét
+		vec4 s = texture(TEXTURE, UV - t * vec2(0.9, 0.7));
+		s = s.a > 0.35 ? s : texture(TEXTURE, UV);
+		vec3 c = s.rgb / max(s.a, 0.001);
+		float l = lum(c);
+		c = max(mix(vec3(l), c, vivid), vec3(0.0));
+		float v = l * steps + (worn - 0.93) * 0.9;
+		float q = (floor(v) - 0.40 + smoothstep(0.0, clamp(fwidth(v) * 1.2, 0.02, 0.6), fract(v))) / steps;   // bậc phẳng, mép bậc mịn
+		q = max(q, 0.0);
+		c = clamp(c * mix(1.0, q / max(l, 0.02), 0.72), 0.0, 1.0);
+		c = c * vec3(0.97, 0.90, 0.74) + vec3(0.045, 0.030, 0.012);  // ám màu giấy
+		c *= 0.90 + 0.12 * smoothstep(0.86, 0.97, worn);             // chỗ mực ăn không đều
+		// nét trong: chỗ sáng tối đổi gắt
+		float g = 0.0;
+		if (line > 0.0) {
+			vec2 e = t * line;
+			float x = lum(texture(TEXTURE, UV + vec2(e.x, 0.0)).rgb) - lum(texture(TEXTURE, UV - vec2(e.x, 0.0)).rgb);
+			float y = lum(texture(TEXTURE, UV + vec2(0.0, e.y)).rgb) - lum(texture(TEXTURE, UV - vec2(0.0, e.y)).rgb);
+			g = smoothstep(bite, bite * 1.8, length(vec2(x, y))) * 0.85;
+		}
+		float outer = smoothstep(0.92, 0.25, body);
+		vec3 o = mix(c, ink, max(g, outer));
+		if (ghost.a > 0.0) o = mix(ghost.rgb, ghost.rgb * 0.8, smoothstep(0.93, 0.87, worn));
+		COLOR = vec4(o, smoothstep(0.12, 0.88, ghost.a > 0.0 ? body : fat)) * tone;
+	}
 }

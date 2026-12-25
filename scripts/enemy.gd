@@ -5,6 +5,7 @@ const Lang = preload("res://scripts/lang.gd")
 const Data = preload("res://scripts/data.gd")
 const Moves = preload("res://scripts/view/moves.gd")
 const Rage = preload("res://scripts/rage.gd")
+const Waves = preload("res://scripts/waves.gd")
 
 const HEAL_CD := 4.0
 const HEAL_RADIUS := 70.0
@@ -100,7 +101,7 @@ func setup(g, k: String, hp_mul: float, path_idx := 0) -> void:
 	snd = def.get("snd", k)
 	max_hp = roundf(def.hp * hp_mul)
 	hp = max_hp
-	spd = def.spd * randf_range(0.94, 1.06)
+	spd = def.spd * randf_range(0.94, 1.06) * Waves.calm(g.map, k, g.mode)
 	armor = def.armor
 	mres = def.mres
 	gold = def.gold

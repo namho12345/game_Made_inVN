@@ -1,6 +1,6 @@
 extends SceneTree
 ## Đo từng phần của khung hình tốn bao nhiêu trên cấu hình điện thoại: tắt thử từng thứ, xem thời gian GPU, số lệnh vẽ và số tam giác giảm bao nhiêu.
-##   godot --path . --resolution 2400x1080 --script res://tests/cost.gd -- [màn 0–39] [số quái=25] [ban: mô hình và lớp phủ của máy bàn] [cao: bật đồ hoạ chất lượng cao] [anh=tệp.png]
+##   godot --path . --resolution 2400x1080 --script res://tests/cost.gd -- [màn 0–39] [số quái=25] [ban: mô hình và lớp phủ của máy bàn] [muc=0–3: mức đồ hoạ] [anh=tệp.png]
 ## GPU máy bàn chỉ cho biết phần nào nặng hơn phần nào, không cho biết điện thoại chạy bao nhiêu hình/giây.
 
 const N := 90
@@ -40,8 +40,11 @@ func _process(_d: float) -> bool:
 	frame += 1
 	var g = game
 	if frame == 2:
-		g.save.sharp = "cao" in OS.get_cmdline_user_args()
-		g.set_sharp(g.save.sharp)
+		g.save.gfx = 1
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("muc="):
+				g.save.gfx = int(a.get_slice("=", 1))
+		g.use_gfx()
 		g.start_level(lv)
 	if frame == 6:
 		_fill()
@@ -106,7 +109,7 @@ func _fill() -> void:
 	env = g.view.find_children("*", "WorldEnvironment", true, false)[0].environment
 	var vp := root.get_viewport()
 	if not g.View3D.lite:   # bản đủ nhưng vẽ cùng số dòng với điện thoại, để so được với nhau
-		vp.scaling_3d_scale = minf(1.0, (1080.0 if g.save.sharp else 720.0) / minf(root.size.x, root.size.y))
+		vp.scaling_3d_scale = minf(1.0, g.Gfx.PHONE[g.gfx].res / float(mini(root.size.x, root.size.y)))
 	var scale0: float = vp.scaling_3d_scale
 	var aa: int = vp.msaa_3d
 	var many_mesh: Array = g.view.find_children("*", "MultiMeshInstance3D", true, false)
@@ -115,6 +118,8 @@ func _fill() -> void:
 	var show := func(list: Array, on: bool): for c in list: c.visible = on
 	print("COST màn %d, khung %s, 3D %.0f%%, %s, %d cụm cây, %d vật lẻ" % [lv, root.size, scale0 * 100, "MSAA %d" % aa, many_mesh.size(), lone.size()])
 	cases = [["đủ cả", null], ["đủ cả", null],
+		["vẽ lại cảnh tĩnh", func(on):
+			g.View3D.keep_still = not on and not g.Gfx.PHONE[g.gfx].sway],
 		["bỏ làm nét", func(on): g._glass.visible = not on],
 		["bỏ hào quang", func(on): env.glow_enabled = not on],
 		["bỏ chỉnh màu", func(on): env.adjustment_enabled = not on],

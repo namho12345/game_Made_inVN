@@ -9,8 +9,10 @@ const Houses = preload("res://scripts/view/houses3d.gd")
 const Buffalo = preload("res://scripts/view/buffalo.gd")
 const Levels = preload("res://scripts/levels.gd")
 const ToonShader = preload("res://shaders/toon.gdshader")
+const ToonLite = preload("res://shaders/toon_lite.gdshader")
 const LeafShader = preload("res://shaders/leaf.gdshader")
 const Ambience = preload("res://scripts/view/ambience.gd")
+const Still = preload("res://scripts/view/still.gd")
 
 const PX := 0.025
 const CENTER := Vector2(480, 326)
@@ -44,6 +46,8 @@ const MOOD := [
 const NIGHT := {"sun": Color("#a9c0ff"), "sun_e": 0.8, "amb": Color("#7f97d6"), "amb_e": 0.62, "sky": Color("#1b2645"), "fog": Color("#2c3a63"), "fog_d": 0.016}
 ## Chỉ giữ địa hình của vài màn chơi gần nhất, mỗi màn tốn vài chục MB.
 const KEEP_BAKES := 3
+## Mặt đất vẽ sẵn thành chừng này dải (xem _paint).
+const STRIPS := 16
 ## Cây rung sau một vụ nổ chừng này giây.
 const SHAKE_T := 1.4
 
@@ -59,9 +63,19 @@ static var pad := Vector2.ZERO
 ## Điện thoại: dựng mô hình và mặt đất bản nhẹ (xem mesh_kit.gd). fine: đang dựng hình to cho các trang ngoài trận, vẫn lấy bản đủ.
 static var lite := false
 static var fine := false
+## Mức đồ hoạ thấp: nhân vật dùng lưới ít đỉnh (tools/thin_cast.gd) và vật liệu nhẹ.
+static var thin := false
 ## Hào quang quanh chỗ sáng: phải vẽ lại cả khung hình nhiều lượt, điện thoại chỉ bật khi chọn đồ hoạ cao.
 static var glow := true
+## Mặt trời có đổ bóng không.
+static var shadows := true
+## Mỗi lần đổi mức đồ hoạ thì tăng, để ảnh nền chụp lại.
+var rev := 0
 var _env: Environment
+## Vẽ cảnh tĩnh một lần rồi giữ làm ảnh nền (xem still.gd). Bật tắt theo mức đồ hoạ.
+static var keep_still := false
+var still: Still
+var _sun: DirectionalLight3D
 
 var level := 0
 var map: Dictionary
@@ -96,7 +110,7 @@ static func toon(wind := 0.0, glow := 0.0) -> ShaderMaterial:
 	var key := "%f/%f" % [wind, glow]
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
-		m.shader = ToonShader
+		m.shader = ToonLite if thin else ToonShader
 		m.set_shader_parameter("wind", wind)
 		m.set_shader_parameter("glow", glow)
 		_mats[key] = m
@@ -123,7 +137,7 @@ static func leafy(wind := 0.0) -> ShaderMaterial:
 static func living() -> ShaderMaterial:
 	if not _mats.has("living"):
 		var m := ShaderMaterial.new()
-		m.shader = ToonShader
+		m.shader = ToonLite if thin else ToonShader
 		m.set_shader_parameter("pop", 1.0)
 		_mats["living"] = m
 	return _mats["living"]
@@ -169,6 +183,7 @@ func setup(idx: int, path_list: Array) -> void:
 	_terrain()
 	_scenery()
 	_push_blasts()   # vật liệu dùng chung giữa các màn: xoá vụ nổ còn sót của màn trước
+	_freeze()
 	var air := Ambience.new()
 	add_child(air)
 	air.setup(self, _trees, _huts)
@@ -226,10 +241,13 @@ func _place_camera(k: float) -> void:
 	var dk := smoothstep(0.0, 1.0, _drift_k)
 	_zoom_now = lerpf(_zoom_now, zoom + 0.5 * dk, k)
 	_pan_now = _pan_now.lerp(pan + Vector2(sin(_drift_t * 0.09) * 120.0, cos(_drift_t * 0.07) * 50.0) * dk, k)
+	if keep_still and not drift and absf(_zoom_now - zoom) < 0.002 and _pan_now.distance_to(pan) < 0.4 and dk == 0.0:
+		_zoom_now = zoom   # tới nơi thì đứng hẳn, để còn chụp ảnh nền
+		_pan_now = pan
 	var a := deg_to_rad(PITCH - (_zoom_now - 1.0) * 7.0)
 	var dist := DIST / _zoom_now
 	var look := Vector3(_pan_now.x * PX, 0.0, _pan_now.y * PX)
-	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * 0.012
+	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * (0.0 if keep_still else shake) * 0.012   # rung thì phải vẽ lại cả nền
 	cam.position = look + Vector3(0, sin(a) * dist, cos(a) * dist) + jolt
 	cam.rotation = Vector3(-a, 0, 0)
 	# màn hình cao hơn 3:2 (tablet) thì mở góc nhìn dọc, để khung 960×640 ở giữa vẫn y nguyên
@@ -273,12 +291,15 @@ func drag(rel: Vector2) -> void:
 func set_decals(v: PackedVector4Array, c: PackedVector4Array) -> void:
 	if _ground_mat == null:
 		return
-	_ground_mat.set_shader_parameter("dec_n", v.size())
-	if v.size() > 0:
+	var n := v.size()
+	_ground_mat.set_shader_parameter("dec_n", n)
+	if n > 0:
 		v.resize(24)
 		c.resize(24)
 		_ground_mat.set_shader_parameter("dec", v)
 		_ground_mat.set_shader_parameter("dec_col", c)
+	if still != null:
+		still.set_decals(v, c, n)
 
 
 ## Vụ nổ bán kính R tại p làm cây cỏ quanh đó ngả ra rồi đu đưa tắt dần.
@@ -316,6 +337,8 @@ func _process(delta: float) -> void:
 			l.position.y = _level * PX
 		_water.mesh.material.set_shader_parameter("level", _level)
 	_place_camera(1.0 - exp(-delta * 9.0))
+	if still != null:
+		still.follow()
 
 
 # ---------------------------------------------------------------- dựng cảnh
@@ -326,7 +349,7 @@ func _lights() -> void:
 	sun.look_at_from_position(Vector3(-7, 12, 6.5), Vector3.ZERO)
 	sun.light_color = mood.sun
 	sun.light_energy = mood.sun_e
-	sun.shadow_enabled = true
+	sun.shadow_enabled = shadows
 	sun.shadow_opacity = 0.82
 	sun.shadow_blur = 0.8
 	sun.shadow_bias = 0.04
@@ -334,6 +357,7 @@ func _lights() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 48.0
 	add_child(sun)
+	_sun = sun
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = mood.sky
@@ -361,10 +385,31 @@ func _lights() -> void:
 	add_child(we)
 
 
-func set_glow(on: bool) -> void:
-	glow = on
+## Chia cảnh thành phần tĩnh và phần cử động. Gọi sau khi dựng xong cây cối, trước khi thả chim, khói.
+func _freeze() -> void:
+	for c in get_children():
+		if c is GeometryInstance3D and c != _water and not (c is MeshInstance3D and _lotus.has(c)) and c.layers == 1:
+			c.layers = 4
+	still = Still.new()
+	add_child(still)
+	still.setup(self, _sun, _env, _bakes[level].ht)
+
+
+## Đổi mức đồ hoạ giữa chừng.
+func refresh() -> void:
+	rev += 1
+	if _sun != null:
+		_sun.shadow_enabled = shadows
+	for m: ShaderMaterial in _mats.values():
+		if m.shader == ToonShader or m.shader == ToonLite:
+			m.shader = ToonLite if thin else ToonShader
 	if _env != null:
-		_env.glow_enabled = on
+		_env.glow_enabled = glow
+
+
+## Đang kéo, phóng bản đồ, hoặc vừa đổi mức: lúc này máy vẽ nặng hơn bình thường, đừng lấy làm số đo.
+func unsettled() -> bool:
+	return keep_still and still != null and not still.on
 
 
 func _params(m: ShaderMaterial) -> void:
@@ -405,24 +450,53 @@ func _bake_view(size: Vector2i, shader_path: String) -> SubViewport:
 	var sv := SubViewport.new()
 	sv.size = size
 	sv.disable_3d = true
-	sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+	sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	sv.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER   # các dải vẽ nối vào nhau
+	var cut := Control.new()   # chỉ phần nằm trong khung này mới được vẽ, xem _paint
+	cut.clip_contents = true
 	var r := ColorRect.new()
 	r.size = size
 	var m := ShaderMaterial.new()
 	m.shader = load(shader_path)
 	_params(m)
 	r.material = m
-	sv.add_child(r)
+	cut.add_child(r)
+	sv.add_child(cut)
 	add_child(sv)
 	return sv
+
+
+func _baker(sv: SubViewport) -> ShaderMaterial:
+	return sv.get_child(0).get_child(0).material
+
+
+## Vẽ các ảnh nền, mỗi khung hình một dải ngang. Vẽ cả ảnh một lượt thì chip yếu (Adreno 610) làm quá hai giây,
+## Android tưởng chip treo nên cắt luôn, game văng ra ngoài.
+func _paint(views: Array, strips: int) -> void:
+	for i in strips:
+		for sv: SubViewport in views:
+			var cut: Control = sv.get_child(0)
+			var y0 := sv.size.y * i / strips
+			cut.position.y = y0
+			cut.size = Vector2(sv.size.x, sv.size.y * (i + 1) / strips - y0)
+			cut.get_child(0).position.y = -y0
+			sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+	for i in 2:
+		await RenderingServer.frame_post_draw
 
 
 func _bake() -> void:
 	if not _bakes.has(level):
 		var a := _bake_view(HRES, "res://shaders/terrain_height.gdshader")
-		var b := _bake_view(Vector2i(2960, 2720) if not lite else Vector2i(2220, 2040), "res://shaders/terrain_color.gdshader")
-		for i in 3:
-			await RenderingServer.frame_post_draw
+		var big := Vector2i(2960, 2720) if not lite else Vector2i(2220, 2040)
+		var grass := _bake_view(big, "res://shaders/terrain_grass.gdshader")
+		var dirt := _bake_view(big, "res://shaders/terrain_dirt.gdshader")
+		var b := _bake_view(big, "res://shaders/terrain_color.gdshader")
+		_baker(b).set_shader_parameter("grass_in", grass.get_texture())
+		_baker(b).set_shader_parameter("dirt_in", dirt.get_texture())
+		await _paint([a, grass, dirt], STRIPS)
+		await _paint([b], STRIPS)
 		var raw := a.get_texture().get_image()
 		raw.convert(Image.FORMAT_RGBA8)
 		var src := raw.get_data()
@@ -435,14 +509,13 @@ func _bake() -> void:
 		var made := []
 		for mode in 2:
 			var sv := _bake_view(b.size if mode == 0 else HRES * 2, "res://shaders/terrain_finish.gdshader")
-			var fm: ShaderMaterial = sv.get_child(0).material
+			var fm := _baker(sv)
 			fm.set_shader_parameter("height_map", ht)
 			fm.set_shader_parameter("color_in", b.get_texture())
 			fm.set_shader_parameter("texel", Vector2.ONE / Vector2(HRES))
 			fm.set_shader_parameter("mode", mode)
 			made.append(sv)
-		for i in 3:
-			await RenderingServer.frame_post_draw
+		await _paint(made, 4)
 		var texs := []
 		for sv in made:
 			var im: Image = sv.get_texture().get_image()
@@ -451,8 +524,8 @@ func _bake() -> void:
 			texs.append(ImageTexture.create_from_image(im))
 			sv.queue_free()
 		_bakes[level] = {"h": hi, "ht": ht, "ct": texs[0], "nt": texs[1]}
-		a.queue_free()
-		b.queue_free()
+		for sv in [a, b, grass, dirt]:
+			sv.queue_free()
 	else:
 		# vừa dùng lại thì xếp xuống cuối hàng chờ dọn
 		var again: Dictionary = _bakes[level]

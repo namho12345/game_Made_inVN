@@ -146,6 +146,8 @@ var _sw_yaw := NAN
 
 func setup(k: String, at: Vector3, face: float) -> void:
 	key = k
+	if not V.fine:
+		add_to_group("nguoi")
 	position = at
 	yaw = face
 	rotation.y = yaw
@@ -193,9 +195,10 @@ func _wear(k: String) -> void:
 
 static var _meshes := {}
 static func _mesh(k: String) -> Mesh:
-	if not _meshes.has(k):
-		_meshes[k] = load("res://models/cast/%s.res" % k)
-	return _meshes[k]
+	var at := ("nhe/" if V.thin and not V.fine else "") + k
+	if not _meshes.has(at):
+		_meshes[at] = load("res://models/cast/%s.res" % at)
+	return _meshes[at]
 
 
 ## Các điểm nhô ra nhất của món đồ cầm trên mỗi tay, theo trục của xương tay cầm.
@@ -233,6 +236,12 @@ func _find_tips(m: Mesh) -> Array:
 						far = maxf(far, best.length())
 		out.append([slot, tips, far])
 	return out
+
+
+## Người chơi vừa bật tắt "nhân vật chi tiết".
+func remesh() -> void:
+	if beast == null:
+		body.mesh = _mesh(key)
 
 
 ## Đổi ngoại hình khi lính lên cấp.

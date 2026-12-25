@@ -123,7 +123,7 @@ func _pages() -> void:
 		sv.seen[k] = true
 	for want in ["en", "vi"]:
 		game.set_lang(want)
-		for p in ["menu", "levels", "heroes", "towers", "foes", "feats", "settings"]:
+		for p in ["menu", "levels", "heroes", "towers", "foes", "feats", "settings", "graphics"]:
 			m.show_screen(p)
 			_look(m, "%s/%s" % [want, p])
 		for i in 40:

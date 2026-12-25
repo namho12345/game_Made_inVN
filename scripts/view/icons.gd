@@ -34,17 +34,17 @@ func build() -> void:
 	keys.append("reinf")
 	var rows := ceili(float(keys.size()) / COLS)
 	var sv := SubViewport.new()
-	sv.size = Vector2i(COLS, rows) * CELL
+	sv.size = Vector2i(COLS, 1) * CELL   # chụp từng hàng: chụp cả bảng một lượt thì chip yếu làm quá giờ, Android cắt, văng game
 	sv.own_world_3d = true
 	sv.transparent_bg = true
 	sv.msaa_3d = Viewport.MSAA_4X
-	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(sv)
 	var root := Node3D.new()
 	sv.add_child(root)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = rows * M
+	cam.size = M
 	cam.far = 120.0
 	var tilt := deg_to_rad(24.0)
 	cam.rotation.x = -tilt
@@ -101,9 +101,17 @@ func build() -> void:
 			a.yaw = face
 			a.scl = {"wolf": 2.6, "wolfking": 2.6, "bat": 2.15, "chief": 1.06, "ogre": 0.95, "king": 0.88, "golem": 0.92, "serpent": 1.15, "yeti": 0.92, "yetling": 0.78, "warder": 0.92, "digger": 1.1, "witch": 0.94, "hero": 0.9}.get(k, 1.05)
 			a.tick(0.02, at - up * (0.1 if k == "bat" else (1.08 if k == "witch" else 1.22)), 0.0, face)
-	for i in 3:
+	await RenderingServer.frame_post_draw
+	var home := cam.position
+	var img: Image
+	for r in rows:
+		cam.position = home + up * ((rows / 2.0 - r - 0.5) * M)
+		sv.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
-	var img := sv.get_texture().get_image()
+		var row := sv.get_texture().get_image()
+		if img == null:
+			img = Image.create_empty(COLS * CELL, rows * CELL, false, row.get_format())
+		img.blit_rect(row, Rect2i(Vector2i.ZERO, row.get_size()), Vector2i(0, r * CELL))
 	# vũ khí, chân đế thò sang ô bên: xoá sạch mép từng ô
 	for i in keys.size():
 		if keys[i] != "":

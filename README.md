@@ -6,7 +6,7 @@ Game thủ thành 3D góc nhìn nghiêng: 40 màn chơi trên 5 vùng đất, 5 
 **[Tải game cho Windows](https://github.com/namho12345/game_Made_inVN/releases/latest/download/ThanhLuyCuoiCung-windows.zip)**, giải nén rồi bấm đúp `ThanhLuyCuoiCung.exe`. Cần Windows 64-bit, không cần cài Godot.
 Nếu Windows hiện cảnh báo SmartScreen (do file chưa có chữ ký số), bấm **More info** → **Run anyway**.
 
-**Điện thoại, tablet Android** (Android 7 trở lên, máy có Vulkan): chép `ThanhLuyCuoiCung.apk` vào máy rồi bấm để cài, cho phép cài ứng dụng không rõ nguồn khi được hỏi. Cách đóng gói ở mục Xuất bản Android. Trên điện thoại, game vẽ 30 hình/giây cho máy mát và đỡ tốn pin; muốn mượt hơn thì vào Cài đặt bật **60 hình/giây**. Điện thoại nhỏ thì nút, chữ và bảng trong trận tự to lên (tới 1,4 lần), tablet giữ cỡ thường.
+**Điện thoại, tablet Android** (Android 7 trở lên, máy có Vulkan): chép `ThanhLuyCuoiCung.apk` vào máy rồi bấm để cài, cho phép cài ứng dụng không rõ nguồn khi được hỏi. Cách đóng gói ở mục Xuất bản Android. Trên điện thoại, game vẽ 30 hình/giây cho máy mát và đỡ tốn pin; muốn mượt hơn thì vào Cài đặt chọn **60** hoặc **120 hình/giây** (nút 120 chỉ hiện trên máy có màn quét nhanh; màn 90 Hz thì hiện 90). Điện thoại nhỏ thì nút, chữ và bảng trong trận tự to lên (tới 1,4 lần), tablet giữ cỡ thường.
 
 **Ngôn ngữ:** tiếng Việt và tiếng Anh, cả chữ lẫn giọng hô. Mặc định theo ngôn ngữ của máy, đổi trong **Cài đặt**.
 
@@ -105,7 +105,7 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/skill_icons.gd` | Biểu tượng của 15 chiêu |
 | `data/levels.json` | 35 màn sinh sẵn: đường đi, ô tháp, đợt quái, luật riêng (không sửa tay, xem mục Thêm màn chơi) |
 | `scripts/levels.gd` | Đọc danh sách màn; chứa năm màn trùm vẽ tay (10, 20, 30, 35, 40), nước dâng, núi lửa |
-| `scripts/waves.gd` | Đợt quái, vàng khởi đầu, độ trâu của năm màn vẽ tay |
+| `scripts/waves.gd` | Đợt quái, vàng khởi đầu, độ trâu của năm màn vẽ tay, sói với dơi chậm lại ở mấy màn đầu (`CALM`) |
 | `scripts/game.gd` | Điều phối ván chơi: `step(dt)`, xử lý chuột, chuyển màn hình |
 | `scripts/tower.gd`, `enemy.gd`, `unit.gd` | Luật của tháp / quái / lính và tướng (không vẽ gì) |
 | `scripts/rage.gd` | Giai đoạn hai của năm trùm |
@@ -122,6 +122,8 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/keep.gd` | Chụp và bày lại ván đang đánh dở. Biến mới của trụ, quái, quân được chép tự động; đổi luật tới mức ván cũ không chơi tiếp được thì tăng `VERSION` |
 | `scripts/guide.gd` | Hướng dẫn từng bước ở màn 1 |
 | `scripts/view/view3d.gd` | Địa hình, cây cối, máy quay, đổi toạ độ |
+| `scripts/gfx.gd` | Các mức đồ hoạ và cách tự chọn mức hợp với máy |
+| `scripts/view/still.gd`, `shaders/still.gdshader` | Nền vẽ sẵn cho máy yếu: chụp cảnh tĩnh kèm độ sâu, mỗi khung hình chỉ vẽ lại thứ cử động |
 | `scripts/view/stage.gd` | Bám theo ván chơi để dựng nhân vật, tháp, đạn, vòng tầm bắn |
 | `scripts/view/actor.gd` | Chuyển động của người, và phần chung của mọi nhân vật |
 | `scripts/view/beast.gd`, `hide.gd` | Bảng cỡ và màu của bầy thú / dựng da liền quanh xương |
@@ -153,9 +155,11 @@ Luật chơi chạy trên mặt phẳng 960×640, phần 3D chỉ đọc trạng
 **Đổi trang phục nhân vật:** sửa `scripts/view/cast.gd` rồi chạy
 `godot --headless --path . --script res://tools/bake_cast.gd -- hero` (bỏ `-- hero` để đúc lại tất cả; `-- rig_them` chỉ thêm động tác mới vào bộ xương, giữ nguyên động tác cũ).
 
+Đúc lại nhân vật xong thì làm luôn bản nhẹ cho điện thoại (ít đỉnh, nằm trong `models/cast/nhe/`): `godot --headless --path . --script res://tools/thin_cast.gd`.
+
 **Nhạc:** mỗi vùng một bài, trùm vào sân thì đổi sang bài riêng. Giai điệu và cách phối ở `tools/make_music.py`.
 
-**Độ nét:** Cài đặt → *Đồ hoạ chất lượng cao* vẽ cảnh 3D lớn gấp rưỡi rồi thu lại; máy yếu thì tắt. Độ gắt của lớp làm nét là `power` trong `sharpen.gdshader`.
+**Đồ hoạ:** Cài đặt → *Đồ hoạ* có sẵn Tự động, Thấp, Vừa, Cao, Rất cao, hoặc chỉnh riêng từng mục: độ nét, khử răng cưa, bóng đổ, cây đung đưa, hào quang, làm nét, nhân vật chi tiết. Mỗi mức gồm những gì thì ghi trong `scripts/gfx.gd`, bảng riêng cho điện thoại và máy bàn. Tự động đoán mức đầu theo tên chip, rồi vừa đánh vừa đo: giật thì hạ, dư sức lâu thì lên. Tắt *Cây đung đưa* thì đất, cây, nhà chỉ vẽ một lần làm nền (`view/still.gd`) nên nhẹ máy nhất, đổi lại màn hình không rung; lúc đang kéo hay phóng bản đồ thì vẫn phải vẽ lại hết. Độ gắt của lớp làm nét là `power` trong `sharpen.gdshader`.
 Xem cận cảnh nhân vật: `godot --path . --script res://tests/portrait.gd -- anh.png hero,hero_son,king`.
 
 **Đổi tỉ lệ người** (đầu to nhỏ, chân tay dài ngắn): sửa `HEAD`, `LEG`, `TRUNK`, `ARM`, `SLIM` ở đầu `cast.gd` rồi đúc lại **tất cả**. Mô hình KayKit gốc không bị sửa. Muốn một nhân vật to con hơn (như Quỷ Núi) thì ghi `bulk` cho riêng nhân vật đó trong `CAST`, chỉ phải đúc lại nhân vật đó.
@@ -203,7 +207,7 @@ godot --headless --path . --export-release "Android" build/ThanhLuyCuoiCung.apk
 ```
 Bản mới phải ký cùng một khóa với bản cũ thì mới cài đè được, và mỗi lần phát hành nhớ tăng `version/code` trong `export_presets.cfg`. Bộ điều nhịp khung hình của Godot (Swappy) đang tắt vì bật lên thì máy ảo Android đen màn hình.
 
-Điện thoại nóng chủ yếu vì phần vẽ, nên bản Android dựng cây cối, trụ, mặt đất bằng mô hình bản nhẹ (`View3D.lite`, `mesh_kit.gd`), bỏ hào quang và lớp làm nét, giới hạn số hình (`pace()` trong `game.gd`). Bản máy bàn không đổi. Thêm mô hình mới thì xem lại số tam giác bằng `tests/cost.gd`.
+Điện thoại nóng chủ yếu vì phần vẽ, nên bản Android dựng cây cối, trụ, mặt đất bằng mô hình bản nhẹ (`View3D.lite`, `mesh_kit.gd`), giới hạn số hình (`pace()` trong `game.gd`), còn lại theo mức đồ hoạ (`gfx.gd`). Chip yếu như Adreno 610 bị hệ thống ngắt nếu một lượt vẽ quá vài giây, nên việc vẽ sẵn mặt đất và bảng biểu tượng phải chia thành dải, mỗi khung hình một dải. Thêm mô hình mới thì xem lại số tam giác bằng `tests/cost.gd`.
 
 ## Phông chữ
 Tên và tiêu đề: Protest Riot. Chữ thường: Alegreya Sans Bold. Cả hai theo giấy phép SIL Open Font License 1.1, bản đầy đủ trong `fonts/`.

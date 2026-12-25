@@ -60,6 +60,9 @@ func _level() -> void:
 	var m: Dictionary = g.map
 	var who := "màn %d (%s): " % [lv + 1, m.name]
 	_check(g.level == lv and g.screen == "play", who + "vào đúng màn")
+	var pace: float = Waves.calm(m, "wolf", "")
+	_check(pace == Waves.calm(m, "bat", "") and pace >= 0.7 and pace <= 1.0 and (lv >= 10 or pace < 0.75) and (lv < 15 or pace == 1.0), who + "sói với dơi chỉ chậm lại ở mấy màn đầu, đang là %.2f" % pace)
+	_check(Waves.calm(m, "goblin", "") == 1.0 and Waves.calm(m, "wolf", "hard") == 1.0, who + "quái khác và mức Khó thì giữ nguyên tốc độ")
 	_check(m.paths.size() >= 1 and m.waves.size() >= 5 and m.gold >= 200 and m.hp > 0.0 and m.lives > 0 and not m.towers.is_empty(), who + "thiếu dữ liệu")
 	# giới hạn của shader địa hình
 	var segs := {}

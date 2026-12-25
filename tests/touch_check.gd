@@ -57,6 +57,7 @@ func _process(_d: float) -> bool:
 		_fingers()
 		_back()
 		_pace()
+		_gfx()
 		_sizes()
 		_boards()
 		fails += errors.n
@@ -66,7 +67,7 @@ func _process(_d: float) -> bool:
 	return false
 
 
-## Máy bàn chạy theo màn hình; điện thoại 30, bật cho mượt thì 60, đang tạm dừng thì vẽ thưa hẳn.
+## Máy bàn chạy theo màn hình; điện thoại 30, chọn được 60 và 120 nhưng không quá sức màn hình, đang tạm dừng thì vẽ thưa hẳn.
 func _pace() -> void:
 	var g = game
 	var was := Engine.max_fps
@@ -74,13 +75,59 @@ func _pace() -> void:
 	g._process(0.0)
 	_check(Engine.max_fps == was, "máy bàn thì không được giới hạn số hình")
 	g.phone = true
-	for q in [[false, false, 30], [true, false, 60], [true, true, 20], [false, true, 20], [false, false, 30]]:
-		g.save.smooth = q[0]
+	for q in [[30, false, 30, 120], [60, false, 60, 120], [120, false, 120, 120], [120, false, 90, 90], [120, false, 60, 60], [120, true, 20, 120], [30, true, 20, 120], [30, false, 30, 120]]:
+		g.save.fps = q[0]
+		g.fastest = q[3]
 		g.paused = q[1]
 		g._process(0.0)
-		_check(Engine.max_fps == q[2], "điện thoại, mượt %s, tạm dừng %s: phải là %d hình/giây, đang là %d" % [q[0], q[1], q[2], Engine.max_fps])
+		_check(Engine.max_fps == q[2], "điện thoại, chọn %d, tạm dừng %s: phải là %d hình/giây, đang là %d" % [q[0], q[1], q[2], Engine.max_fps])
+	g.fastest = 120
 	g.phone = false
 	Engine.max_fps = was
+
+
+## Chọn mức đồ hoạ: đoán theo tên chip, giật thì hạ, dư sức thì lên, mức từng giật thì không lên lại; mức tự chọn thì để yên.
+func _gfx() -> void:
+	var g = game
+	var G = g.Gfx
+	for q in [["Adreno (TM) 610", 0], ["Adreno (TM) 740", 1], ["Mali-G52 MC2", 0], ["Mali-G715", 1], ["PowerVR Rogue GE8320", 0], ["Chip lạ", 1]]:
+		_check(G.guess(true, q[0]) == q[1], "chip %s đoán mức %d" % [q[0], G.guess(true, q[0])])
+	_check(G.guess(false, "NVIDIA GeForce RTX 3060") == 3 and G.guess(false, "Intel(R) UHD Graphics 620") == 1, "đoán sai mức máy bàn")
+	var run := func(fps, gpu, secs) -> int:
+		var m = G.new()
+		for i in int(secs * 10):
+			var r: int = m.judge(0.1, fps, 30.0, gpu)
+			if r != 0:
+				return r
+		return 0
+	_check(run.call(15.0, 60.0, 5) == -1, "giật mà không hạ mức")
+	_check(run.call(15.0, 0.0, 5) == -1, "máy không đo được chip đồ hoạ, giật thì cũng phải hạ")
+	_check(run.call(15.0, 5.0, 30) == 0, "chip đồ hoạ đang rảnh thì đừng hạ")
+	_check(run.call(30.0, 6.0, 30) == 1 and run.call(30.0, 20.0, 60) == 0, "lên mức sai lúc")
+	_check(run.call(15.0, 60.0, 2) == 0, "giật thoáng qua thì đừng hạ")
+	g.phone = true
+	for i in 4:
+		g.save.gfx = i
+		g.use_gfx()
+		_check(g.gfx == i and g.View3D.keep_still != G.PHONE[i].sway, "tự chọn mức %d mà đang là %d" % [i, g.gfx])
+	g.save.gfx = 0
+	g.use_gfx()
+	g.tune("res", 0)   # chỉnh một mục thì mục khác giữ nguyên
+	_check(g.save.gfx == G.OWN and g.get_viewport().scaling_3d_scale == 1.0 and not g.look.sway and not g.look.full and g.look.aa == 1, "chỉnh riêng độ nét mà ra %s" % g.look)
+	g.tune("sway", true)
+	_check(g.look.res == 0 and g.look.sway and not g.View3D.keep_still, "chỉnh thêm mục thứ hai mà mất mục trước: %s" % g.look)
+	_check(G.own(true, 1, {"res": 7, "aa": 99, "shadow": "x", "glow": true, "la": 1}) == {"res": 900, "aa": 2, "shadow": 2, "sway": false, "glow": true, "crisp": false, "full": false}, "tệp lưu hỏng mà không chữa được")
+	g.save.gfx_own = {}
+	g.save.gfx = -1
+	g.save.gfx_auto = 0
+	g.use_gfx()
+	_check(g.gfx == 0, "Tự động phải lấy mức đã dò")
+	g.phone = false
+	g.save.gfx_auto = -1
+	g.use_gfx()
+	for f in DirAccess.get_files_at("res://models/cast"):
+		if f.ends_with(".res") and not f.contains("moves"):
+			_check(ResourceLoader.exists("res://models/cast/nhe/" + f), "%s chưa có bản nhẹ, chạy tools/thin_cast.gd" % f)
 
 
 ## Điện thoại 6,5 inch thì nút phải to lên, tablet 11 inch thì thôi, máy khai mật độ sai cũng không được quá cỡ.
@@ -98,7 +145,7 @@ func _boards() -> void:
 	g.ui = g.UI_MAX
 	g.start_level(0)
 	var seen: Rect2 = g.edge.grow(1.0)
-	for q in [["tạm dừng", g.menus._pause], ["cài đặt", g.menus._settings], ["thắng", g.menus.show_end.bind(true, 2)], ["thua", g.menus.show_end.bind(false, 0)]]:
+	for q in [["tạm dừng", g.menus._pause], ["cài đặt", g.menus._settings], ["đồ hoạ", g.menus._graphics], ["thắng", g.menus.show_end.bind(true, 2)], ["thua", g.menus.show_end.bind(false, 0)]]:
 		q[1].call()
 		var cc: Control = g.menus._box.get_children().filter(func(c): return c is CenterContainer)[-1]
 		var need: Vector2 = cc.get_child(0).get_combined_minimum_size() * cc.scale

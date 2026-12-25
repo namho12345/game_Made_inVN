@@ -25,10 +25,14 @@ var music_vol := 0.6
 ## Loại trụ -> bậc đã nâng của ba thứ trong Data.perks_of().
 var perks := {}
 var mute := false
-## Đồ hoạ chất lượng cao: vẽ cảnh 3D lớn gấp rưỡi rồi thu lại. Card đồ hoạ yếu thì tắt.
-var sharp := not OS.has_feature("mobile")
+## Mức đồ hoạ trong gfx.gd, -1 là Tự động. gfx_auto: mức Tự động đã dò được cho máy này, -1 là chưa dò. gfx_top: cao hơn mức này thì máy giật.
+var gfx := -1
+var gfx_auto := -1
+var gfx_top := 3
+## Các mục tự chỉnh khi gfx bằng 4 (xem gfx.gd).
+var gfx_own := {}
 ## Điện thoại: 60 hình/giây thay vì 30, mượt hơn nhưng nóng máy.
-var smooth := false
+var fps := 30
 var shake := true
 var full := false
 ## "vi", "en", hoặc "" là theo ngôn ngữ máy.
@@ -121,8 +125,14 @@ func _init() -> void:
 	sfx_vol = clampf(float(c.get_value("cai_dat", "am_thanh", sfx_vol)), 0.0, 1.0)
 	music_vol = clampf(float(c.get_value("cai_dat", "nhac_nen", music_vol)), 0.0, 1.0)
 	mute = bool(c.get_value("cai_dat", "tat_tieng", mute))
-	sharp = bool(c.get_value("cai_dat", "sieu_net", sharp))
-	smooth = bool(c.get_value("cai_dat", "60_hinh", smooth))
+	gfx = clampi(_int(c.get_value("cai_dat", "do_hoa", gfx)), -1, 4)
+	var own = c.get_value("cai_dat", "do_hoa_rieng", {})
+	gfx_own = own if own is Dictionary else {}
+	gfx_auto = clampi(_int(c.get_value("cai_dat", "do_hoa_tu_dong", gfx_auto)), -1, 3)
+	gfx_top = clampi(_int(c.get_value("cai_dat", "do_hoa_tran", gfx_top)), 0, 3)
+	fps = _int(c.get_value("cai_dat", "so_hinh", 60 if c.get_value("cai_dat", "60_hinh", false) else 30))   # bản cũ chỉ có nút bật 60
+	if not fps in [30, 60, 120]:
+		fps = 30
 	shake = bool(c.get_value("cai_dat", "rung_man_hinh", shake))
 	lang = str(c.get_value("cai_dat", "ngon_ngu", lang))
 	if not lang in ["vi", "en"]:
@@ -171,8 +181,11 @@ func store() -> void:
 	c.set_value("cai_dat", "am_thanh", sfx_vol)
 	c.set_value("cai_dat", "nhac_nen", music_vol)
 	c.set_value("cai_dat", "tat_tieng", mute)
-	c.set_value("cai_dat", "sieu_net", sharp)
-	c.set_value("cai_dat", "60_hinh", smooth)
+	c.set_value("cai_dat", "do_hoa", gfx)
+	c.set_value("cai_dat", "do_hoa_tu_dong", gfx_auto)
+	c.set_value("cai_dat", "do_hoa_tran", gfx_top)
+	c.set_value("cai_dat", "do_hoa_rieng", gfx_own)
+	c.set_value("cai_dat", "so_hinh", fps)
 	c.set_value("cai_dat", "rung_man_hinh", shake)
 	c.set_value("cai_dat", "toan_man_hinh", full)
 	c.set_value("cai_dat", "ngon_ngu", lang)

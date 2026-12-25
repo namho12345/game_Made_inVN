@@ -28,6 +28,8 @@ const Feats = preload("res://scripts/feats.gd")
 const Toast = preload("res://scripts/toast.gd")
 const Rage = preload("res://scripts/rage.gd")
 const Keep = preload("res://scripts/keep.gd")
+const Gfx = preload("res://scripts/gfx.gd")
+const Showcase = preload("res://scripts/showcase.gd")
 
 ## Cách chơi một màn: thường, Khó (quái trâu hơn, ít vàng hơn, có tinh nhuệ, trùm nổi giận sớm), Vô tận (giữ được bao nhiêu đợt thì giữ).
 const HARD_HP := 1.1
@@ -128,9 +130,13 @@ var edge := Rect2(0, 0, Data.W, Data.H)
 var ui := 1.0
 const UI_MAX := 1.4
 var _glass: ColorRect
-## Số dòng khung 3D trên điện thoại. Máy yếu bị giật thì tự hạ dần (xem _ease).
-var _lines := 720.0
-var _lag := 0.0
+## Mức đồ hoạ đang dùng thật, các mục của mức đó (xem gfx.gd), và bộ đo để tự chọn mức.
+var gfx := 0
+var look := {}
+var _gauge := Gfx.new()
+## Màn hình điện thoại quét nhanh nhất mấy lần mỗi giây (tính tới 120), và bao lâu nữa thì xin lại số lần quét.
+var fastest := 120
+var _ask := 0.0
 var _layer: CanvasLayer
 var _fingers := {}
 ## Nút vừa chạm lần đầu để xem thông tin, chạm lần nữa mới làm. _calm: vừa làm xong, coi như không còn trỏ vào đâu.
@@ -144,6 +150,7 @@ func _ready() -> void:
 		View3D.lite = true
 		get_viewport().mesh_lod_threshold = 11.0   # nhân vật có sẵn bản ít tam giác, trên màn nhỏ dùng nó sớm hơn
 		Engine.physics_ticks_per_second = 10   # game không dùng vật lý của Godot
+		fastest = Gfx.top_rate()
 	save = Save.new()
 	Lang.use(save.lang)
 	Feats.catch_up(save)
@@ -167,7 +174,7 @@ func _ready() -> void:
 	glass.material.shader = load("res://shaders/sharpen.gdshader")
 	lens.add_child(glass)
 	_glass = glass
-	set_sharp(save.sharp)
+	use_gfx()
 	if save.full:
 		set_full(true)
 	guide = Guide.new()
@@ -206,40 +213,73 @@ func _ready() -> void:
 	menus.show_screen("menu")
 
 
-func set_sharp(on: bool) -> void:
-	var vp := get_viewport()
-	if phone:   # màn điện thoại rất nét mà chip yếu: vẽ cảnh 3D chừng này dòng rồi phóng ra
-		vp.scaling_3d_scale = clampf((1080.0 if on else _lines) / minf(get_window().size.x, get_window().size.y), 0.4, 1.0)
+## Vẽ theo mức đồ hoạ đang chọn trong Cài đặt; Tự động thì lấy mức đã dò được cho máy này.
+func use_gfx() -> void:
+	if save.gfx_auto < 0:
+		save.gfx_auto = Gfx.guess(phone, RenderingServer.get_video_adapter_name())
+	gfx = save.gfx if save.gfx >= 0 else save.gfx_auto
+	if gfx == Gfx.OWN:
+		look = Gfx.own(phone, save.gfx_auto, save.gfx_own)
 	else:
-		vp.scaling_3d_scale = 1.5 if on else 1.0
-	vp.msaa_3d = Viewport.MSAA_4X if on else Viewport.MSAA_2X
-	if phone:   # hai lớp này đọc lại cả khung hình, rất tốn trên chip điện thoại
-		_glass.visible = on
-		if view != null:
-			view.set_glow(on)
-		else:
-			View3D.glow = on
+		look = Gfx.table(phone)[gfx]
+	var vp := get_viewport()
+	vp.scaling_3d_scale = Gfx.scale(phone, look.res, minf(get_window().size.x, get_window().size.y))
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][look.aa]
+	_glass.visible = look.crisp
+	RenderingServer.directional_shadow_atlas_set_size((1024 if phone else 2048) * maxi(look.shadow, 1), true)
+	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), save.gfx < 0)
+	Showcase.thrifty = phone and not look.full
+	View3D.shadows = look.shadow > 0
+	View3D.glow = look.glow
+	View3D.keep_still = not look.sway
+	View3D.thin = not look.full
+	if view != null:
+		view.refresh()
+	get_tree().call_group("nguoi", "remesh")
 
 
-## Số hình mỗi giây. Vẽ ít hình là cách giảm nóng máy, đỡ tốn pin chắc ăn nhất, nên điện thoại mặc định 30, muốn 60 thì bật trong Cài đặt.
+## Người chơi đổi một mục trong trang Đồ hoạ: các mục khác giữ như đang dùng.
+func tune(key: String, value) -> void:
+	save.gfx_own = look.duplicate()
+	save.gfx_own[key] = value
+	save.gfx = Gfx.OWN
+	use_gfx()
+
+
+## Số hình mỗi giây. Vẽ ít hình là cách giảm nóng máy, đỡ tốn pin chắc ăn nhất, nên điện thoại mặc định 30, muốn 60 hay 120 thì chọn trong Cài đặt.
 func pace() -> int:
 	if loading:   # nạp màn có chỗ chờ từng khung hình, vẽ thưa thì nạp lâu hơn
 		return 60
 	if screen == "play" and paused:
 		return 20
-	return 60 if save.smooth else 30
+	return pace_picked()
 
 
-## Điện thoại đang đánh mà không giữ nổi hai phần ba số hình đã định suốt 4 giây thì vẽ cảnh 3D thưa bớt. Ai tự bật chất lượng cao thì để yên.
+## Số hình người chơi chọn; màn quét chậm hơn thì theo màn.
+func pace_picked() -> int:
+	return mini(save.fps, fastest)
+
+
+## Để Tự động thì vừa đánh vừa đo: giật thì hạ một mức, dư sức lâu thì lên một mức. Mức nào từng giật thì không lên lại nữa.
 func _ease(delta: float) -> void:
-	if not phone or save.sharp or screen != "play" or paused:
-		_lag = 0.0
+	if save.gfx >= 0 or screen != "play" or paused or view.unsettled():
+		_gauge.rest()
 		return
-	_lag = _lag + delta if Engine.get_frames_per_second() < pace() * 0.67 else 0.0
-	if _lag > 4.0 and _lines > 480.0:
-		_lag = 0.0
-		_lines -= 120.0
-		set_sharp(false)
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	var goal := float(pace()) if phone else 60.0
+	var rate := DisplayServer.screen_get_refresh_rate()
+	if goal > 60.0 and rate > 0.0:
+		goal = minf(goal, rate)   # máy đang tiết kiệm pin thì màn chỉ quét 60, đừng tưởng là giật mà hạ đồ hoạ
+	var step := _gauge.judge(delta, Engine.get_frames_per_second(), goal, gpu)
+	if step == 0 or (step < 0 and gfx == 0):
+		return
+	if step < 0:
+		save.gfx_top = gfx - 1
+	elif gfx >= mini(save.gfx_top, Gfx.TOP_PHONE if phone else Gfx.TOP_DESK):
+		return
+	save.gfx_auto = gfx + step
+	save.store()
+	use_gfx()
 
 
 ## Bày lại theo cỡ màn hình: khung 960×640 vào giữa, phần thừa chia đều hai bên.
@@ -260,7 +300,7 @@ func fit() -> void:
 	Ink.room = room
 	if phone:
 		ui = ui_for(get_viewport().get_final_transform().get_scale().x, DisplayServer.screen_get_dpi())
-		set_sharp(save.sharp)
+		use_gfx()
 	if room != was:
 		menus.refit()
 
@@ -1007,7 +1047,15 @@ func cast_ability(id: String, p: Vector2) -> void:
 func _process(delta: float) -> void:
 	if phone and Engine.max_fps != pace():
 		Engine.max_fps = pace()
-		_lag = 0.0
+		_gauge.rest()
+		_ask = 0.0
+		if pace() <= 60:
+			Gfx.ask_rate(0)
+	if phone and pace() > 60:
+		_ask -= delta
+		if _ask <= 0.0:
+			_ask = 2.0   # ra ngoài rồi vào lại là Android quên, nên thỉnh thoảng xin lại
+			Gfx.ask_rate(pace())
 	if loading or view == null or not view.is_ready:
 		return
 	if touch and _calm:
@@ -1281,6 +1329,8 @@ func _input(event: InputEvent) -> void:
 		save.store()
 		if menus.page == "settings":
 			menus._settings()
+		elif menus.page == "graphics":
+			menus._graphics()
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -390,6 +390,12 @@ func _progress() -> void:
 	_check(Save.new().total_stars() == 5, "mất tệp tiến trình phải lấy lại bản trước")
 	_write(Save.path, good)
 	_check(Save.new().total_stars() == 6, "tệp lành thì dùng chính nó")
+	for k in [["60_hinh=true", 60], ["60_hinh=false", 30], ["so_hinh=120", 120], ["so_hinh=7", 30], ["so_hinh=60\n60_hinh=false", 60]]:
+		_write(Save.path, ("[tien_trinh]\nman_gan_nhat=\"\"\n[cai_dat]\n" + k[0]).to_utf8_buffer())
+		sv = Save.new()
+		_check(sv.fps == k[1], "tệp ghi %s mà đọc ra %d hình/giây" % [k[0], sv.fps])
+		sv.store()
+		_check(Save.new().fps == k[1], "lưu lại thì mất số hình %d" % k[1])
 	OS.add_logger(errors)
 	Save.enabled = false
 	_wipe()

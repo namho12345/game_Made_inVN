@@ -22,6 +22,9 @@ var _cam: Camera3D
 var _root: Node3D
 var _acts: Array = []      # [nhân vật, chỗ đứng, hướng mặt]
 var _what := ""
+## Mức đồ hoạ thấp nhất: hai khung hình mới vẽ lại một lần, khử răng cưa ít hơn.
+static var thrifty := false
+var _live := false
 var _off := false          # chạy --headless thì không có gì để chụp
 
 
@@ -71,6 +74,7 @@ static func print_mat(px: float, edge := 2.2, line := 0.75, ghost := Color(0, 0,
 
 ## Tắt khung khi không trang nào dùng tới.
 func rest() -> void:
+	_live = false
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
@@ -78,6 +82,8 @@ func rest() -> void:
 func _open(what: String, area: Vector2, px: float) -> bool:
 	if _off:
 		return false
+	_live = true
+	msaa_3d = Viewport.MSAA_2X if thrifty else Viewport.MSAA_4X
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var want := Vector2i(area * px)
 	if size != want:
@@ -103,7 +109,9 @@ func _camera(at: Vector3, to: Vector3, fov: float, tall := 1.0) -> void:
 func _actor(key: String, at: Vector3, face: float, scl: float) -> void:
 	var a = Actor.new()
 	_root.add_child(a)
+	V.fine = true
 	a.setup(Data.ENEMIES[key].get("look", key) if Data.ENEMIES.has(key) else key, at, face)
+	V.fine = false
 	a._born = 1.0
 	a.scl = scl
 	a.tick(0.01, at, 0.0, face)
@@ -177,8 +185,10 @@ func tower(kind: String, look: int, area: Vector2, px: float) -> void:
 
 ## Nhân vật thở, nghiêng ngó như lúc rảnh trong trận.
 func _process(delta: float) -> void:
-	if render_target_update_mode == SubViewport.UPDATE_DISABLED:
+	if not _live:
 		return
+	if thrifty:
+		render_target_update_mode = SubViewport.UPDATE_DISABLED if Engine.get_process_frames() % 2 else SubViewport.UPDATE_ONCE
 	for q in _acts:
 		if is_instance_valid(q[0]):
 			q[0].tick(minf(delta, 0.05), q[1], 0.0, q[2])

@@ -969,8 +969,59 @@ msgstr "Language"
 msgid "Rung màn hình"
 msgstr "Screen shake"
 
-msgid "Đồ hoạ chất lượng cao"
-msgstr "High quality graphics"
+msgid "Đồ hoạ"
+msgstr "Graphics"
+
+msgid "Tự động"
+msgstr "Auto"
+
+msgid "Thấp"
+msgstr "Low"
+
+msgid "Vừa"
+msgstr "Medium"
+
+msgid "Cao"
+msgstr "High"
+
+msgid "Rất cao"
+msgstr "Ultra"
+
+msgid "Tự chỉnh"
+msgstr "Custom"
+
+msgid "Mức"
+msgstr "Preset"
+
+msgid "Độ nét"
+msgstr "Resolution"
+
+msgid "Nét nhất"
+msgstr "Max"
+
+msgid "Khử răng cưa"
+msgstr "Anti-aliasing"
+
+msgid "Tắt"
+msgstr "Off"
+
+msgid "Bóng đổ"
+msgstr "Shadows"
+
+msgid "Cây đung đưa"
+msgstr "Swaying trees"
+
+msgid "Hào quang"
+msgstr "Glow"
+
+msgid "Làm nét hình"
+msgstr "Sharpening"
+
+msgid "Nhân vật chi tiết"
+msgstr "Detailed characters"
+
+msgid "Máy giật thì tắt Cây đung đưa trước, rồi mới hạ Độ nét"
+msgstr "If it stutters, turn off Swaying trees first, then lower Resolution"
 
 msgid "Toàn màn hình (F11)"
 msgstr "Fullscreen (F11)"
@@ -1245,8 +1296,8 @@ msgstr "%d/%d stars"
 msgid "%d %s"
 msgstr "%d x %s"
 
-msgid "60 hình/giây (máy nóng hơn)"
-msgstr "60 FPS (runs hotter)"
+msgid "Hình/giây (cao thì nóng)"
+msgstr "FPS (high runs hot)"
 
 msgid "Đánh tiếp sau %d giây"
 msgstr "Resuming in %d"

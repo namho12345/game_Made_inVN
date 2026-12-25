@@ -103,7 +103,7 @@ func _ready() -> void:
 	add_child(mi)
 	_light = OmniLight3D.new()
 	_light.omni_range = 5.0
-	_light.light_cull_mask = 1
+	_light.light_cull_mask = 1 | 4
 	_light.light_color = Color("#ffb060")
 	_light.light_energy = 0.0
 	add_child(_light)

@@ -26,6 +26,11 @@ const HARD := {"v3_10": 1.08, "v4_11": 0.92, "v4_12": 0.95, "v4_14": 1.1, "v4_01
 ## Mức Khó: từ đợt thứ hai có tinh nhuệ, từ nửa trận trở đi mỗi đợt có hai.
 const ELITE_FROM := 1
 
+## Sói và dơi vụt qua tầm bắn trước khi trụ cấp thấp kịp hạ, nên mấy màn đầu chúng chạy chậm lại: còn bấy nhiêu phần tốc độ
+## cho tới hết màn thứ hai trong ngoặc, rồi nhanh dần, tới màn thứ ba thì đủ tốc độ. Mức Khó thì không.
+const SWIFT := ["wolf", "bat"]
+const CALM := [0.7, 10, 16]
+
 const WAVES := [
 	[
 		[{"t": "goblin", "n": 8, "i": 1.1, "d": 0.0}],
@@ -130,6 +135,13 @@ static func swell(map: Dictionary, idx: int, n: int, hard := false) -> float:
 		return 1.0
 	var u := clampf(idx / maxf(n - 1.0, 1.0), 0.0, 1.0)
 	return lerpf(1.0 - DIP * smoothstep(0.0, 0.2, u), 1.0 + float(SWELL[map.id]) * (SWELL_HARD if hard else 1.0), smoothstep(0.55, 1.0, u))
+
+
+## Quái loại kind ở màn này chạy bằng mấy phần tốc độ gốc.
+static func calm(map: Dictionary, kind: String, mode: String) -> float:
+	if mode == "hard" or not kind in SWIFT:
+		return 1.0
+	return remap(clampi(map.num, CALM[1], CALM[2]), CALM[1], CALM[2], CALM[0], 1.0)
 
 
 ## Thưởng gọi sớm khi còn sec giây và đã gọi wave đợt.

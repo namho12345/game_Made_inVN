@@ -17,6 +17,7 @@ const Woodcut = preload("res://scripts/woodcut.gd")
 const Ink = preload("res://scripts/ink.gd")
 const Art = preload("res://scripts/menu_art.gd")
 const Showcase = preload("res://scripts/showcase.gd")
+const Gfx = preload("res://scripts/gfx.gd")
 
 const INK := Woodcut.INK
 const SOFT := Woodcut.SOFT
@@ -41,7 +42,7 @@ var game
 var _box: Control
 var _shade: ColorRect
 var _show: Showcase
-## Đang ở màn hình nào: "menu", "levels", "heroes", "towers", "pause", "settings", "confirm", "foes", "feats", "intro", "unfinished", "end", "play", "loading".
+## Đang ở màn hình nào: "menu", "levels", "heroes", "towers", "pause", "settings", "graphics", "confirm", "foes", "feats", "intro", "unfinished", "end", "play", "loading".
 var page := "loading"
 ## Con quái đang xem trong sổ tay.
 var _foe := ""
@@ -172,6 +173,8 @@ func refit() -> void:
 		_main()
 	elif page == "settings" and game.screen != "play":
 		_settings()
+	elif page == "graphics" and game.screen != "play":
+		_graphics()
 	else:
 		_shade.position = Ink.room.position
 		_shade.size = Ink.room.size
@@ -300,9 +303,9 @@ func _print_of(at: Vector2, area: Vector2, px: float, ghost := Color(0, 0, 0, 0)
 	return pic
 
 
-## Độ mịn của hình 3D: máy yếu tắt đồ hoạ cao thì vẽ nhỏ lại.
+## Độ mịn của hình 3D: đang để mức đồ hoạ thấp thì vẽ nhỏ lại.
 func _px() -> float:
-	return 2.0 if game.save.sharp else 1.4
+	return 2.0 if game.look.full else (1.0 if game.look.res in [540, 720] else 1.4)
 
 
 func _sheet(at: Vector2, area: Vector2, seed_value := 5, col := Woodcut.SHEET, pad := Vector2(18, 14)) -> PanelContainer:
@@ -428,6 +431,8 @@ func back() -> bool:
 	match page:
 		"settings":
 			_leave_settings()
+		"graphics":
+			_leave_graphics()
 		"confirm":
 			show_screen("pause")
 		"unfinished":
@@ -459,6 +464,8 @@ func show_screen(name: String) -> void:
 			_feats()
 		"settings":
 			_settings()
+		"graphics":
+			_graphics()
 		_:
 			_clear(0.0)
 
@@ -1322,15 +1329,33 @@ func _settings() -> void:
 		b.custom_minimum_size.y = 40
 		tongue.add_child(b)
 	items.append(tongue)
+	var look := _row_box(10)
+	word = _left(Lang.t("Đồ hoạ"), 20)
+	word.size_flags_horizontal = SIZE_EXPAND_FILL
+	look.add_child(word)
+	var more := _button(_gfx_name() + "...", show_screen.bind("graphics"), "sheet", 258.0, 18)
+	more.custom_minimum_size.y = 40
+	look.add_child(more)
+	items.append(look)
 	items.append(Art.Rule.make(380))
+	if game.phone:   # máy bàn thì chạy theo màn hình
+		var speed := _row_box(8)
+		word = _left(Lang.t("Hình/giây (cao thì nóng)"), 20)
+		word.size_flags_horizontal = SIZE_EXPAND_FILL
+		speed.add_child(word)
+		for n in [30, 60, 120] if game.fastest > 66 else [30, 60]:
+			var on: bool = mini(n, game.fastest) == game.pace_picked()
+			var b := _button(str(mini(n, game.fastest)), func():
+				sv.fps = n
+				sv.gfx_top = 3   # đổi số hình thì mức vừa sức cũng đổi, để Tự động dò lại
+				_settings(), "gold" if on else "sheet", 58.0, 18)
+			b.custom_minimum_size.y = 40
+			speed.add_child(b)
+		items.append(speed)
 	for q in [[Lang.t("Rung màn hình"), sv.shake, func(on: bool): sv.shake = on],
-			[Lang.t("Đồ hoạ chất lượng cao"), sv.sharp, func(on: bool):
-				sv.sharp = on
-				game.set_sharp(on)],
-			[Lang.t("60 hình/giây (máy nóng hơn)"), sv.smooth, func(on: bool): sv.smooth = on],
 			[Lang.t("Toàn màn hình (F11)"), sv.full, func(on: bool): game.set_full(on)],
 			[Lang.t("Hướng dẫn ở màn 1"), not sv.taught, func(on: bool): sv.taught = not on]]:
-		if q[0] == (Lang.t("Toàn màn hình (F11)") if game.phone else Lang.t("60 hình/giây (máy nóng hơn)")):   # điện thoại lúc nào cũng toàn màn hình, máy bàn thì chạy theo màn hình
+		if game.phone and q[0] == Lang.t("Toàn màn hình (F11)"):   # điện thoại lúc nào cũng toàn màn hình
 			continue
 		var c := CheckButton.new()
 		c.text = q[0]
@@ -1342,6 +1367,72 @@ func _settings() -> void:
 	items.append(_button(Lang.t("Xong"), _leave_settings, "red"))
 	_panel(items, 450.0, 8, Lang.t("Cài đặt"))
 	_focus(first)
+
+
+## Tên mức đồ hoạ đang chọn. Để Tự động thì kèm mức máy đang tự lấy.
+func _gfx_name() -> String:
+	if game.save.gfx == Gfx.OWN:
+		return Lang.t("Tự chỉnh")
+	var now := Lang.t(Gfx.NAMES[game.gfx])
+	return "%s: %s" % [Lang.t("Tự động"), now] if game.save.gfx < 0 else now
+
+
+## Chọn mức có sẵn, hoặc chỉnh riêng từng mục.
+func _graphics() -> void:
+	page = "graphics"
+	var playing: bool = game.screen == "play"
+	_clear(0.25 if playing else -1.0)   # trong trận thì che nhạt thôi, để thấy ngay hình đổi ra sao
+	if not playing:
+		_village()
+	var sv = game.save
+	var now: Dictionary = game.look
+	var items := []
+	var pick := func(title: String, names: Array, cur: int, act: Callable):
+		var row := _row_box(5)
+		var word := _left(title, 19)
+		word.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(word)
+		for i in names.size():
+			var b := _button(names[i], func():
+				act.call(i)
+				_graphics(), "gold" if i == cur else "sheet", 74.0, 16)
+			b.custom_minimum_size.y = 38
+			row.add_child(b)
+		items.append(row)
+	pick.call(Lang.t("Mức"), [Lang.t("Tự động")] + Gfx.NAMES.map(func(n): return Lang.t(n)), sv.gfx + 1, func(i):
+		sv.gfx = i - 1
+		game.use_gfx())
+	items.append(Art.Rule.make(480))
+	var short := mini(game.get_window().size.x, game.get_window().size.y)
+	var res: Array = Gfx.RES_PHONE.filter(func(n): return n < short or n == now.res) if game.phone else Gfx.RES_DESK
+	pick.call(Lang.t("Độ nét"), res.map(func(n): return Lang.t("Nét nhất") if n == 0 else (str(n) if game.phone else "%d%%" % n)), res.find(now.res), func(i): game.tune("res", res[i]))
+	pick.call(Lang.t("Khử răng cưa"), [Lang.t("Tắt"), "2x", "4x"], now.aa, func(i): game.tune("aa", i))
+	pick.call(Lang.t("Bóng đổ"), [Lang.t("Tắt"), Lang.t("Vừa"), Lang.t("Cao")], now.shadow, func(i): game.tune("shadow", i))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 26)
+	for q in [["sway", Lang.t("Cây đung đưa")], ["glow", Lang.t("Hào quang")], ["crisp", Lang.t("Làm nét hình")], ["full", Lang.t("Nhân vật chi tiết")]]:
+		var c := CheckButton.new()
+		c.text = q[1]
+		c.add_theme_font_size_override("font_size", 19)
+		c.custom_minimum_size.y = 40
+		c.size_flags_horizontal = SIZE_EXPAND_FILL
+		c.button_pressed = now[q[0]]
+		c.toggled.connect(func(on: bool):
+			game.tune(q[0], on)
+			_graphics())
+		grid.add_child(c)
+	items.append(grid)
+	items.append(_label(Lang.t("Máy giật thì tắt Cây đung đưa trước, rồi mới hạ Độ nét"), 16, SOFT))
+	var done := _button(Lang.t("Xong"), _leave_graphics, "red")
+	items.append(done)
+	_panel(items, 560.0, 8, Lang.t("Đồ hoạ"))
+	_focus(done)
+
+
+func _leave_graphics() -> void:
+	game.save.store()
+	_settings()
 
 
 func show_end(win: bool, stars: int) -> void:

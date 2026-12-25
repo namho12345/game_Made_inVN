@@ -61,7 +61,7 @@ static func build(kind: String, look: int) -> Node3D:
 			lamp.light_color = _tone(look)
 			lamp.light_energy = 0.9
 			lamp.omni_range = 2.4
-			lamp.light_cull_mask = 1
+			lamp.light_cull_mask = 1 | 4
 			lamp.position.y = CRYSTAL[look]
 			root.add_child(lamp)
 			parts["lamp"] = lamp
