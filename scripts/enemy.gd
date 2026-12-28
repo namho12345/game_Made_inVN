@@ -200,7 +200,10 @@ func hurt(amount: float, dtype: String, pierce := 0.0, how := {}) -> void:
 ## Đánh giáp lá cà thì vòng qua được khiên; đạn nổ làm khiên mẻ nhanh gấp đôi.
 func _walled(x: float, blast: bool) -> float:
 	for e in game.enemies:
-		if e.ward <= 0.0 or e.dead or e.left() > left() or e.position.distance_to(position) > e.def.ward[0]:
+		if e.ward <= 0.0 or e.dead or e.left() > left():
+			continue
+		var wr: float = e.def.ward[0]
+		if e.position.distance_squared_to(position) > wr * wr:
 			continue
 		var off := minf(x * e.def.ward[1], e.ward)
 		e.ward -= off * (2.0 if blast else 1.0)
@@ -292,12 +295,17 @@ func update(dt: float) -> void:
 	if def.has("dig"):
 		_dig(dt)
 	if elite and not under:
+		const ELITE_R2 := ELITE.r * ELITE.r
 		for e in game.enemies:
-			if e != self and not e.elite and not e.boss and e.position.distance_to(position) <= ELITE.r:
+			if e != self and not e.elite and not e.boss and e.position.distance_squared_to(position) <= ELITE_R2:
 				e.led_t = 0.3
 	if blocker != null and (not is_instance_valid(blocker) or blocker.dead or not blocker.holds(self)):
 		blocker = null
-	stopped = blocker != null and not flying and position.distance_to(blocker.position) < r + blocker.r + 8.0
+	if blocker != null and not flying:
+		var stop_r: float = r + blocker.r + 8.0
+		stopped = position.distance_squared_to(blocker.position) < stop_r * stop_r
+	else:
+		stopped = false
 	if stopped and stun_t <= 0.0 and root_t <= 0.0:
 		atk_cd -= dt
 		if atk_cd <= 0.0:

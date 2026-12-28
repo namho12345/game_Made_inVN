@@ -355,6 +355,11 @@ func tick(dt: float, at: Vector3, speed: float, face: float) -> void:
 	_guard -= g
 	_skill -= g
 	_busy = maxf(0.0, _busy - g)
+	_lag += g
+	_odd = not _odd
+	if (thrift and _odd) or _lag <= 0.0:
+		return
+	var step_g := _lag
 	if _busy <= 0.0:
 		_flinch = false
 		if _walk > 0.08:
@@ -373,15 +378,11 @@ func tick(dt: float, at: Vector3, speed: float, face: float) -> void:
 				_count_steps()
 		else:
 			_foot = -1
-			_stand(g)
+			_stand(step_g)
 	elif _come == "land" and _come_t < FALL:
-		g = 0.0   # còn trên không: giữ dáng co chân
-	_lag += g
-	_odd = not _odd
-	if (thrift and _odd) or _lag <= 0.0:
-		return
-	_sway(_lag)
-	_pose(_lag)
+		step_g = 0.0   # còn trên không: giữ dáng co chân
+	_sway(step_g)
+	_pose(step_g)
 	_lag = 0.0
 
 

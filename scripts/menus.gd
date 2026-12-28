@@ -1425,7 +1425,7 @@ func _graphics() -> void:
 	var res: Array = Gfx.RES_PHONE.filter(func(n): return n < short or n == now.res) if game.phone else Gfx.RES_DESK
 	pick.call(Lang.t("Độ nét"), res.map(func(n): return Lang.t("Nét nhất") if n == 0 else (str(n) if game.phone else "%d%%" % n)), res.find(now.res), func(i): game.tune("res", res[i]))
 	pick.call(Lang.t("Khử răng cưa"), [Lang.t("Tắt"), "2x", "4x"], now.aa, func(i): game.tune("aa", i))
-	pick.call(Lang.t("Bóng đổ"), [Lang.t("Tắt"), Lang.t("Vừa"), Lang.t("Cao")], now.shadow, func(i): game.tune("shadow", i))
+	pick.call(Lang.t("Bóng đổ"), [Lang.t("Tắt"), Lang.t("Thấp"), Lang.t("Cao")], now.shadow, func(i): game.tune("shadow", i))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 26)

@@ -5,12 +5,12 @@ const NAMES := ["Thấp", "Vừa", "Cao", "Rất cao"]
 ## Người chơi tự chỉnh từng mục (trang Đồ hoạ trong menus.gd): save.gfx bằng số này, các mục nằm ở save.gfx_own.
 const OWN := 4
 ## res: độ nét của khung 3D, điện thoại tính bằng số dòng (0 là đủ mọi điểm ảnh của màn hình), máy bàn tính bằng phần trăm.
-## aa: khử răng cưa 0 tắt, 1 là 2x, 2 là 4x. shadow: bóng đổ 0 tắt, 1 vừa, 2 cao.
+## aa: khử răng cưa 0 tắt, 1 là 2x, 2 là 4x. shadow: bóng đổ 0 tắt, 1 thấp, 2 cao.
 ## sway: cây đung đưa; tắt thì đất, cây, nhà chỉ vẽ một lần làm nền (xem view/still.gd), là khoản nhẹ máy nhất.
 ## glow: hào quang, crisp: lớp làm nét, cả hai phải đọc lại cả khung hình nên tốn trên chip điện thoại. full: nhân vật đủ chi tiết.
 const PHONE := [
-	{"res": 720, "aa": 1, "shadow": 1, "sway": false, "glow": false, "crisp": false, "full": false},
-	{"res": 900, "aa": 2, "shadow": 2, "sway": false, "glow": false, "crisp": false, "full": false},
+	{"res": 720, "aa": 1, "shadow": 0, "sway": false, "glow": false, "crisp": false, "full": false},
+	{"res": 900, "aa": 1, "shadow": 1, "sway": false, "glow": false, "crisp": false, "full": false},
 	{"res": 1080, "aa": 2, "shadow": 2, "sway": false, "glow": false, "crisp": false, "full": true},
 	{"res": 1080, "aa": 2, "shadow": 2, "sway": true, "glow": true, "crisp": true, "full": true}]
 const DESK := [

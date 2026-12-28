@@ -67,8 +67,9 @@ static var fine := false
 static var thin := false
 ## Hào quang quanh chỗ sáng: phải vẽ lại cả khung hình nhiều lượt, điện thoại chỉ bật khi chọn đồ hoạ cao.
 static var glow := true
-## Mặt trời có đổ bóng không.
+## Mặt trời có đổ bóng không, và chất lượng bóng (0 tắt, 1 thấp, 2 cao).
 static var shadows := true
+static var shadow_q := 2
 ## Mỗi lần đổi mức đồ hoạ thì tăng, để ảnh nền chụp lại.
 var rev := 0
 var _env: Environment
@@ -81,6 +82,7 @@ var level := 0
 var map: Dictionary
 var cam: Camera3D
 var hmap: Image
+var _hdata := PackedFloat32Array()
 var paths: Array = []
 ## Đoạn đường nối thêm từ chỗ quái vào ra khỏi mép màn hình dài nhất: [điểm vào, điểm ngoài xa].
 var _runs: Array = []
@@ -104,6 +106,7 @@ var _level := WATER
 var _blasts: Array[Vector4] = []
 var _huts: Array = []    # chỗ các mái nhà tranh, để thả khói bếp
 var _trees: Array = []   # gốc các cây có lá, để thả lá rụng
+var _tree_shadows: Array[MultiMeshInstance3D] = []
 
 
 static func toon(wind := 0.0, glow := 0.0) -> ShaderMaterial:
@@ -198,14 +201,15 @@ func ground(p: Vector2) -> float:
 		var q: Vector2 = p - b
 		if absf(q.x) < 54.0 and absf(q.y) < 46.0:
 			return 0.05 + cos(clampf(q.x / 54.0, -1.0, 1.0) * PI / 2.0) * 0.16
-	if hmap == null:
+	if _hdata.is_empty():
 		return 0.0
 	var u := (p - REGION.position) / REGION.size * Vector2(HRES) - Vector2(0.5, 0.5)
 	var x := clampi(int(u.x), 0, HRES.x - 2)
 	var y := clampi(int(u.y), 0, HRES.y - 2)
 	var f := (u - Vector2(x, y)).clamp(Vector2.ZERO, Vector2.ONE)
-	var a := lerpf(hmap.get_pixel(x, y).r, hmap.get_pixel(x + 1, y).r, f.x)
-	var b2 := lerpf(hmap.get_pixel(x, y + 1).r, hmap.get_pixel(x + 1, y + 1).r, f.x)
+	var i := y * HRES.x + x
+	var a := lerpf(_hdata[i], _hdata[i + 1], f.x)
+	var b2 := lerpf(_hdata[i + HRES.x], _hdata[i + HRES.x + 1], f.x)
 	return lerpf(a, b2, f.y) * PX
 
 
@@ -351,11 +355,11 @@ func _lights() -> void:
 	sun.light_energy = mood.sun_e
 	sun.shadow_enabled = shadows
 	sun.shadow_opacity = 0.82
-	sun.shadow_blur = 0.8
-	sun.shadow_bias = 0.04
+	sun.shadow_blur = 0.0 if shadow_q <= 1 else 0.8
+	sun.shadow_bias = 0.05 if shadow_q <= 1 else 0.04
 	sun.shadow_normal_bias = 1.2
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 48.0
+	sun.directional_shadow_max_distance = 38.0 if shadow_q <= 1 else 48.0
 	add_child(sun)
 	_sun = sun
 	var env := Environment.new()
@@ -400,6 +404,11 @@ func refresh() -> void:
 	rev += 1
 	if _sun != null:
 		_sun.shadow_enabled = shadows
+		_sun.shadow_blur = 0.0 if shadow_q <= 1 else 0.8
+		_sun.shadow_bias = 0.05 if shadow_q <= 1 else 0.04
+		_sun.directional_shadow_max_distance = 38.0 if shadow_q <= 1 else 48.0
+	for si in _tree_shadows:
+		si.visible = shadows and shadow_q > 1
 	for m: ShaderMaterial in _mats.values():
 		if m.shader == ToonShader or m.shader == ToonLite:
 			m.shader = ToonLite if thin else ToonShader
@@ -523,7 +532,7 @@ func _bake() -> void:
 			im.generate_mipmaps()
 			texs.append(ImageTexture.create_from_image(im))
 			sv.queue_free()
-		_bakes[level] = {"h": hi, "ht": ht, "ct": texs[0], "nt": texs[1]}
+		_bakes[level] = {"h": hi, "hd": out, "ht": ht, "ct": texs[0], "nt": texs[1]}
 		for sv in [a, b, grass, dirt]:
 			sv.queue_free()
 	else:
@@ -534,6 +543,7 @@ func _bake() -> void:
 	while _bakes.size() > KEEP_BAKES:
 		_bakes.erase(_bakes.keys()[0])
 	hmap = _bakes[level].h
+	_hdata = _bakes[level].hd
 
 
 func _terrain() -> void:
@@ -737,6 +747,8 @@ func _many(m: Mesh, xs: Array, shadow := true) -> void:
 		var si := MultiMeshInstance3D.new()
 		si.multimesh = sm
 		si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		si.visible = shadows and shadow_q > 1
+		_tree_shadows.append(si)
 		add_child(si)
 
 
@@ -744,9 +756,11 @@ func _scenery() -> void:
 	var th: int = map.theme
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242 + level
+	var slots_xf := []
 	for s in map.slots:
 		# (bệ đá nằm yên cả khi có tháp ở trên)
-		place(model("slot", Props.slot), s, rng.randf() * TAU)
+		slots_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at(s)))
+	_many(model("slot", Props.slot), slots_xf)
 	place(model("gate", Houses.gate), map.gate[0], PI / 2.0 * map.gate[1], 1.0, 0.0)
 	for b in map.bridges:
 		var br := place(model("bridge", Props.bridge), b)

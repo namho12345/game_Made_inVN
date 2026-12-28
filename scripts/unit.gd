@@ -197,7 +197,12 @@ func _roll(at: Vector2) -> float:
 
 ## Quái còn sống trong bán kính R quanh p; air: tính cả quái bay.
 func _around(p: Vector2, R: float, air := false) -> Array:
-	return game.enemies.filter(func(e): return not e.dead and not e.under and e.d > 0.0 and (air or not e.flying) and e.position.distance_to(p) <= R)
+	var r2 := R * R
+	var out := []
+	for e in game.enemies:
+		if not e.dead and not e.under and e.d > 0.0 and (air or not e.flying) and e.position.distance_squared_to(p) <= r2:
+			out.append(e)
+	return out
 
 
 ## Ra chiêu chủ động. p chỉ dùng cho chiêu phải chọn chỗ.
@@ -288,8 +293,9 @@ func _passives(dt: float) -> void:
 		_heal_t -= dt
 		if _heal_t <= 0.0:
 			var any := false
+			const SPRING_R2 := 115.0 * 115.0
 			for u in game.units:
-				if not u.dead and u.hp < u.max_hp and u.position.distance_to(position) < 115.0:
+				if not u.dead and u.hp < u.max_hp and u.position.distance_squared_to(position) < SPRING_R2:
 					u.hp = minf(u.max_hp, u.hp + val("spring"))
 					game.fx.text(u.position, "+%d" % val("spring"), Color("#8dff8d"), 1.2)
 					any = true
@@ -311,11 +317,12 @@ func _shoot(e) -> void:
 
 ## Mục tiêu của tướng đánh xa: con đang áp sát mình trước, rồi tới con gần thành nhất.
 func _aim():
-	if game.alive(focus) and not focus.under and focus.position.distance_to(position) <= range_a:
+	var r2 := range_a * range_a
+	if game.alive(focus) and not focus.under and focus.position.distance_squared_to(position) <= r2:
 		return focus
 	var best = null
 	for e in game.enemies:
-		if e.dead or e.under or e.d < 0.0 or e.position.distance_to(position) > range_a:
+		if e.dead or e.under or e.d < 0.0 or e.position.distance_squared_to(position) > r2:
 			continue
 		if e.blocker == self:
 			return e

@@ -116,7 +116,7 @@ func _gfx() -> void:
 	_check(g.save.gfx == G.OWN and g.get_viewport().scaling_3d_scale == 1.0 and not g.look.sway and not g.look.full and g.look.aa == 1, "chỉnh riêng độ nét mà ra %s" % g.look)
 	g.tune("sway", true)
 	_check(g.look.res == 0 and g.look.sway and not g.View3D.keep_still, "chỉnh thêm mục thứ hai mà mất mục trước: %s" % g.look)
-	_check(G.own(true, 1, {"res": 7, "aa": 99, "shadow": "x", "glow": true, "la": 1}) == {"res": 900, "aa": 2, "shadow": 2, "sway": false, "glow": true, "crisp": false, "full": false}, "tệp lưu hỏng mà không chữa được")
+	_check(G.own(true, 1, {"res": 7, "aa": 99, "shadow": "x", "glow": true, "la": 1}) == {"res": 900, "aa": 2, "shadow": 1, "sway": false, "glow": true, "crisp": false, "full": false}, "tệp lưu hỏng mà không chữa được")
 	g.save.gfx_own = {}
 	g.save.gfx = -1
 	g.save.gfx_auto = 0

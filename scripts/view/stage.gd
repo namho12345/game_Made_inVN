@@ -83,8 +83,11 @@ var _skill_from := Vector2.INF
 var _skill_end := -1.0
 var _shells := {}     # id tháp đang bị đóng băng → lớp băng bọc ngoài
 var _towers := {}     # id tháp → {n, look, parts, crew, atk, born}
-var _shots := {}      # đạn → nút 3D
-var _lost := {}       # tên bay tới con quái đã chết từ khung trước (sẽ cắm đất) → k01 lúc mất đích
+var _shot_mm := {}    # loại đạn → {mm, mi}
+var _shot_n := 0
+var _lost_n := 0
+var _dec_v := PackedVector4Array()
+var _dec_c := PackedVector4Array()
 var _headless := DisplayServer.get_name() == "headless"
 var _t := 0.0
 var _flag: Node3D
@@ -104,16 +107,17 @@ func clear() -> void:
 	_shells.clear()
 	for id in _towers:
 		_towers[id].n.queue_free()
-	for k in _shots:
-		_shots[k].queue_free()
+	for k in _shot_mm:
+		_shot_mm[k].mi.queue_free()
+	_shot_mm.clear()
+	_shot_n = 0
+	_lost_n = 0
 	_actors.clear()
 	_dying.clear()
 	lingering.clear()
 	_stop_t = -1.0
 	_skill_end = -1.0
 	_towers.clear()
-	_shots.clear()
-	_lost.clear()
 	trails.clear()
 	heads.clear()
 
@@ -133,16 +137,28 @@ func restore() -> void:
 		_fall(_actors[h.get_instance_id()])
 
 
-## Đạn đã nổ / trúng đích: bỏ hình.
+## Đạn đã nổ / trúng đích: cắm tên nếu bị mất mục tiêu giữa chừng.
 func drop(p: Dictionary) -> void:
-	var n = p.get("node")
-	if n != null:
-		_shots.erase(n.get_instance_id())
+	if p.has("_pos"):
 		# Game trừ máu xong mới gọi tới đây nên không hỏi con quái còn sống không: chính mũi này có thể vừa giết nó.
-		if _lost.erase(n.get_instance_id()) or p.k == "rain":
-			game.fx.stick_arrow(p.to if p.k == "rain" else p.lp, yaw_of(Vector2(n.basis.z.x, n.basis.z.z)), p.k == "heavy")
-		n.queue_free()
-		p.erase("node")
+		if p.erase("_lost"):
+			_lost_n = maxi(0, _lost_n - 1)
+			var b: Basis = p.get("_basis", Basis.IDENTITY)
+			game.fx.stick_arrow(p.lp, yaw_of(Vector2(b.z.x, b.z.z)), p.k == "heavy")
+		elif p.k == "rain":
+			var b: Basis = p.get("_basis", Basis.IDENTITY)
+			game.fx.stick_arrow(p.to, yaw_of(Vector2(b.z.x, b.z.z)), false)
+		p.erase("_pos")
+		p.erase("_basis")
+		p.erase("_rot")
+
+
+func shot_count() -> int:
+	return _shot_n
+
+
+func lost_count() -> int:
+	return _lost_n
 
 
 func sync(dt: float) -> void:
@@ -826,19 +842,35 @@ func _shot_mesh(k: String) -> Mesh:
 	return V.model("shot_meteor", func(m): m.ball(Vector3.ZERO, Vector3.ONE * 0.36, Color(0.55, 0.16, 0.05, 0.45), 10, 0.12, Color(1.0, 0.6, 0.2, 0.1), true))
 
 
+func _get_shot_mm(k: String) -> MultiMesh:
+	var q = _shot_mm.get(k)
+	if q == null:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _shot_mesh(k)
+		mm.instance_count = 128
+		mm.visible_instance_count = 0
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.custom_aabb = AABB(Vector3(-40, -5, -40), Vector3(80, 40, 80))
+		mi.visible = false
+		add_child(mi)
+		q = {"mm": mm, "mi": mi}
+		_shot_mm[k] = q
+	return q.mm
+
+
 func _sync_shots(dt: float) -> void:
 	trails.clear()
+	var counts := {}
+	_shot_n = 0
 	for p in game.projectiles:
 		if (p.k == "meteor" or p.k == "rain" or p.k == "lava" or p.k == "rock" or p.k == "venom") and p.t <= 0.0:
 			continue
-		var n = p.get("node")
-		var fresh: bool = n == null
-		if fresh:
-			n = MeshInstance3D.new()
-			n.mesh = _shot_mesh(p.k)
-			add_child(n)
-			p.node = n
-			_shots[n.get_instance_id()] = n
+		var fresh: bool = not p.has("_pos")
+		var prev_pos: Vector3 = p.get("_pos", Vector3.ZERO)
+		var b: Basis = p.get("_basis", Basis.IDENTITY)
 		var at: Vector3
 		if p.has("tgt"):
 			var arc: float = sin(p.k01 * PI) * float({"arrow": 0.35, "jar": 0.75}.get(p.k, 0.0))
@@ -846,10 +878,11 @@ func _sync_shots(dt: float) -> void:
 			var a0: float = game.view.ground(p.p)
 			var h1: float = p.h1
 			if p.k == "arrow" or p.k == "heavy":
-				if not _lost.has(n.get_instance_id()) and not game.alive(p.tgt):
-					_lost[n.get_instance_id()] = p.k01
-				if _lost.has(n.get_instance_id()):   # chúi dần xuống đất, không tắt ngang giữa trời
-					var k0: float = _lost[n.get_instance_id()]
+				if not p.has("_lost") and not game.alive(p.tgt):
+					p._lost = p.k01
+					_lost_n += 1
+				if p.has("_lost"):   # chúi dần xuống đất, không tắt ngang giữa trời
+					var k0: float = p._lost
 					h1 *= 1.0 - clampf((p.k01 - k0) / maxf(1.0 - k0, 0.01), 0.0, 1.0)
 			at.y = a0 + lerpf(p.h0, h1, p.k01) + arc
 			if p.has("lift"):
@@ -858,29 +891,52 @@ func _sync_shots(dt: float) -> void:
 			at = game.meteor_at(p)
 		elif p.k == "rain":
 			at = game.view.at(p.to, 0.1) + Vector3(-1.2, 6.0, 0.8) * (1.0 - clampf(p.t / p.T, 0.0, 1.0))
-			n.basis = Basis.looking_at(Vector3(-1.2, 6.0, 0.8).normalized())
-			n.position = at
+			b = Basis.looking_at(Vector3(-1.2, 6.0, 0.8).normalized())
+			p._pos = at
+			p._basis = b
 			trails.append([at, at + Vector3(-0.2, 1.0, 0.13), 0.03, Color(0.8, 0.85, 1.0, 0.7)])
+			var mm_r := _get_shot_mm(p.k)
+			var idx_r: int = counts.get(p.k, 0)
+			if idx_r < mm_r.instance_count:
+				mm_r.set_instance_transform(idx_r, Transform3D(b, at))
+				counts[p.k] = idx_r + 1
+				_shot_n += 1
 			continue
 		else:
 			at = game.shell_at(p)
 			if p.has("lift"):
 				at += p.lift * pow(1.0 - clampf(p.t / p.T, 0.0, 1.0), 2.0)
-		var mv: Vector3 = at - n.position
-		n.position = at
+		var mv: Vector3 = at - prev_pos
+		p._pos = at
 		if p.k == "jar" or p.k == "pot":
-			n.rotation += Vector3(9.0, 2.0, 4.0) * dt
+			var rot: Vector3 = p.get("_rot", Vector3.ZERO) + Vector3(9.0, 2.0, 4.0) * dt
+			p._rot = rot
+			b = Basis.from_euler(rot)
 			game.fx.drip(at)
 		elif p.has("tgt"):
 			if fresh:
 				var to: Vector3 = game.view.at(p.lp, p.h1)
 				mv = to - at
 			if mv.length() > 0.001 and absf(mv.normalized().y) < 0.99:
-				n.basis = Basis.looking_at(-mv.normalized())
+				b = Basis.looking_at(-mv.normalized())
 			if not fresh and (p.k == "arrow" or p.k == "heavy"):
-				trails.append([at - n.basis.z * 0.1, at - n.basis.z * (0.7 if p.k == "arrow" else 1.5), 0.022 if p.k == "arrow" else 0.05, Color(1.0, 0.95, 0.8, 0.5) if p.k == "arrow" else Color(1.0, 0.8, 0.4, 0.8)])
+				trails.append([at - b.z * 0.1, at - b.z * (0.7 if p.k == "arrow" else 1.5), 0.022 if p.k == "arrow" else 0.05, Color(1.0, 0.95, 0.8, 0.5) if p.k == "arrow" else Color(1.0, 0.8, 0.4, 0.8)])
 		else:
-			n.rotation += Vector3(5.0, 1.5, 3.0) * dt
+			var rot: Vector3 = p.get("_rot", Vector3.ZERO) + Vector3(5.0, 1.5, 3.0) * dt
+			p._rot = rot
+			b = Basis.from_euler(rot)
+		p._basis = b
+		var mm := _get_shot_mm(p.k)
+		var idx: int = counts.get(p.k, 0)
+		if idx < mm.instance_count:
+			mm.set_instance_transform(idx, Transform3D(b, at))
+			counts[p.k] = idx + 1
+			_shot_n += 1
+	for k in _shot_mm:
+		var n: int = counts.get(k, 0)
+		var q = _shot_mm[k]
+		q.mm.visible_instance_count = n
+		q.mi.visible = n > 0
 
 
 ## Khói độc còn đọng trên đường: cứ một lúc lại nhả thêm một cụm trong vùng khói.
@@ -895,22 +951,25 @@ func _sync_clouds(dt: float) -> void:
 # ---------------------------------------------------------------- vòng tròn trên đất
 
 ## Khoanh các trụ nghe được trống.
-func _mark_heard(add: Callable, p: Vector2, R: float) -> void:
+func _mark_heard(p: Vector2, R: float) -> void:
+	var r2 := R * R
 	for q in game.towers:
-		if q.kind != "drum" and q.position.distance_to(p) <= R:
-			add.call(q.position, 37.0, 0.0, Color(1.0, 0.72, 0.2, 1.0))
+		if q.kind != "drum" and q.position.distance_squared_to(p) <= r2:
+			_add_decal(q.position, 37.0, 0.0, Color(1.0, 0.72, 0.2, 1.0))
+
+
+func _add_decal(p: Vector2, r: float, mode: float, col: Color) -> void:
+	if _dec_v.size() < DECALS:
+		_dec_v.append(Vector4(p.x, p.y, r, mode))
+		_dec_c.append(Vector4(col.r, col.g, col.b, col.a))
 
 
 ## Gửi các vòng cho shader địa hình: seg = (x, y, bán kính, kiểu) — 0 viền + nền nhạt, 1 vết cháy, 2 viền đứt chạy vòng.
 func _sync_ground() -> void:
-	var v := PackedVector4Array()
-	var c := PackedVector4Array()
-	var add := func(p: Vector2, r: float, mode: float, col: Color):
-		if v.size() < DECALS:
-			v.append(Vector4(p.x, p.y, r, mode))
-			c.append(Vector4(col.r, col.g, col.b, col.a))
+	_dec_v.resize(0)
+	_dec_c.resize(0)
 	for q in game.fx.scorches:
-		add.call(q.p, q.R, 1.0, Color(0.05, 0.03, 0.02, q.a * clampf(q.life / 2.0, 0.0, 1.0)))
+		_add_decal(q.p, q.R, 1.0, Color(0.05, 0.03, 0.02, q.a * clampf(q.life / 2.0, 0.0, 1.0)))
 	var blue := Color(0.55, 0.8, 1.0, 0.95)
 	var warm := Color(1.0, 0.93, 0.62, 0.95)
 	var flag_at := Vector2.INF
@@ -919,82 +978,82 @@ func _sync_ground() -> void:
 		if not m.is_empty():
 			if m.kind == "tower" and is_instance_valid(m.tw):
 				if m.tw.kind == "barracks":
-					add.call(m.tw.rally, 65.0, 0.0, blue)
+					_add_decal(m.tw.rally, 65.0, 0.0, blue)
 					flag_at = m.tw.rally
 				else:
-					add.call(m.tw.position, m.tw.range_r(), 0.0, warm)
+					_add_decal(m.tw.position, m.tw.range_r(), 0.0, warm)
 					if m.tw.kind == "drum":
-						_mark_heard(add, m.tw.position, m.tw.range_r())
+						_mark_heard(m.tw.position, m.tw.range_r())
 			elif m.kind == "build":
-				add.call(m.p, 27.0, 2.0, warm)
+				_add_decal(m.p, 27.0, 2.0, warm)
 			var hb = game.hovered_button(game.mouse)
 			if hb != null and Data.TOWERS.has(hb.icon):
 				if hb.icon == "barracks":
 					if m.kind == "build":
-						add.call(game.near_path(m.p).pos, 65.0, 0.0, blue)
+						_add_decal(game.near_path(m.p).pos, 65.0, 0.0, blue)
 				else:
 					var d: Dictionary = Data.TOWERS[hb.icon]
 					var R: float = (d.range[0] if hb.look < 3 else d.branch[hb.look - 3].range) * (1.0 + game.save.perk(hb.icon, Data.perks_of(hb.icon)[1]))
 					if hb.icon == "drum":
-						_mark_heard(add, m.p, R)
-					add.call(m.p, R, 0.0, Color(0.6, 1.0, 0.65, 0.95))
+						_mark_heard(m.p, R)
+					_add_decal(m.p, R, 0.0, Color(0.6, 1.0, 0.65, 0.95))
 		var rt = game.rally_tower
 		if rt != null and is_instance_valid(rt):
-			add.call(rt.position, Data.RALLY_RANGE, 0.0, blue)
-			add.call(game.mouse_ground, 16.0, 2.0, blue)
+			_add_decal(rt.position, Data.RALLY_RANGE, 0.0, blue)
+			_add_decal(game.mouse_ground, 16.0, 2.0, blue)
 			flag_at = rt.rally
 		if game.ability != "":
 			var R: float = game.caster.hdef.skills[0].aim if game.ability == "skill" else Data.ABIL[game.ability].r
-			add.call(game.mouse_ground, R, 2.0, Color(1.0, 0.55, 0.2, 1.0) if game.ability == "meteor" else blue)
+			_add_decal(game.mouse_ground, R, 2.0, Color(1.0, 0.55, 0.2, 1.0) if game.ability == "meteor" else blue)
 		elif game.hero_sel != null:
 			var foe = game.foe_at(game.mouse)
 			if foe != null:
-				add.call(foe.position, foe.r + 12.0, 2.0, Color(1.0, 0.35, 0.2, 1.0))
+				_add_decal(foe.position, foe.r + 12.0, 2.0, Color(1.0, 0.35, 0.2, 1.0))
 			else:   # chỉ đúng chỗ trên đường mà tướng sẽ tới
-				add.call(game.road.snap(game.mouse_ground), 14.0, 2.0, warm)
+				_add_decal(game.road.snap(game.mouse_ground), 14.0, 2.0, warm)
 		var h = game.hero_sel
 		if h != null and not h.dead:
-			add.call(h.position, 21.0, 2.0, Color(1.0, 0.85, 0.3, 1.0))
+			_add_decal(h.position, 21.0, 2.0, Color(1.0, 0.85, 0.3, 1.0))
 			if h.range_a > 0.0:
-				add.call(h.position, h.range_a, 0.0, warm)
+				_add_decal(h.position, h.range_a, 0.0, warm)
 		elif game.menu.is_empty() and game.ability == "" and rt == null:
 			var s = game.slot_at(game.mouse)
 			if s != null:
-				add.call(s.p, 29.0, 0.0, warm)
+				_add_decal(s.p, 29.0, 0.0, warm)
 	for h in game.heroes:
 		if game.alive(h.focus) and not h.focus.under:
-			add.call(h.focus.position, h.focus.r + 12.0, 0.0, Color(1.0, 0.12, 0.05, 1.0))
+			_add_decal(h.focus.position, h.focus.r + 12.0, 0.0, Color(1.0, 0.12, 0.05, 1.0))
 	for w in game.pools:
-		add.call(w.p, w.R, 1.0, Color(0.16, 0.42, 0.05, 0.85 * minf(1.0, w.life)))
-		add.call(w.p, w.R, 0.0, Color(0.55, 1.0, 0.25, 0.8 * minf(1.0, w.life)))
+		_add_decal(w.p, w.R, 1.0, Color(0.16, 0.42, 0.05, 0.85 * minf(1.0, w.life)))
+		_add_decal(w.p, w.R, 0.0, Color(0.55, 1.0, 0.25, 0.8 * minf(1.0, w.life)))
 		if game.fx.rng.randf() < 0.12:
 			var o: Vector2 = Vector2.from_angle(game.fx.rng.randf() * TAU) * w.R * game.fx.rng.randf()
 			game.fx._add("glow", game.view.at(w.p + o, 0.05), Vector3(0, 0.5, 0), 0.12, 0.5, Color("#a8f060"), 0.0, -0.4)
 	for e in game.enemies:
 		if e.elite and not e.dead and not e.under:   # quái đứng trong vòng này chạy nhanh hơn
-			add.call(e.position, e.ELITE.r, 2.0, Color(1.0, 0.79, 0.23, 0.6))
+			_add_decal(e.position, e.ELITE.r, 2.0, Color(1.0, 0.79, 0.23, 0.6))
 		if e.rage == null or e.dead:
 			continue
 		if e.rage.aura() > 0.0:
-			add.call(e.position, e.rage.aura(), 2.0, Color(e.rage.color(), 0.75))
+			_add_decal(e.position, e.rage.aura(), 2.0, Color(e.rage.color(), 0.75))
 		for q in e.rage.warnings():
-			add.call(q[0], q[1], 1.0, Color(0.75, 0.06, 0.02, 0.45))
-			add.call(q[0], q[1], 0.0, Color(1.0, 0.22, 0.1, 0.65 + 0.35 * sin(_t * 10.0)))
+			_add_decal(q[0], q[1], 1.0, Color(0.75, 0.06, 0.02, 0.45))
+			_add_decal(q[0], q[1], 0.0, Color(1.0, 0.22, 0.1, 0.65 + 0.35 * sin(_t * 10.0)))
 	for q in game.clouds:
-		add.call(q.p, q.R * 1.05, 1.0, Color(0.20, 0.42, 0.05, 0.75 * clampf(q.t, 0.0, 1.0)))
+		_add_decal(q.p, q.R * 1.05, 1.0, Color(0.20, 0.42, 0.05, 0.75 * clampf(q.t, 0.0, 1.0)))
 	for q in game.projectiles:
 		if q.k == "rock" or q.k == "venom":
-			add.call(q.to, q.R, 1.0, Color(0.75, 0.06, 0.02, 0.45))
-			add.call(q.to, q.R, 0.0, Color(1.0, 0.22, 0.1, 0.65 + 0.35 * sin(_t * 10.0)))
+			_add_decal(q.to, q.R, 1.0, Color(0.75, 0.06, 0.02, 0.45))
+			_add_decal(q.to, q.R, 0.0, Color(1.0, 0.22, 0.1, 0.65 + 0.35 * sin(_t * 10.0)))
 		if q.k == "lava" and q.t <= 0.0:
-			add.call(q.to, q.R, 0.0, Color(1.0, 0.22, 0.1, 0.65 + 0.35 * sin(_t * 10.0)))
+			_add_decal(q.to, q.R, 0.0, Color(1.0, 0.22, 0.1, 0.65 + 0.35 * sin(_t * 10.0)))
 		if (q.k == "meteor" or q.k == "lava") and q.t > 0.0:
-			add.call(q.to, 12.0 + 26.0 * q.t / q.T, 1.0, Color(0.1, 0.02, 0.0, 0.75 * q.t / q.T))
+			_add_decal(q.to, 12.0 + 26.0 * q.t / q.T, 1.0, Color(0.1, 0.02, 0.0, 0.75 * q.t / q.T))
 	for q in game.fx.rings:
 		var a: float = q.life / q.ttl
 		var r: float = q.R * (1.0 - a * a) if not q.has("in") else q.R * (0.5 + a)
-		add.call(q.p, maxf(r, 2.0), 3.0, Color(q.col, a))
-	game.view.set_decals(v, c)
+		_add_decal(q.p, maxf(r, 2.0), 3.0, Color(q.col, a))
+	game.view.set_decals(_dec_v, _dec_c)
 	if _flag == null:
 		_flag = Node3D.new()
 		add_child(_flag)

@@ -399,7 +399,7 @@ func _aid() -> void:
 						var h: float = r.crew[0].pound if look == 4 else r.crew[0].beat.x
 						hit = hit or h < 0.35
 				if k == "poison":
-					flew = flew or game.projectiles.any(func(p): return p.has("lift") and p.has("node"))
+					flew = flew or game.projectiles.any(func(p): return p.has("lift") and p.has("_pos"))
 			_check(beats > 1, "%s dáng %d phải hoạt động đều" % [k, look])
 			_check(hit if k == "drum" else flew, "%s dáng %d: người trong trụ không làm đúng nhịp" % [k, look])
 			if k == "poison":
@@ -429,7 +429,7 @@ func _escape() -> void:
 	_check(game.lives < 100 and game.stage.lingering.is_empty() and game.stage._dying.is_empty(), "vào cổng thì không diễn cảnh gục")
 	_check(_shown() == game.heroes.size() + 1, "chỉ còn tướng và mũi tên")
 	await _frames(120)
-	_check(game.projectiles.is_empty() and game.stage._lost.is_empty() and game.fx._stuck.size() == 1, "tên mất đích phải cắm xuống đất")
+	_check(game.projectiles.is_empty() and game.stage.lost_count() == 0 and game.fx._stuck.size() == 1, "tên mất đích phải cắm xuống đất")
 
 
 ## Tạm dừng: không gì thuộc ván được nhúc nhích. Chơi tiếp thì việc đang hoãn chạy nốt.
@@ -690,4 +690,4 @@ func _census() -> Dictionary:
 	return {"nút": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "mồ côi": Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),
 		"vật thể": Performance.get_monitor(Performance.OBJECT_COUNT), "MB": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 		"hoãn": f._later.size(), "gục": s._dying.size() + s.lingering.size(), "vòng": f.rings.size(), "chữ": f.texts.size(), "vệt": f._bolts.size() + f._slashes.size() + f._dashes.size(),
-		"đạn": s._shots.size(), "mất đích": s._lost.size(), "nhân vật": s._actors.size()}
+		"đạn": s.shot_count(), "mất đích": s.lost_count(), "nhân vật": s._actors.size()}

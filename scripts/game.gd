@@ -229,10 +229,11 @@ func use_gfx() -> void:
 	vp.scaling_3d_scale = Gfx.scale(phone, look.res, minf(get_window().size.x, get_window().size.y))
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][look.aa]
 	_glass.visible = look.crisp
-	RenderingServer.directional_shadow_atlas_set_size((1024 if phone else 2048) * maxi(look.shadow, 1), true)
+	RenderingServer.directional_shadow_atlas_set_size((512 if phone else 1024) * (1 if look.shadow <= 1 else 4), true)
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), save.gfx < 0)
 	Showcase.thrifty = phone and not look.full
 	View3D.shadows = look.shadow > 0
+	View3D.shadow_q = look.shadow
 	View3D.glow = look.glow
 	View3D.keep_still = not look.sway
 	View3D.thin = not look.full
@@ -929,8 +930,10 @@ func haste_of(tw) -> float:
 	if tw.kind == "drum":
 		return best
 	for q in towers:
-		if q.kind == "drum" and q.frozen_t <= 0.0 and q.position.distance_to(tw.position) <= q.range_r():
-			best = maxf(best, q.haste())
+		if q.kind == "drum" and q.frozen_t <= 0.0:
+			var r: float = q.range_r()
+			if q.position.distance_squared_to(tw.position) <= r * r:
+				best = maxf(best, q.haste())
 	return best
 
 
@@ -938,15 +941,21 @@ func haste_of(tw) -> float:
 func might_at(p: Vector2) -> float:
 	var best := 0.0
 	for q in towers:
-		if q.kind == "drum" and q.branch == 0 and q.frozen_t <= 0.0 and q.position.distance_to(p) <= q.range_r():
-			best = maxf(best, q.might())
+		if q.kind == "drum" and q.branch == 0 and q.frozen_t <= 0.0:
+			var r: float = q.range_r()
+			if q.position.distance_squared_to(p) <= r * r:
+				best = maxf(best, q.might())
 	return best
 
 
 ## Con trúng Cổ Độc gục: độc nhảy sang mấy con gần nhất, yếu dần sau mỗi lần nhảy.
 func _infect(from) -> void:
-	var near := enemies.filter(func(e): return not e.dead and e != from and e.d > 0.0 and e.poison_t <= 0.0 and e.position.distance_to(from.position) <= Data.SPREAD_R)
-	near.sort_custom(func(a, b): return a.position.distance_to(from.position) < b.position.distance_to(from.position))
+	var r2 := Data.SPREAD_R * Data.SPREAD_R
+	var near := []
+	for e in enemies:
+		if not e.dead and e != from and e.d > 0.0 and e.poison_t <= 0.0 and e.position.distance_squared_to(from.position) <= r2:
+			near.append(e)
+	near.sort_custom(func(a, b): return a.position.distance_squared_to(from.position) < b.position.distance_squared_to(from.position))
 	var by = from.poison_by if is_instance_valid(from.poison_by) else null
 	for e in near.slice(0, from.poison_spread):
 		e.poison(from.poison_dps * Data.SPREAD_KEEP, by.stat("sec") if by != null else 4.0, by, from.poison_spread, from.poison_src)
@@ -961,9 +970,10 @@ func _update_clouds(dt: float) -> void:
 		if c.t <= 0.0:
 			clouds.remove_at(i)
 			continue
+		var r2: float = c.R * c.R
 		var by = c.by if is_instance_valid(c.by) else null
 		for e in enemies:
-			if not e.dead and e.d > 0.0 and e.position.distance_to(c.p) <= c.R:
+			if not e.dead and e.d > 0.0 and e.position.distance_squared_to(c.p) <= r2:
 				e.poison(c.dps, c.sec, by, 0, c.src)
 
 
@@ -975,6 +985,7 @@ func _lightning(tw, first) -> void:
 	var h := 2.15
 	var cur = first
 	var hit := []
+	const CHAIN_R2 := 85.0 * 85.0
 	for i in int(tw.stat("chain")):
 		var out: Array = stage.staff_tip(tw) if i == 0 else [from, h]   # chỉ là chỗ vẽ tia sét
 		fx.lightning(out[0], out[1], cur.position, cur.up())
@@ -984,9 +995,13 @@ func _lightning(tw, first) -> void:
 		cur.hurt(dmg, "magic", 0.0, {"cause": "shock", "from": from, "by": tw})
 		dmg *= 0.78
 		var best = null
+		var best_d2 := CHAIN_R2
 		for e in enemies:
-			if not e.dead and not hit.has(e) and not e.under and e.d > 0.0 and e.position.distance_to(from) < 85.0 and (best == null or e.position.distance_to(from) < best.position.distance_to(from)):
-				best = e
+			if not e.dead and not hit.has(e) and not e.under and e.d > 0.0:
+				var d2: float = e.position.distance_squared_to(from)
+				if d2 < best_d2:
+					best_d2 = d2
+					best = e
 		if best == null:
 			break
 		cur = best
@@ -994,21 +1009,24 @@ func _lightning(tw, first) -> void:
 
 func explode(p: Vector2, q: Dictionary) -> void:
 	var R: float = q.R
+	var R2 := R * R
+	var inner2 := R2 * 0.16
 	var by = q.get("src", q.get("by", q.k))
+	var is_lava: bool = q.k == "lava"
 	for e in enemies:
-		if e.dead or e.flying or (q.k == "lava" and e.def.get("fireproof", false)):
+		if e.dead or e.flying or (is_lava and e.def.get("fireproof", false)):
 			continue
-		var dd: float = p.distance_to(e.position)
-		if dd <= R:
-			e.hurt(q.dmg * (1.0 if dd < R * 0.4 else 0.65), q.dtype, 0.0, {"cause": "blast", "from": p, "heavy": true, "by": by})
+		var dd2: float = p.distance_squared_to(e.position)
+		if dd2 <= R2:
+			e.hurt(q.dmg * (1.0 if dd2 < inner2 else 0.65), q.dtype, 0.0, {"cause": "blast", "from": p, "heavy": true, "by": by})
 			if not e.dead:
 				if q.get("burn", 0.0) > 0.0:
 					e.burn(q.burn, 4.0, by)
 				if q.get("stun", 0.0) > 0.0:
 					e.stun(q.stun)
-	if q.k == "lava":
+	if is_lava:
 		for u in units:
-			if not u.dead and p.distance_to(u.position) <= R:
+			if not u.dead and p.distance_squared_to(u.position) <= R2:
 				u.hurt(map.erupt.ally, null, {"cause": "blast", "from": p, "heavy": true})
 	var hot: bool = q.k != "shell"
 	fx.explosion(p, R, hot)
@@ -1074,9 +1092,11 @@ func _process(delta: float) -> void:
 		banner.life -= delta
 		if banner.life <= 0.0:
 			banner = {}
-	for sp in speech:
-		sp.life = sp.life - delta
-	speech = speech.filter(func(sp): return sp.life > 0.0 and is_instance_valid(sp.who))
+	for i in range(speech.size() - 1, -1, -1):
+		var sp = speech[i]
+		sp.life -= delta
+		if sp.life <= 0.0 or not is_instance_valid(sp.who):
+			speech.remove_at(i)
 	var hb = hovered_button(mouse)
 	var key = null if hb == null else hb.p
 	if key != _hover_key:
@@ -1159,23 +1179,18 @@ func step(dt: float) -> void:
 	for e in enemies:
 		if not e.dead:
 			e.update(dt)
-	var keep := []
-	for e in enemies:
-		if e.dead:
-			e.queue_free()
-		else:
-			keep.append(e)
-	enemies = keep
+	for i in range(enemies.size() - 1, -1, -1):
+		if enemies[i].dead:
+			enemies[i].queue_free()
+			enemies.remove_at(i)
 
 	for u in units:
 		u.update(dt)
-	keep = []
-	for u in units:
+	for i in range(units.size() - 1, -1, -1):
+		var u = units[i]
 		if u.kind == "reinf" and u.dead:
 			u.queue_free()
-		else:
-			keep.append(u)
-	units = keep
+			units.remove_at(i)
 
 	for tw in towers:
 		var shots := projectiles.size()
@@ -1197,8 +1212,9 @@ func step(dt: float) -> void:
 
 
 func _update_projectiles(dt: float) -> void:
-	var keep := []
-	for p in projectiles:
+	var i := 0
+	while i < projectiles.size():
+		var p: Dictionary = projectiles[i]
 		var done := false
 		if p.has("tgt"):
 			var e = p.tgt
@@ -1236,9 +1252,9 @@ func _update_projectiles(dt: float) -> void:
 					explode(p.to, p)
 		if done:
 			stage.drop(p)
+			projectiles.remove_at(i)
 		else:
-			keep.append(p)
-	projectiles = keep
+			i += 1
 
 
 func _hit(p: Dictionary, e) -> void:
@@ -1247,8 +1263,9 @@ func _hit(p: Dictionary, e) -> void:
 		sfx.play("ice", 0.06, 0.1, -4.0)
 		fx.ring(p.lp, p.R, Color("#bfeaff"), 0.35)
 		fx.burst(p.lp, Color("#dff6ff"), 12, 90.0, p.h1)
+		var r2: float = p.R * p.R
 		for q in enemies:
-			if not q.dead and q.position.distance_to(p.lp) < p.R:
+			if not q.dead and q.position.distance_squared_to(p.lp) < r2:
 				q.slow(p.slow, p.slow_t)
 				q.hurt(p.dmg if q == e else p.dmg * 0.4, "magic", 0.0, {"cause": "ice", "from": p.p, "by": src})
 		return
@@ -1275,8 +1292,9 @@ func _hit(p: Dictionary, e) -> void:
 		fx.burst(p.lp, Color("#8fdcff"), 10, 80.0, p.h1)
 	elif p.k == "heavy":
 		fx.burst(p.lp, Color("#fff0c0"), 6, 90.0, p.h1)
+		const HEAVY_R2 := 34.0 * 34.0
 		for q in enemies:
-			if not q.dead and q != e and q.position.distance_to(p.lp) < 34.0:
+			if not q.dead and q != e and q.position.distance_squared_to(p.lp) < HEAVY_R2:
 				q.hurt(p.dmg * 0.5, p.dtype, p.pierce, how)
 
 
@@ -1284,11 +1302,13 @@ func _hit(p: Dictionary, e) -> void:
 func _jump(p: Dictionary, from) -> void:
 	var hit: Array = p.get("hit", []) + [from]
 	var best = null
+	var best_d2 := 95.0 * 95.0
 	for e in enemies:
 		if e.dead or e.under or e.d < 0.0 or hit.has(e):
 			continue
-		var dd: float = e.position.distance_to(from.position)
-		if dd < 95.0 and (best == null or dd < best.position.distance_to(from.position)):
+		var dd2: float = e.position.distance_squared_to(from.position)
+		if dd2 < best_d2:
+			best_d2 = dd2
 			best = e
 	if best != null:
 		projectiles.append({"k": "bolt", "p": from.position, "lp": best.position, "h0": from.up(), "h1": best.up(), "tgt": best, "spd": 420.0,
@@ -1299,8 +1319,9 @@ func _jump(p: Dictionary, from) -> void:
 func _rain_hit(p: Dictionary) -> void:
 	fx.dust(p.to, 2, 5.0)
 	sfx.play("arrow", 0.07, 0.15, -8.0)
+	var r2: float = p.R * p.R
 	for e in enemies:
-		if not e.dead and e.d > 0.0 and e.position.distance_to(p.to) <= p.R:
+		if not e.dead and e.d > 0.0 and e.position.distance_squared_to(p.to) <= r2:
 			if is_instance_valid(p.by):
 				p.by.strike(e, p.dmg, p.dtype, p.pierce, {"cause": "arrow"})
 			else:

@@ -126,19 +126,23 @@ func _before(a, b) -> bool:
 
 ## Tối đa n mục tiêu trong tầm, con đáng bắn nhất đứng trước.
 func targets(n: int) -> Array:
-	var R := range_r()
-	var out := []
-	for e in game.enemies:
-		if e.dead or e.d < 0.0 or e.under or (kind == "artillery" and e.flying):
-			continue
-		if position.distance_to(e.position) <= R:
-			out.append(e)
+	var R2 := range_r()
+	R2 *= R2
+	var skip_air := kind == "artillery"
 	if n == 1:
 		var best = null
-		for e in out:
-			if best == null or _before(e, best):
+		for e in game.enemies:
+			if e.dead or e.d < 0.0 or e.under or (skip_air and e.flying):
+				continue
+			if position.distance_squared_to(e.position) <= R2 and (best == null or _before(e, best)):
 				best = e
 		return [] if best == null else [best]
+	var out := []
+	for e in game.enemies:
+		if e.dead or e.d < 0.0 or e.under or (skip_air and e.flying):
+			continue
+		if position.distance_squared_to(e.position) <= R2:
+			out.append(e)
 	out.sort_custom(_before)
 	return out.slice(0, n)
 

@@ -105,7 +105,7 @@ func follow() -> void:
 			_use(false)
 		return
 	_calm += 1
-	if not on and _calm >= 2:
+	if not on and _calm >= 8:
 		_snap(size, vp.msaa_3d)
 
 

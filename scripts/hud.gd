@@ -45,7 +45,8 @@ func _process(delta: float) -> void:
 	_shown_gold = lerpf(_shown_gold, game.gold, 1.0 - exp(-delta * 12.0))
 	if absf(_shown_gold - game.gold) < 1.0:
 		_shown_gold = game.gold
-	queue_redraw()
+	if not game.loading and game.screen == "play" and game.view != null:
+		queue_redraw()
 
 
 func _draw() -> void:
