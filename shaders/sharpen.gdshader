@@ -19,7 +19,7 @@ void fragment() {
 	if (grade > 0.0) {
 		float y = dot(c, vec3(0.299, 0.587, 0.114));
 		vec3 g = mix(c, c * c * (3.0 - 2.0 * c), 0.16);
-		g *= mix(vec3(0.93, 0.98, 1.09), vec3(1.05, 1.01, 0.93), smoothstep(0.08, 0.72, y));
+		g *= mix(vec3(0.93, 0.98, 1.09), vec3(1.02, 1.0, 0.975), smoothstep(0.08, 0.72, y));
 		g = mix(vec3(dot(g, vec3(0.299, 0.587, 0.114))), g, 1.07);
 		vec2 q = SCREEN_UV - 0.5;
 		g *= 1.0 - 0.24 * smoothstep(0.24, 0.62, dot(q, q) * 1.25);

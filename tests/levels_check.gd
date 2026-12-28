@@ -6,6 +6,7 @@ const Data = preload("res://scripts/data.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Waves = preload("res://scripts/waves.gd")
 const Save = preload("res://scripts/save.gd")
+const Keep = preload("res://scripts/keep.gd")
 const SAVE_FILE := "user://levels_check.cfg"
 
 var game
@@ -105,16 +106,74 @@ func _level() -> void:
 		_check((g.slots[0].tower != null) == m.towers.has(k), who + "tháp bị cấm phải không xây được, tháp được phép phải xây được (%s)" % k)
 		if g.slots[0].tower != null:
 			g.sell(g.slots[0].tower)
+	if m.night:
+		_graves(who)
+	else:
+		_check(g.graves.is_empty() and g.graves_open(2) == 0, who + "ban ngày thì không có mồ")
 	g.menu = {"kind": "build", "slot": g.slots[0], "p": g.slots[0].p}
-	for b in g.menu_buttons():
-		_check((b.lock != "") == b.banned, who + "tháp khoá phải ghi rõ lý do (%s)" % b.icon)
+	_check(g.menu_buttons().map(func(b): return b.icon) == m.towers, who + "vòng nút xây phải đúng các nhà của màn")
 	g.menu = {}
+
+
+## Mồ hoang ở màn đêm: chỗ đặt hợp lệ, tới đợt thì quái chui lên đúng chỗ, phá rồi thì thôi, lưu ván giữ được mồ đã nứt.
+func _graves(who: String) -> void:
+	var g = game
+	var q: Dictionary = g.map.graves
+	_check(q.at.size() >= 2 and q.waves.all(func(w): return w >= 1 and w <= g.map.waves.size()) and q.who.all(func(k): return Data.ENEMIES.has(k)), who + "dữ liệu mồ hoang sai")
+	for p in q.at:
+		var n: Dictionary = g.near_path(p)
+		_check(n.dist > 45.0 and n.dist < 60.0 and n.d < g.paths[n.path].total * 0.75, who + "mồ %s phải nằm sát mép đường, xa thành" % p)
+		_check(g.slots.all(func(s): return s.p.distance_to(p) > 50.0), who + "mồ %s đè ô xây" % p)
+	var idx: int = q.waves[0] - 1
+	for broken in 2:
+		g.new_game()
+		_check(g.graves.size() == q.at.size() and g.graves_open(idx) == q.at.size() and g.graves_open(0) == 0, who + "đợt %d mồ phải mở" % (idx + 1))
+		if broken == 1:   # thả thiên thạch đúng mồ đầu là vỡ, được vàng
+			var had: int = g.gold
+			g.cast_ability("meteor", q.at[0])
+			for i in 60:
+				g._update_projectiles(1.0 / 30.0)
+			_check(g.graves[0].hp <= 0.0 and g.gold == had + g.GRAVE.gold, who + "một lần thiên thạch phải phá được mồ (còn %.0f máu)" % g.graves[0].hp)
+		g.wave = idx
+		g.start_wave()
+		g.spawn_queue = g.spawn_queue.filter(func(s): return s.has("grave"))
+		var up := {}
+		for i in 600:
+			var before: Array = g.enemies.duplicate()
+			g.step(1.0 / 30.0)
+			for e in g.enemies:
+				if not before.has(e):
+					for k in q.at.size():
+						if e.position.distance_to(q.at[k]) < 62.0:
+							up[k] = up.get(k, 0) + 1
+							break
+			if g.spawn_queue.is_empty():
+				break
+		var alive: int = q.at.size() - broken
+		_check(up.size() == alive and up.values().all(func(n): return n == q.who.size()) and up.has(0) == (broken == 0), who + "quái chui lên sai mồ hoặc sai số con: %s" % up)
+	g.new_game()
+	g.graves[1].hp = 77.0
+	var kept: Dictionary = Keep.pack(g)
+	g.new_game()
+	Keep.unpack(g, kept)
+	_check(g.graves.size() == q.at.size() and g.graves[1].hp == 77.0 and g.graves[1].p == q.at[1], who + "mở lại ván thì mồ phải y như lúc rời đi")
+	kept.game.erase("graves")
+	g.new_game()
+	Keep.unpack(g, kept)
+	_check(g.graves.size() == q.at.size(), who + "ván lưu từ bản cũ chưa có mồ vẫn phải mở được")
+	g.mode = "endless"
+	g.new_game()
+	var n0: int = Levels.get_level(g.level).waves.size()
+	_check(range(n0, n0 + 9).filter(func(w): return g.graves_open(w) > 0).size() == 3, who + "Vô tận: cứ ba đợt mồ mở một lần")
+	g.mode = ""
+	g.new_game()
+	g.gold = 99999
 
 
 ## Trụ nào mở từ màn nào; chữ "Khóa ..." chỉ kể trụ bị cấm riêng ở màn đó, trụ chưa tới lượt mở thì không kể.
 func _unlocks() -> void:
 	_check(Levels.opens_at("drum") == 10 and Levels.opens_at("poison") == 20, "Trống Trận mở ở màn 11, Lò Thuốc Độc ở màn 21: %d %d" % [Levels.opens_at("drum"), Levels.opens_at("poison")])
-	_check(Levels.get_level(0).towers.size() < 4 and Levels.get_level(12).towers.size() == 5 and Levels.get_level(22).towers.size() == 6, "màn không ghi trụ thì được dùng mọi trụ đã mở tới vùng đó")
+	_check(Levels.get_level(0).towers.size() < 4 and Levels.get_level(12).towers.size() == 6 and Levels.get_level(22).towers.size() == 8, "màn không ghi trụ thì được dùng mọi trụ đã mở tới vùng đó")
 	for i in Levels.count():
 		var m: Dictionary = Levels.get_level(i)
 		var said: Array = Levels.rules(m).filter(func(s): return s.begins_with("Khóa "))
@@ -125,9 +184,9 @@ func _unlocks() -> void:
 ## Mở từng vùng ở màn chọn, với đủ kiểu tiến trình.
 func _screens() -> void:
 	game.save.stars = {}
-	_check(game.lock_text("mage") == "Chưa mở khóa" and game.lock_text("artillery") == "Chưa mở khóa", "người mới: tháp chưa tới màn phải báo chưa mở khóa")
-	game.save.stars = {Levels.get_level(3).id: 1}
-	_check(game.lock_text("mage") == "Bị khóa ở màn này" and game.lock_text("artillery") == "Bị khóa ở màn này", "đã tới màn mở rồi thì không được báo chưa mở khoá")
+	for i in Levels.count():
+		game.menus._start(i)
+		_check(game.menus.page == "kit", "màn %d: phải có trang chọn nhà" % (i + 1))
 	for n in [0, 9, Levels.count()]:
 		game.save.stars = {}
 		for i in n:

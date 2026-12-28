@@ -60,6 +60,9 @@ var crit := 0.0
 var crit_x := 2.0
 var dodge := 0.0
 var _heal_t := 0.0
+## Khiên Mây của trại lính: còn mấy giây, bớt bao nhiêu phần sát thương.
+var guard_t := 0.0
+var guard_k := 0.0
 ## Con quái người chơi chỉ định: đuổi theo và đánh nó trước, tới khi nó gục hoặc có lệnh khác.
 var focus = null
 ## Các điểm còn phải đi qua để tới `home`, vì tướng chỉ đi trên đường.
@@ -505,6 +508,8 @@ func hurt(amount: float, by = null, how := {}) -> void:
 		return
 	if by != null and kind == "hero" and rank("thorns") > 0:
 		strike(by, val("thorns"), "true", 0.0, {"cause": "blade", "from": position, "lag": how.get("lag", 0.0)})
+	if guard_t > 0.0:
+		amount *= 1.0 - guard_k
 	hp -= amount * (1.0 - armor)
 	hit_n += 1
 	_log_hit(amount * (1.0 - armor), how)
@@ -562,6 +567,7 @@ func move_to(p: Vector2, dt: float) -> bool:
 
 func update(dt: float) -> void:
 	stun_t -= dt
+	guard_t -= dt
 	calm += dt
 	skill_cd = maxf(0.0, skill_cd - dt)
 	if dead:
@@ -610,7 +616,7 @@ func update(dt: float) -> void:
 	if range_a > 0.0:
 		_gather()
 		target = _aim()
-		atk_cd -= dt
+		atk_cd -= dt * (1.0 + game.horn())
 		if target != null and atk_cd <= 0.0:
 			atk_cd = rate
 			_shoot(target)
@@ -651,7 +657,7 @@ func update(dt: float) -> void:
 			var dir: Vector2 = (position - e.position).normalized()
 			move_to(e.position + dir * reach * 0.9, dt)
 		else:
-			atk_cd -= dt
+			atk_cd -= dt * (1.0 + game.horn())
 			if atk_cd <= 0.0:
 				atk_cd = rate
 				_swing()

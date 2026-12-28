@@ -6,7 +6,7 @@ const Lang = preload("res://scripts/lang.gd")
 const Data = preload("res://scripts/data.gd")
 const Waves = preload("res://scripts/waves.gd")
 const FILE := "res://data/levels.json"
-const ALL_TOWERS := ["archer", "barracks", "mage", "artillery", "drum", "poison"]
+const ALL_TOWERS := ["archer", "barracks", "mage", "artillery", "drum", "poison", "spike", "kite"]
 
 static var _list: Array = []
 static var _regions: Array = []
@@ -42,6 +42,8 @@ static func rules(m: Dictionary) -> Array:
 	var out := []
 	if m.night:
 		out.append(Lang.t("Ban đêm"))
+	if m.has("graves"):
+		out.append(Lang.t("%d mồ hoang") % m.graves.at.size())
 	if m.has("flood"):
 		out.append(Lang.t("Nước ngập %s") % Lang.t(m.flood.name))
 	if m.has("erupt"):
@@ -75,6 +77,88 @@ static func opens_at(kind: String) -> int:
 ## Các loại trụ có tới vùng r (từ 0): màn không ghi "towers" thì được dùng chừng này.
 static func towers_in(r: int) -> Array:
 	return ALL_TOWERS.filter(func(k): return Data.TOWERS[k].get("from", 0) <= r)
+
+
+## Chiêu dùng được ở màn m.
+static func spells_in(m: Dictionary) -> Array:
+	return Data.ABIL.keys().filter(func(k): return Data.ABIL[k].from <= m.num)
+
+
+## Các loại quái sẽ ra ở màn m và số con: {loại: số con}. Con được gọi thêm, tách ra thì số con là 0.
+static func foes(m: Dictionary) -> Dictionary:
+	var out := {}
+	for w in m.waves:
+		for g in w:
+			out[g.t] = out.get(g.t, 0) + int(g.n)
+	for k in out.keys():
+		var d: Dictionary = Data.ENEMIES[k]
+		for q in [d.get("summon", []), d.get("split", [])]:
+			if not q.is_empty() and not out.has(q[0]):
+				out[q[0]] = 0
+	return out
+
+
+## Loại nhà kind có khắc loại quái foe không, suy thẳng từ chỉ số.
+static func counters(kind: String, foe: String) -> bool:
+	var d: Dictionary = Data.ENEMIES[foe]
+	var air: bool = d.get("flying", false)
+	match kind:
+		"archer":
+			return air or d.mres >= 0.5
+		"barracks":
+			return not air and (d.spd >= 60.0 or d.has("ward"))
+		"mage":
+			return d.armor >= 0.4 or d.has("dodge")
+		"artillery":
+			return not air and (d.has("ward") or (d.hp <= 40.0 and d.armor < 0.4) or d.has("split"))
+		"poison":
+			return d.has("regen") or d.has("heal") or (not air and d.hp >= 250.0 and not d.get("boss", false))
+		"spike":
+			return d.has("dig") or d.has("split") or (not air and d.has("summon") and not d.get("boss", false)) or (not air and d.spd >= 55.0 and d.hp <= 100.0 and not d.has("dodge"))
+		"kite":
+			return air
+	return false
+
+
+## Loại quái này đáng lo chừng nào: vừa đông vừa trâu thì càng đáng lo.
+static func _threat(foe: String, n: int) -> float:
+	return sqrt(maxf(n, 1.0) * minf(Data.ENEMIES[foe].hp, 600.0))
+
+
+## Bộ nhà nên mang vào màn m: nhà nào khắc được nhiều quái của màn thì lấy trước.
+static func advise(m: Dictionary) -> Array:
+	var foe := foes(m)
+	var all := 0.0
+	for e in foe:
+		all += _threat(e, foe[e])
+	var score := {}
+	for k in m.towers:
+		score[k] = {"archer": 0.4, "barracks": 0.5, "mage": 0.42, "artillery": 0.2, "drum": 0.1, "poison": 0.08}.get(k, 0.0)
+		for e in foe:
+			if counters(k, e):
+				score[k] += _threat(e, foe[e]) / all
+		if k == "kite":   # chỉ đáng mang khi quái bay kéo tới cả đàn
+			for e in foe:
+				if Data.ENEMIES[e].get("flying", false):
+					score[k] += foe[e] / 75.0
+	var out: Array = m.towers.duplicate()
+	out.sort_custom(func(a, b): return score[a] > score[b])
+	out = out.slice(0, Data.MAX_HOUSES)
+	return m.towers.filter(func(k): return out.has(k))
+
+
+## Bộ đồ hợp lệ cho màn m từ bộ người chơi từng chọn; chưa chọn bao giờ hoặc thứ đó không còn dùng được thì lấy bộ gợi ý.
+static func kit(m: Dictionary, was = null) -> Dictionary:
+	var can := spells_in(m)
+	var out := {"towers": advise(m), "spells": can.slice(0, Data.MAX_SPELLS)}
+	if was is Dictionary:
+		for q in [["towers", m.towers, Data.MAX_HOUSES], ["spells", can, Data.MAX_SPELLS]]:
+			var got = was.get(q[0])
+			if got is Array:
+				var ok: Array = q[1].filter(func(k): return got.has(k)).slice(0, q[2])
+				if not ok.is_empty():
+					out[q[0]] = ok
+	return out
 
 
 static func _v(q) -> Vector2:
@@ -119,6 +203,8 @@ static func _from_json(q: Dictionary) -> Dictionary:
 		return o))
 	if q.has("night"):
 		m.night = true
+	if q.has("graves"):
+		m.graves = {"at": q.graves.at.map(_v), "waves": q.graves.waves.map(func(w): return int(w)), "who": q.graves.who}
 	if q.has("gap"):
 		m.gap = float(q.gap)
 	if q.has("lives"):

@@ -321,6 +321,16 @@ func poison_splash(p: Vector2, up: float, size: float) -> void:
 	_add("glow", o, Vector3.ZERO, 0.42 * size, 0.18, Color(0.62, 1.0, 0.30, 0.6), 0.0, 0.5)
 
 
+## Gió Bấc: những vệt gió trắng lùa ngang và tuyết bay trong vòng.
+func gale(p: Vector2, R: float) -> void:
+	if _layers.is_empty():
+		return
+	for i in 46:
+		var o := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * R
+		_put("soft" if i % 3 else "glow", true, game.view.at(p + o, rng.randf_range(0.2, 1.2)), Vector3(rng.randf_range(2.2, 3.8), rng.randf_range(-0.3, 0.2), rng.randf_range(-0.5, 0.5)),
+			rng.randf_range(0.10, 0.22), rng.randf_range(0.6, 1.3), Color(0.88, 0.96, 1.0, 0.55), 0.0, 0.7, 0.0)
+
+
 ## Khói độc lượn sát mặt đường.
 func fume(p: Vector2, R: float) -> void:
 	var d := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 0.85

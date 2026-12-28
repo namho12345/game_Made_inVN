@@ -8,6 +8,7 @@ uniform float ice = 0.0;
 #ifdef RICH
 uniform vec3 sky : source_color = vec3(0.75, 0.88, 0.93);
 uniform vec3 sun : source_color = vec3(1.0, 0.93, 0.77);
+#include "lamp.gdshaderinc"
 #endif
 uniform float lava = 0.0;
 varying vec3 wpos;
@@ -49,6 +50,8 @@ void fragment() {
 		// nắng lấp lánh trên ngọn sóng
 		float gl = max(dot(wn, normalize(vec3(-0.20, 0.93, 0.13))), 0.0);
 		c += sun * (pow(gl, 900.0) * 1.1 + pow(gl, 60.0) * 0.03) * wet;
+		// đèn trên bờ soi xuống nước: vệt sáng rung theo sóng
+		if (lamps > 0.0) c = c * mix(vec3(0.34, 0.40, 0.56), vec3(0.62, 0.68, 0.82), ice) + texture(lamp_map, lamp_uv(wpos) + wn.xz * 0.02 - vec2(0.0, 0.015)).rgb * lamps * (c * 1.6 + 0.45 * smoothstep(0.35, 1.1, h0));
 	}
 #endif
 	if (ice > 0.5) c = mix(c, vec3(0.93, 0.97, 1.0), smoothstep(0.06, 0.0, abs(a - 0.5)) * 0.8);

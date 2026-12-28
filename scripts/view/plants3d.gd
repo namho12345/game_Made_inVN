@@ -266,6 +266,56 @@ static func tuft(k: Kit, base: Color, flower := Color(0, 0, 0, 0)) -> void:
 			k.ball(p + Vector3(0, 0.01, 0), Vector3.ONE * 0.014, Color("#f0c04a"), 5)
 
 
+## Hoa dại không kèm cỏ, đi với cỏ từng lá.
+static func bloom(k: Kit, base: Color, flower: Color) -> void:
+	for i in 4:
+		var p := Vector3(k.rnd(-0.11, 0.11), k.rnd(0.12, 0.2), k.rnd(-0.11, 0.11))
+		k.rod(Vector3(p.x * 0.6, 0, p.z * 0.6), p, 0.006, 0.005, base, 3)
+		for z in 5:
+			var a := TAU * z / 5.0
+			k.ball(p + Vector3(cos(a) * 0.024, 0, sin(a) * 0.024), Vector3(0.02, 0.011, 0.02), k.jit(flower, 0.06), 5)
+		k.ball(p + Vector3(0, 0.01, 0), Vector3.ONE * 0.014, Color("#f0c04a"), 5)
+
+
+static var _blades: ArrayMesh
+
+## Một bụi cỏ gồm 11 lá cong, mỗi lá 3 tam giác. Màu do blade.gdshader lấy từ mặt đất.
+static func blades() -> ArrayMesh:
+	if _blades != null:
+		return _blades
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var v := PackedVector3Array()
+	var nm := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var ix := PackedInt32Array()
+	for i in 11:
+		var a := i * 2.39996 + rng.randf_range(-0.4, 0.4)
+		var out := Vector3(cos(a), 0, sin(a))
+		var side := Vector3(-out.z, 0, out.x).rotated(Vector3.UP, rng.randf_range(-0.7, 0.7)) * rng.randf_range(0.011, 0.016)
+		var from := out * sqrt((i + 0.5) / 11.0) * 0.15
+		var h := rng.randf_range(0.12, 0.23)
+		var lean := rng.randf_range(0.05, 0.13)
+		var mid := from + out * lean * 0.35 + Vector3(0, h * 0.62, 0)
+		var top := from + out * lean + Vector3(0, h, 0)
+		var b := v.size()
+		v.append_array([from - side, from + side, mid - side * 0.72, mid + side * 0.72, top])
+		var r := rng.randf()
+		for t in [0.0, 0.0, 0.6, 0.6, 1.0]:
+			uv.append(Vector2(t, r))
+			nm.append(out)
+		ix.append_array([b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = nm
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = ix
+	_blades = ArrayMesh.new()
+	_blades.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return _blades
+
+
 static func rice(k: Kit) -> void:
 	for i in 3:
 		var a := PI * i / 3.0 + k.rnd(-0.2, 0.2)

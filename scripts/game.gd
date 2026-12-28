@@ -9,6 +9,7 @@ const Waves = preload("res://scripts/waves.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const GamePath = preload("res://scripts/path_data.gd")
+const Arts = preload("res://scripts/arts.gd")
 const Tower = preload("res://scripts/tower.gd")
 const Enemy = preload("res://scripts/enemy.gd")
 const Unit = preload("res://scripts/unit.gd")
@@ -39,6 +40,9 @@ const HARD_GOLD := 0.9
 const ENDLESS_HP := 1.08
 ## Mở lại ván đang đánh dở thì cho nhìn lại thế trận từng này giây rồi quái mới đi tiếp.
 const READY := 3.0
+## Mồ hoang ở màn đêm: trâu chừng nào thì vỡ (một lần thiên thạch là vỡ), vỡ thì được bao nhiêu vàng,
+## gọi đợt rồi mấy giây sau mới có con đầu tiên chui lên, và mỗi con hạ được cho mấy vàng.
+const GRAVE := {"hp": 160.0, "gold": 25, "wait": 6.0, "pay": 2}
 
 ## "menu" | "levels" | "heroes" | "play"
 var screen := "menu"
@@ -74,6 +78,12 @@ var units: Array = []
 var projectiles: Array = []
 ## Đám khói độc trên đường: {p, R, t (còn mấy giây), T, dps, sec, by}
 var clouds: Array = []
+## Ụ chông, hố chông, vũng dầu nằm trên đường: {k ("spike" · "venom" · "oil"), p, R, t (còn mấy giây), T, tick, dmg, slow, burn, dps, sec, by, src}
+var traps: Array = []
+## Bộ nhà và chiêu mang vào ván này: {"towers", "spells"}. Rỗng: không giới hạn nhà, chiêu thì hai cái đầu.
+var kit := {}
+## Tù Và còn vang mấy giây.
+var horn_t := 0.0
 var spawn_queue: Array = []
 var _summoned: Array = []
 var t := 0.0
@@ -84,11 +94,10 @@ var menu: Dictionary = {}
 var hero_sel = null
 ## Mạng đường cho tướng đi (road.gd).
 var road
-## "" | "meteor" | "reinf" | "skill" (chiêu của `caster`, đang chờ bấm chỗ thả)
+## Chiêu đang chờ bấm chỗ thả (khóa trong Data.ABIL), "" nếu không có.
 var ability := ""
-var caster = null
 var rally_tower = null
-var cd := {"meteor": 0.0, "reinf": 0.0}
+var cd := _no_wait()
 var speed := 1
 var paused := false
 var over := false
@@ -109,6 +118,8 @@ var banner := {}
 var pools: Array = []
 ## Số giây tới lần núi lửa phun kế tiếp.
 var erupt_t := 0.0
+## Mồ hoang của màn đêm: {"p", "hp", "path", "d"}; hp <= 0 là đã vỡ.
+var graves: Array = []
 ## Hai tướng của ván này.
 var heroes: Array = []
 ## Chuột trên khung giao diện và điểm tương ứng trên mặt đất.
@@ -434,6 +445,7 @@ func resume_level() -> void:
 	save.last_level = idx
 	save.store()
 	mode = q.mode
+	kit = q.get("kit", {})
 	screen = "play"
 	await load_level(idx)
 	Keep.unpack(self, q)
@@ -486,6 +498,7 @@ func _clear_entities() -> void:
 	projectiles.clear()
 	pools.clear()
 	clouds.clear()
+	traps.clear()
 	spawn_queue.clear()
 	_summoned.clear()
 	speech.clear()
@@ -501,6 +514,9 @@ func new_game() -> void:
 	if mode == "endless":   # bản riêng để thêm đợt, không đụng vào dữ liệu gốc của màn
 		map = map.duplicate()
 		map.waves = map.waves.duplicate()
+	if not kit.is_empty():
+		map = map.duplicate()
+		map.towers = Levels.kit(map, kit).towers
 	old_best = save.best_of(level)
 	gold = int(map.gold * (HARD_GOLD if mode == "hard" else 1.0)) if not save.rich else 9999
 	lives = map.lives
@@ -511,9 +527,9 @@ func new_game() -> void:
 	menu = {}
 	hero_sel = null
 	ability = ""
-	caster = null
 	rally_tower = null
-	cd = {"meteor": 0.0, "reinf": 0.0}
+	horn_t = 0.0
+	cd = _no_wait()
 	paused = false
 	over = false
 	win = false
@@ -523,6 +539,7 @@ func new_game() -> void:
 	notice = {}
 	banner = {}
 	erupt_t = map.erupt.every * 0.6 if map.has("erupt") else 0.0
+	graves = map.graves.at.map(_dig) if map.has("graves") else []
 	view.flood = false
 	_end_t = 0.0
 	_ready_t = 0.0
@@ -537,6 +554,13 @@ func new_game() -> void:
 		heroes.append(h)
 		add_unit(h)
 	guide.reset()
+
+
+static func _no_wait() -> Dictionary:
+	var out := {}
+	for k in Data.ABIL:
+		out[k] = 0.0
+	return out
 
 
 static func alive(o) -> bool:
@@ -610,6 +634,7 @@ func start_wave() -> void:
 			spawn_queue.append({"t": t + g.d + k * g.i, "type": g.t, "wave": wave, "path": turn.get(lane, lane)})
 	spawn_queue.sort_custom(func(a, b): return a.t < b.t)
 	_pick_elites()
+	_open_graves()
 	wave += 1
 	if mode == "endless":
 		_extend_waves()
@@ -649,6 +674,25 @@ func detour(idx: int) -> Dictionary:
 	return {map.flood.lane: map.flood.to}
 
 
+## Các chiêu mang theo ván này.
+func spells() -> Array:
+	return kit.get("spells", ["meteor", "reinf"])
+
+
+## Tù Và đang vang thì trụ, tướng, lính đánh nhanh thêm bao nhiêu phần.
+func horn() -> float:
+	return Data.ABIL.horn.val if horn_t > 0.0 else 0.0
+
+
+## Hồi máu cho quân, có số nổi lên.
+func mend(u, amount: float) -> void:
+	var more := minf(amount, u.max_hp - u.hp)
+	if more < 1.0:
+		return
+	u.hp += more
+	fx.text(u.position, "+%d" % more, Color("#8dff8d"), 1.2)
+
+
 ## Đổi mực nước khi gọi đợt mới.
 func _set_tide() -> void:
 	var up := not detour(wave).is_empty()
@@ -662,6 +706,64 @@ func _set_tide() -> void:
 ## Điểm p có đang nằm dưới nước dâng không (quái lội qua thì chậm lại).
 func in_flood(p: Vector2) -> bool:
 	return view.flood and map.has("ford") and Geometry2D.get_closest_point_to_segment(p, map.ford[0], map.ford[1]).distance_to(p) < 36.0
+
+
+## Mồ ở p: quái chui lên chỗ đường gần nó nhất.
+func _dig(p: Vector2) -> Dictionary:
+	var n := near_path(p)
+	return {"p": p, "hp": GRAVE.hp, "path": n.path, "d": n.d}
+
+
+## Mấy mồ sẽ mở ở đợt idx (tính từ 0). Vô tận hết đợt có sẵn thì cứ ba đợt mở một lần.
+func graves_open(idx: int) -> int:
+	if not map.has("graves"):
+		return 0
+	if not map.graves.waves.has(idx + 1) and (idx < Levels.get_level(level).waves.size() or idx % 3 != 2):
+		return 0
+	return graves.reduce(func(n, g): return n + int(g.hp > 0.0), 0)
+
+
+func _open_graves() -> void:
+	if graves_open(wave) == 0:
+		return
+	for i in graves.size():
+		if graves[i].hp > 0.0:
+			for k in map.graves.who.size():
+				spawn_queue.append({"t": t + GRAVE.wait + i * 0.7 + k * 1.3, "type": map.graves.who[k], "wave": wave, "path": graves[i].path, "grave": i})
+	spawn_queue.sort_custom(func(a, b): return a.t < b.t)
+	notice = {"text": Lang.t("Mồ hoang sắp mở, ném thiên thạch để phá"), "life": 5.0}
+	sfx.play("summon", 0.0, 0.0)
+
+
+## Quái vừa chui khỏi mồ: đứng ở mép đường phía có mồ. Hạ được thì ít vàng thôi.
+func _rise(e, g: Dictionary) -> void:
+	e.d = g.d
+	e.gold = GRAVE.pay
+	e.off = 16.0
+	e._place()
+	var there: float = e.position.distance_to(g.p)
+	e.off = -16.0
+	e._place()
+	if there < e.position.distance_to(g.p):
+		e.off = 16.0
+		e._place()
+	fx.smoke(e.position, 0.9)
+	sfx.play("summon", 0.4, 0.1, -4.0)
+
+
+## Đạn nổ gần mồ thì mồ nứt dần rồi vỡ.
+func _crack(p: Vector2, R: float, dmg: float) -> void:
+	for g in graves:
+		if g.hp <= 0.0 or p.distance_to(g.p) > R + 12.0:
+			continue
+		g.hp -= dmg
+		fx.debris(g.p, false, 5)
+		if g.hp <= 0.0:
+			gold += GRAVE.gold
+			fx.debris(g.p, false, 22)
+			fx.smoke(g.p, 1.4)
+			fx.text(g.p, Lang.t("+%d vàng") % GRAVE.gold, Color("#ffd84a"), 0.9)
+			sfx.play("coin", 0.0, 0.05)
 
 
 ## Núi lửa: định kỳ ném đá xuống các ngả đường, chỗ rơi hiện vòng đỏ báo trước.
@@ -822,6 +924,25 @@ func upgrade(tw, branch := -1) -> void:
 	say(tw.kind + "_upgrade", tw)
 
 
+## Mua hoặc nâng chiêu thứ i của trụ (xem arts.gd), chỉ khi trụ đã rẽ nhánh cuối.
+func learn(tw, i: int) -> void:
+	var r: int = tw.arts[i]
+	if tw.branch < 0 or r >= Arts.MAX:
+		return
+	var a: Dictionary = Arts.of(tw.kind)[i]
+	var c := price(tw.kind, a.cost[r])
+	if gold < c:
+		return
+	gold -= c
+	tw.spent += c
+	tw.arts[i] = r + 1
+	if r == 0:
+		tw.art_cd[i] = 1.0
+	fx.burst(tw.position, Color("#ffe07a"), 16, 120.0, 1.2)
+	fx.ring(tw.position, 46.0, Color("#ffe07a"), 0.5)
+	sfx.play("upgrade", 0.1, 0.0)
+
+
 ## Giá sau khi giảm nhờ nâng trụ.
 func price(kind: String, base: int) -> int:
 	return roundi(base * (1.0 - save.perk(kind, "cost")))
@@ -907,6 +1028,13 @@ func fire(tw, tg: Array) -> void:
 					"dps": tw.venom(), "sec": tw.stat("sec"), "spread": int(tw.stat("spread", 0)), "by": tw})
 		"drum":
 			_beat(tw, tg)
+		"spike":
+			sfx.play("swing", 0.06, 0.12, -5.0)
+			projectiles.append(tw.caltrop(e.position if e.is_stopped() else e.path.pos_at(e.d + e.speed() * 1.1)))
+		"kite":
+			sfx.play("arrow", 0.06, 0.12, -5.0)
+			projectiles.append({"k": "gust", "p": tw.position, "lp": e.position, "h0": 2.7, "h1": e.up(), "tgt": e, "spd": 430.0, "dmg": tw.roll(), "dtype": dtype, "gone": 0.0, "k01": 0.0,
+				"air": tw.stat("air"), "R": tw.stat("splash"), "slow": tw.stat("slow"), "slow_t": tw.stat("slow_t")})
 
 
 ## Một hồi trống: sóng trống làm đau mọi quái trong tầm, Trống Đồng còn làm chậm và làm choáng.
@@ -979,6 +1107,33 @@ func _update_clouds(dt: float) -> void:
 				e.poison(c.dps, c.sec, by, 0, c.src)
 
 
+## Chông và vũng dầu: nửa giây một lần, con nào giẫm lên thì đau. Chông đâm cả con đang chui đất, dầu thì không; quái bay không giẫm phải.
+func _update_traps(dt: float) -> void:
+	for i in range(traps.size() - 1, -1, -1):
+		var c: Dictionary = traps[i]
+		c.t -= dt
+		c.tick -= dt
+		if c.t <= 0.0:
+			traps.remove_at(i)
+			continue
+		if c.tick > 0.0:
+			continue
+		c.tick = 0.5
+		var r2: float = c.R * c.R
+		var by = c.by if is_instance_valid(c.by) else null
+		for e in enemies:
+			if e.dead or e.flying or e.d <= 0.0 or e.position.distance_squared_to(c.p) > r2:
+				continue
+			if c.slow > 0.0 and (e.slow_t <= 0.0 or e.slow_k <= c.slow):
+				e.slow(c.slow, 0.6)
+			if c.get("burn", 0.0) > 0.0:
+				e.burn(c.burn, 1.2, c.src)
+			if c.get("dps", 0.0) > 0.0:
+				e.poison(c.dps, c.sec, by, 0, c.src)
+			if c.dmg[1] > 0.0:
+				e.hurt(randf_range(c.dmg[0], c.dmg[1]), "phys", 0.3, {"cause": "arrow", "from": c.p, "by": c.src, "deep": true})
+
+
 ## Sét đánh ngay lập tức rồi lan sang quái đứng gần, mỗi lần nhảy yếu đi.
 func _lightning(tw, first) -> void:
 	sfx.play("zap", 0.06, 0.08, -2.0)
@@ -1015,8 +1170,11 @@ func explode(p: Vector2, q: Dictionary) -> void:
 	var inner2 := R2 * 0.16
 	var by = q.get("src", q.get("by", q.k))
 	var is_lava: bool = q.k == "lava"
+	var sky: bool = q.k == "meteor"   # thiên thạch trúng hết mọi con trong vòng, sát thương như nhau
+	if sky:
+		_strike_all(q)
 	for e in enemies:
-		if e.dead or e.flying or (is_lava and e.def.get("fireproof", false)):
+		if sky or e.dead or e.flying or (is_lava and e.def.get("fireproof", false)):
 			continue
 		var dd2: float = p.distance_squared_to(e.position)
 		if dd2 <= R2:
@@ -1026,41 +1184,67 @@ func explode(p: Vector2, q: Dictionary) -> void:
 					e.burn(q.burn, 4.0, by)
 				if q.get("stun", 0.0) > 0.0:
 					e.stun(q.stun)
-	if is_lava:
+	if not is_lava:
+		_crack(q.hub if sky else p, q.wide if sky else R, q.dmg * (1.2 if sky else 1.0))
+	else:
 		for u in units:
 			if not u.dead and p.distance_squared_to(u.position) <= R2:
 				u.hurt(map.erupt.ally, null, {"cause": "blast", "from": p, "heavy": true})
 	var hot: bool = q.k != "shell"
-	fx.explosion(p, R, hot)
+	fx.explosion(p, R * (0.8 if sky else 1.0), hot)
 	sfx.play("meteor_boom" if q.k == "meteor" or q.k == "lava" else "boom", 0.08 if q.k == "meteor" else 0.12)
-	shake = maxf(shake, {"meteor": 7.0, "lava": 6.0, "ball": 4.5}.get(q.k, 2.5))
+	shake = maxf(shake, {"meteor": 7.0, "lava": 6.0, "ball": 4.5, "slab": 5.5}.get(q.k, 2.5))
 
 
+## Mọi con trong vòng tròn người chơi đã khoanh: đi bộ, bay, chui đất đều trúng như nhau.
+func _strike_all(q: Dictionary) -> void:
+	var r2: float = q.wide * q.wide
+	for e in enemies:
+		if not e.dead and e.d > -10.0 and e.position.distance_squared_to(q.hub) <= r2:
+			e.hurt(q.dmg, q.dtype, 0.0, {"cause": "blast", "from": q.to, "heavy": true, "by": "meteor", "deep": true})
+
+
+## Dùng chiêu chung. p: chỗ thả, chiêu nào không cần chọn chỗ thì bỏ qua.
 func cast_ability(id: String, p: Vector2) -> void:
-	if id == "skill":
-		if caster != null:
-			caster.cast(p)
-		return
 	if cd[id] > 0.0:
 		return
-	cd[id] = Data.ABIL[id].cd
+	var a: Dictionary = Data.ABIL[id]
+	cd[id] = a.cd
 	stats.spells += 1
-	sfx.play("meteor_fall" if id == "meteor" else "march", 0.3, 0.02)
-	if id == "meteor":
-		for i in 3:
-			var off := Vector2.ZERO
-			if i > 0:
-				off = Vector2.from_angle(randf() * TAU) * randf_range(15.0, 35.0)
-			projectiles.append({"k": "meteor", "to": p + off, "t": -i * 0.25, "T": 0.7,
-				"dmg": randi_range(55, 80) + wave * 5, "R": 58.0, "dtype": "true"})
-	else:
-		for i in 2:
-			var u = Unit.new()
-			u.setup_reinf(self, p + Vector2(-13.0 if i == 0 else 13.0, 0))
-			add_unit(u)
-			if i == 0:
-				say("reinf", u)
-			fx.smoke(u.home, 0.8)
+	sfx.play({"meteor": "meteor_fall", "reinf": "march", "horn": "horn", "herbs": "heal", "gale": "ice"}[id], 0.3, 0.02)
+	match id:
+		"meteor":
+			for i in 3:
+				var off := Vector2.ZERO
+				if i > 0:
+					off = Vector2.from_angle(randf() * TAU) * randf_range(22.0, 42.0)
+				projectiles.append({"k": "meteor", "to": p + off, "hub": p, "wide": a.r, "t": -i * 0.25, "T": 0.7,
+					"dmg": randi_range(48, 68) + wave * 5, "R": 58.0, "dtype": "true"})
+		"reinf":
+			for i in 2:
+				var u = Unit.new()
+				u.setup_reinf(self, p + Vector2(-13.0 if i == 0 else 13.0, 0))
+				add_unit(u)
+				if i == 0:
+					say("reinf", u)
+				fx.smoke(u.home, 0.8)
+		"horn":
+			horn_t = a.sec
+			for q in towers + units:
+				if not (q is Unit and q.dead):
+					fx.ring(q.position, 40.0 if q is Tower else 22.0, Color("#ffcf5a"), 0.7)
+		"herbs":
+			fx.ring(p, a.r, Color("#8dff8d"), 0.8)
+			for u in units:
+				if not u.dead and u.position.distance_to(p) <= a.r + u.r:
+					mend(u, u.max_hp * a.val)
+					fx.burst(u.position, Color("#a8f090"), 10, 60.0, 0.7)
+		"gale":
+			fx.ring(p, a.r, Color("#d6f0ff"), 0.8)
+			fx.gale(p, a.r)
+			for e in enemies:
+				if not e.dead and e.d > -10.0 and e.position.distance_to(p) <= a.r:
+					e.slow(a.val, a.sec)
 
 
 # ---------------------------------------------------------------- vòng lặp
@@ -1145,12 +1329,17 @@ func star_lives(n: int) -> int:
 func step(dt: float) -> void:
 	t += dt
 	shake = maxf(0.0, shake - dt * 30.0)
+	horn_t = maxf(0.0, horn_t - dt)
 	for k in cd:
 		cd[k] = maxf(0.0, cd[k] - dt)
 
 	while not spawn_queue.is_empty() and spawn_queue[0].t <= t:
 		var s: Dictionary = spawn_queue.pop_front()
+		if s.has("grave") and graves[s.grave].hp <= 0.0:   # mồ vỡ trước khi nó kịp chui lên
+			continue
 		var e = spawn_enemy(s.type, s.wave, s.path)
+		if s.has("grave"):
+			_rise(e, graves[s.grave])
 		if s.get("elite", false):
 			e.promote()
 			if s.wave == Waves.ELITE_FROM:
@@ -1200,6 +1389,7 @@ func step(dt: float) -> void:
 		stats.sign_shots(projectiles, shots, tw)
 	_update_projectiles(dt)
 	_update_clouds(dt)
+	_update_traps(dt)
 	fx.update(dt)
 
 	if countdown == -3.0 and spawn_queue.is_empty() and enemies.is_empty() and _summoned.is_empty() and lives > 0 and not win:
@@ -1246,6 +1436,11 @@ func _update_projectiles(dt: float) -> void:
 					_rain_hit(p)
 				elif p.k == "rock" or p.k == "venom":
 					Rage.land(self, p)
+				elif p.has("trap"):
+					traps.append({"k": p.trap.k, "p": p.to, "R": p.trap.R, "t": p.trap.life, "T": p.trap.life, "tick": 0.0, "dmg": p.trap.dmg, "slow": p.trap.slow, "burn": p.trap.get("burn", 0.0),
+						"dps": p.trap.get("dps", 0.0), "sec": p.trap.get("sec", 0.0), "by": p.by, "src": p.get("src", stats.of(p.by))})
+					fx.dust(p.to, 5, 16.0)
+					sfx.play("hit_flesh" if p.trap.k != "oil" else "poof", 0.1, 0.1, -9.0)
 				elif p.k == "pot":
 					clouds.append({"p": p.to, "R": p.R, "t": p.life, "T": p.life, "dps": p.dps, "sec": p.sec, "by": p.by, "src": p.get("src")})
 					fx.poison_splash(p.to, 0.1, 1.6)
@@ -1278,6 +1473,11 @@ func _hit(p: Dictionary, e) -> void:
 			e.poison(p.dps, p.sec, p.by if is_instance_valid(p.by) else null, p.spread, src)
 		return
 	var how := {"cause": "magic" if p.k == "bolt" else "arrow", "from": p.p, "heavy": p.k == "heavy", "by": src}
+	if p.k == "gust":
+		_slice(p, e, how)
+		return
+	if alive(e) and p.get("burn", 0.0) > 0.0:
+		e.burn(p.burn, 4.0, src)
 	if alive(e):
 		var by = p.get("by")
 		if by != null and is_instance_valid(by):
@@ -1298,6 +1498,22 @@ func _hit(p: Dictionary, e) -> void:
 		for q in enemies:
 			if not q.dead and q != e and q.position.distance_squared_to(p.lp) < HEAVY_R2:
 				q.hurt(p.dmg * 0.5, p.dtype, p.pierce, how)
+
+
+## Diều bổ xuống: quái bay chịu nặng hơn. Có vùng lan thì cả bầy quanh đó dính nửa đòn, diều sáo còn làm chậm.
+func _slice(p: Dictionary, e, how: Dictionary) -> void:
+	fx.burst(p.lp, Color("#ffe6b0"), 7, 90.0, p.h1)
+	sfx.play("hit_flesh", 0.05, 0.12, -6.0)
+	var hit := [e] if alive(e) else []
+	if p.R > 0.0:
+		fx.ring(p.lp, p.R, Color("#ffe6b0") if p.slow <= 0.0 else Color("#cfe4ff"), 0.35)
+		for q in enemies:
+			if not q.dead and q != e and q.d > 0.0 and q.position.distance_squared_to(p.lp) <= p.R * p.R:
+				hit.append(q)
+	for q in hit:
+		q.hurt(p.dmg * (1.0 if q == e else 0.65) * (p.air if q.flying else 1.0), p.dtype, 0.15, how)
+		if p.slow > 0.0 and not q.dead:
+			q.slow(p.slow, p.slow_t)
 
 
 ## Tia phép của Bạch Vân nảy sang con quái gần nhất chưa trúng.
@@ -1324,10 +1540,10 @@ func _rain_hit(p: Dictionary) -> void:
 	var r2: float = p.R * p.R
 	for e in enemies:
 		if not e.dead and e.d > 0.0 and e.position.distance_squared_to(p.to) <= r2:
-			if is_instance_valid(p.by):
+			if is_instance_valid(p.by) and p.by is Unit:
 				p.by.strike(e, p.dmg, p.dtype, p.pierce, {"cause": "arrow"})
 			else:
-				e.hurt(p.dmg, p.dtype, p.pierce, {"cause": "arrow"})
+				e.hurt(p.dmg, p.dtype, p.pierce, {"cause": "arrow", "by": p.get("src")})
 
 
 ## Vị trí 3D (mét) của đạn bay vòng cung.
@@ -1458,10 +1674,16 @@ func cancel_modes() -> void:
 ## Tâm vòng nút: bám theo tháp nhưng luôn chừa đủ chỗ cho mọi nút trong khung hình.
 func menu_center() -> Vector2:
 	var c: Vector2 = scr(menu.p, 0.45)
-	var x := clampf(c.x, edge.position.x + 96.0 * ui, edge.end.x - 96.0 * ui)
+	var more := _ring_r() - 74.0 if menu.kind == "build" else 0.0
+	var x := clampf(c.x, edge.position.x + (100.0 + more) * ui, edge.end.x - (100.0 + more) * ui)
 	if menu.kind == "build":
-		return Vector2(x, clampf(c.y, 144.0 * ui, Data.H - 110.0 * ui))
+		return Vector2(x, clampf(c.y, (150.0 + more) * ui, Data.H - (118.0 + more) * ui))
 	return Vector2(x, clampf(c.y, 132.0 * ui, Data.H - 104.0 * ui))
+
+
+## Bán kính vòng nút xây.
+func _ring_r() -> float:
+	return 74.0 if map.towers.size() <= 6 else 90.0
 
 
 func menu_buttons() -> Array:
@@ -1470,21 +1692,27 @@ func menu_buttons() -> Array:
 	var c := menu_center()
 	var B := []
 	if menu.kind == "build":
-		# sáu nút quanh ô đất: hai cột bốn trụ đầu, trống ở trên, lò độc ở dưới
-		var offs := [Vector2(-62, -33), Vector2(62, -33), Vector2(-62, 41), Vector2(62, 41), Vector2(0, -68), Vector2(0, 74)]
-		var kinds: Array = Levels.ALL_TOWERS
+		var kinds: Array = map.towers   # các nhà mang theo, xếp đều quanh ô đất
+		var n := kinds.size()
+		var far := _ring_r()
+		var first := PI if n == 2 else (-PI * 0.75 if n == 4 else -PI / 2.0)
 		var slot: Dictionary = menu.slot
 		for i in kinds.size():
 			var k: String = kinds[i]
 			var d: Dictionary = Data.TOWERS[k]
 			var cost := price(k, d.cost[0])
-			var allowed: bool = map.towers.has(k)
-			B.append({"p": c + offs[i] * ui, "icon": k, "look": 0, "cost": cost, "ok": gold >= cost and allowed, "banned": not allowed,
-				"title": Lang.t(d.name), "info": Lang.t(d.desc), "lock": "" if allowed else lock_text(k), "act": build.bind(slot, k)})
+			B.append({"p": c + Vector2.from_angle(first + TAU * i / n) * far * ui, "icon": k, "look": 0, "cost": cost, "ok": gold >= cost,
+				"title": Lang.t(d.name), "info": Lang.t(d.desc), "act": build.bind(slot, k)})
 	else:
 		var tw = menu.tw
-		if tw.branch >= 0:
-			pass
+		if tw.branch >= 0:   # hết cấp rồi thì mua chiêu, trụ tự dùng
+			for i in 3:
+				var a: Dictionary = Arts.of(tw.kind)[i]
+				var r: int = tw.arts[i]
+				var top: bool = r >= Arts.MAX
+				var cost := price(tw.kind, a.cost[mini(r, Arts.MAX - 1)])
+				B.append({"p": c + [Vector2(-64, -38), Vector2(0, -74), Vector2(64, -38)][i] * ui, "icon": "art_" + a.id, "rank": r, "cost": cost if not top else -1, "ok": gold >= cost and not top, "full": top,
+					"title": Lang.t(a.name) + (Lang.t(" bậc %d") % (r if top else r + 1)), "info": Arts.info(a, r + 1), "act": learn.bind(tw, i)})
 		elif tw.level < 2:
 			var cost := price(tw.kind, tw.def.cost[tw.level + 1])
 			B.append({"p": c + Vector2(0, -66) * ui, "icon": "up", "cost": cost, "ok": gold >= cost,
@@ -1499,17 +1727,12 @@ func menu_buttons() -> Array:
 		B.append({"p": c + Vector2(0, 62) * ui, "icon": "sell", "cost": v, "ok": true,
 			"title": Lang.t("Bán"), "info": Lang.t("+%d vàng") % v, "act": sell.bind(tw)})
 		if tw.kind == "barracks":
-			B.append({"p": c + Vector2(-66, 14) * ui, "icon": "rally", "cost": -1, "ok": true,
+			B.append({"p": c + Vector2(-66, 24) * ui, "icon": "rally", "cost": -1, "ok": true,
 				"title": Lang.t("Dời lính"), "info": Lang.t("Chọn chỗ đứng mới"), "act": _begin_rally.bind(tw)})
 		elif tw.kind != "drum":
-			B.append({"p": c + Vector2(-66, 14) * ui, "icon": "aim", "aim": Tower.AIMS[tw.aim][0], "cost": -1, "ok": true, "keep": true,
+			B.append({"p": c + Vector2(-66, 24) * ui, "icon": "aim", "aim": Tower.AIMS[tw.aim][0], "cost": -1, "ok": true, "keep": true,
 				"title": Lang.t("Ưu tiên %s") % Lang.t(Tower.AIMS[tw.aim][1]), "info": Lang.t("Đổi sang %s") % Lang.t(Tower.AIMS[tw.next_aim()][1]), "act": _turn_aim.bind(tw)})
 	return B
-
-
-## Vì sao tháp này đang khoá: chưa chơi tới màn mở nó, hay riêng màn này không cho dùng.
-func lock_text(kind: String) -> String:
-	return Lang.t("Bị khóa ở màn này") if save.tower_open(kind) else Lang.t("Chưa mở khóa")
 
 
 func _gain_text(tw) -> String:
@@ -1572,16 +1795,16 @@ func on_wave(s: Vector2, w: Vector2) -> bool:
 	return s.distance_to(w) <= (maxf(36.0, 28.0 * ui) if touch else 26.0)
 
 
-## Hàng nút góc trái dưới, trái sang phải trùng với phím 1–6: mỗi tướng một nút chân dung và một nút chiêu, rồi hai phép chung.
+## Hàng nút góc trái dưới, trái sang phải trùng với phím 1–5: hai tướng (tự ra chiêu nên không có nút), rồi các chiêu mang theo.
 func action_buttons() -> Array:
 	var out := []
 	var x := 40.0
 	var y := 594.0
 	for h in heroes:
 		out.append({"id": "hero", "h": h, "p": low(Vector2(x, y))})
-		out.append({"id": "skill", "h": h, "p": low(Vector2(x + 58, y))})
-		x += 126.0
-	for id in ["meteor", "reinf"]:
+		x += 58.0
+	x += 14.0
+	for id in spells():
 		out.append({"id": id, "h": null, "p": low(Vector2(x, y))})
 		x += 58.0
 	return out
@@ -1602,16 +1825,15 @@ func press_action(b: Dictionary) -> void:
 	if b.id == "hero":
 		select_hero(b.h)
 		return
-	var ready: bool = b.h.can_cast() if b.id == "skill" else cd[b.id] <= 0.0
-	var again: bool = ability == b.id and caster == b.h
+	var ready: bool = cd[b.id] <= 0.0
+	var again: bool = ability == b.id
 	cancel_modes()
 	if not ready:
 		sfx.play("denied", 0.15, 0.0)
-	elif b.id == "skill" and b.h.hdef.skills[0].aim <= 0.0:
-		b.h.cast(b.h.position)
+	elif Data.ABIL[b.id].r <= 0.0:
+		cast_ability(b.id, Vector2.ZERO)
 	elif not again:
 		ability = b.id
-		caster = b.h
 		sfx.play("select")
 
 

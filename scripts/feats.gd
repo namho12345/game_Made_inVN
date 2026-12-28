@@ -27,7 +27,7 @@ const LIST := [
 	["awake", "Thắng màn trùm, không tướng nào ngất", 1, 0],
 	["forms", "Xây đủ các nhánh cuối của trụ", 0, 1],
 	["one", "Thắng màn 10 trở lên, chỉ xây 1 loại trụ", 1, 1],
-	["no_spell", "Thắng màn trùm, không dùng thiên thạch và dân quân", 1, 0],
+	["no_spell", "Thắng màn trùm, không dùng chiêu nào của mình", 1, 0],
 ]
 
 

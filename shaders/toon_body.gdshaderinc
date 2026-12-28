@@ -3,6 +3,9 @@
 #include "toon.gdshaderinc"
 #include "sway.gdshaderinc"
 #include "wind.gdshaderinc"
+#ifdef RICH
+#include "lamp.gdshaderinc"
+#endif
 uniform float wind = 0.0;
 uniform float glow = 0.0;
 uniform float pop = 0.0;               // nhân vật: sáng mép và tươi hơn cảnh vật để không chìm vào nền
@@ -46,6 +49,7 @@ void fragment() {
 #ifdef RICH
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5;
 	EMISSION += c * mix(vec3(0.15, 0.085, 0.03), vec3(0.0, 0.035, 0.085), up);
+	if (lamps > 0.0) EMISSION += c * lamp_light((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 #endif
 	// Ánh kim (UV.x do mesh_kit.gd đánh dấu): phản chiếu bầu trời giả thành một dải sáng và một đốm chói
 	if (UV.x > 0.01) {

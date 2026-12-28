@@ -6,7 +6,7 @@ const Data = preload("res://scripts/data.gd")
 
 const START_GOLD := [400, 500, 540, 560, 700]
 ## Máu quái nhân thêm theo bản đồ, và mỗi đợt sau trâu thêm bao nhiêu.
-const HP_MUL := [1.35, 1.2, 1.95, 1.7, 1.6]
+const HP_MUL := [1.35, 1.32, 2.1, 2.3, 1.9]
 const HP_STEP := [0.055, 0.06, 0.06, 0.06, 0.06]
 ## Thưởng vàng khi gọi mỗi đợt mới (từ đợt 2): gốc + bước × số đợt.
 const BONUS := [48, 10]

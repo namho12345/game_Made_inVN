@@ -6,6 +6,7 @@ extends SceneTree
 const Data = preload("res://scripts/data.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const Levels = preload("res://scripts/levels.gd")
+const Arts = preload("res://scripts/arts.gd")
 const TrailMap = preload("res://scripts/trail_map.gd")
 
 var game
@@ -60,6 +61,10 @@ func _process(_delta: float) -> bool:
 			_lose_run()
 		14:
 			_branches()
+			_kits()
+			_spells()
+			_traps()
+			_arts()
 			_drums()
 			_venom()
 			_hero_faint()
@@ -135,9 +140,12 @@ func _process(_delta: float) -> bool:
 			next[0].pressed.emit()
 			_check((game.menus.page == "intro") == fresh, "sang vùng mới thì hiện lời mở đầu, cùng vùng thì không")
 			if fresh:
+				_buttons("Đi tiếp")[0].pressed.emit()
+			if lv + 1 < Levels.count():
+				_check(game.menus.page == "kit" and _buttons("Vào trận").size() == 1, "trước khi vào màn kế phải được chọn nhà")
 				_buttons("Vào trận")[0].pressed.emit()
 		40:
-			_check(game.level == lv + 1 and game.screen == "play" if lv + 1 < Levels.count() else game.screen == "menu", "bấm nút sau khi thắng phải vào thẳng màn kế tiếp")
+			_check(game.level == lv + 1 and game.screen == "play" if lv + 1 < Levels.count() else game.screen == "menu", "chọn nhà xong phải vào đúng màn kế tiếp")
 			print("HUD_DRAWS=", game.hud.draw_count)
 			_check(errors.n == 0, "có %d lỗi script" % errors.n)
 			print("SMOKE_DONE map=%d fails=%d" % [lv, fails])
@@ -180,7 +188,7 @@ func _menus_fit() -> void:
 		_open(g.slots[i])
 		_check(not g.menu.is_empty() and g.menu.p == g.slots[i].p, "bấm ô %d phải mở đúng ô đó" % i)
 		var ring: Array = g.menu_buttons()
-		_check(ring.size() == Data.TOWERS.size(), "vòng nút xây phải đủ %d loại trụ" % Data.TOWERS.size())
+		_check(ring.size() == g.map.towers.size(), "vòng nút xây phải đủ %d loại nhà" % g.map.towers.size())
 		for a in ring:
 			for b in ring:
 				_check(a.icon == b.icon or a.p.distance_to(b.p) > 52.0, "nút %s và %s ở ô %d đè nhau" % [a.icon, b.icon, i])
@@ -212,6 +220,11 @@ func _full_run() -> void:
 		g.menu = {"kind": "tower", "tw": s.tower, "p": s.p}
 		_check(_press(kinds[i % nk], 3 + i % 2), "nút chọn nhánh")
 		_check(s.tower.branch == i % 2, "chọn nhánh ô %d" % i)
+		for a in Arts.of(s.tower.kind):
+			for r in Arts.MAX:
+				g.menu = {"kind": "tower", "tw": s.tower, "p": s.p}
+				_press("art_" + a.id)
+		_check(s.tower.arts == [Arts.MAX, Arts.MAX, Arts.MAX], "nút mua chiêu ô %d" % i)
 	var bt = g.slots[1].tower
 	g.menu = {"kind": "tower", "tw": bt, "p": bt.position}
 	_press("rally")
@@ -387,12 +400,7 @@ func _hero_skills() -> void:
 		g.countdown = -2.0
 		g.spawn_queue.append({"t": 1e9, "type": "goblin", "wave": 0, "path": 0})
 		var hp0: float = foes.reduce(func(a, e): return a + e.hp, 0.0)
-		var b: Dictionary = g.action_buttons()[1]
-		g.press_action(b)
-		if h.hdef.skills[0].aim > 0.0:
-			_check(g.ability == "skill", "%s phải chờ chọn chỗ thả chiêu" % id)
-			g.cast_ability("skill", foes[1].position)
-			g.ability = ""
+		h.cast(foes[1].position if h.hdef.skills[0].aim > 0.0 else h.position)
 		_check(h.skill_cd > 0.0, "chiêu của %s phải vào hồi" % id)
 		var seen := {}
 		for e in foes:
@@ -607,6 +615,7 @@ func _aims() -> void:
 	_check(tw.aim == 0, "hết vòng thì quay lại kiểu đầu")
 	g.menu = {}
 	tw.kind = "artillery"
+	tw.def = Data.TOWERS.artillery
 	tw.aim = 2
 	_check(tw.next_aim() == 0, "máy bắn đá không có kiểu quái bay")
 	print("AIMS ok")
@@ -1080,7 +1089,7 @@ func _intros() -> void:
 	for r in Levels.regions().size():
 		_check(not g.save.been_to(r), "chưa vào vùng %d" % (r + 1))
 		g.menus._play(Levels.regions()[r].levels[0])
-		_check(g.menus.page == "intro" and _buttons("Vào trận").size() == 1 and not g.menus._box.find_children("*", "Button", true, false).any(func(b): return b.text != "Vào trận" and not _dying(b)), "vùng %d phải hiện lời mở đầu với đúng một nút" % (r + 1))
+		_check(g.menus.page == "intro" and _buttons("Đi tiếp").size() == 1 and not g.menus._box.find_children("*", "Button", true, false).any(func(b): return b.text != "Đi tiếp" and not _dying(b)), "vùng %d phải hiện lời mở đầu với đúng một nút" % (r + 1))
 		_check(not g.menus.STORY[r].format({"x": ""}).is_empty() and g.menus._box.find_children("*", "Label", true, false).all(func(l): return _dying(l) or not l.text.contains("{")), "lời mở đầu vùng %d còn chỗ chưa điền tên" % (r + 1))
 		g.save.visit(r)
 		_check(g.save.been_to(r), "xem rồi thì không hiện lại")
@@ -1151,6 +1160,207 @@ func _old_saves() -> void:
 	Save.path = old
 	Save.enabled = false
 	print("SAVES ok")
+
+
+## Mỗi ván tối đa 5 nhà, 3 chiêu; bộ gợi ý phải trị được quái của màn; nút hiện ra đúng bộ đã chọn.
+func _kits() -> void:
+	var g = game
+	for i in Levels.count():
+		var m: Dictionary = Levels.get_level(i)
+		var k: Dictionary = Levels.kit(m)
+		_check(k.towers.size() == mini(m.towers.size(), Data.MAX_HOUSES) and k.towers.all(func(q): return m.towers.has(q)), "màn %d: bộ nhà gợi ý sai: %s" % [i + 1, k.towers])
+		_check(k.spells.size() == mini(Levels.spells_in(m).size(), Data.MAX_SPELLS), "màn %d: bộ chiêu gợi ý sai: %s" % [i + 1, k.spells])
+		for e in Levels.foes(m):
+			if Data.ENEMIES[e].get("flying", false):
+				_check(k.towers.any(func(q): return Levels.counters(q, e) or q == "mage"), "màn %d có quái bay mà bộ gợi ý không bắn được" % (i + 1))
+		var big: Dictionary = Levels.kit(m, {"towers": Data.TOWERS.keys(), "spells": Data.ABIL.keys()})
+		_check(big.towers.size() <= Data.MAX_HOUSES and big.spells.size() <= Data.MAX_SPELLS, "màn %d: mang quá số cho phép" % (i + 1))
+		var odd: Dictionary = Levels.kit(m, {"towers": ["khong_co"], "spells": 3})
+		_check(odd == k, "bộ hỏng thì phải lấy bộ gợi ý")
+	var all: Array = Levels.get_level(g.level).towers.duplicate()
+	if not all.has("mage"):
+		g.kit = {}
+		return
+	g.kit = {"towers": ["archer", "mage"], "spells": ["meteor"]}
+	g.new_game()
+	_check(g.map.towers == ["archer", "mage"] and g.spells() == ["meteor"], "vào trận phải đúng bộ đã chọn: %s %s" % [g.map.towers, g.spells()])
+	_check(Levels.get_level(g.level).towers == all, "chọn nhà không được sửa dữ liệu gốc của màn")
+	_open(g.slots[0])
+	_check(g.menu_buttons().map(func(b): return b.icon) == ["archer", "mage"], "ô đất chỉ hiện nhà đã mang")
+	g.menu = {}
+	g.gold = 9999
+	g.build(g.slots[0], "barracks")
+	_check(g.slots[0].tower == null, "nhà không mang theo thì không xây được")
+	_check(g.action_buttons().size() == g.heroes.size() + 1, "hàng nút chỉ còn tướng và chiêu đã mang")
+	g.menus._start(g.level)
+	_check(g.menus.page == "kit", "bấm chơi phải qua trang chọn nhà")
+	_check(g.menus.back() and g.menus.page == "levels", "Esc ở trang chọn nhà là về trang chọn màn")
+	g.screen = "play"
+	g.menus._start(g.level)
+	var most: int = mini(all.size(), Data.MAX_HOUSES)
+	for k in all:
+		if not g.menus._kit.towers.has(k):
+			g.menus._pick("towers", k, most, Levels.get_level(g.level))
+			_check(g.menus._kit.towers.has(k) and g.menus._kit.towers.size() <= most, "chọn thêm thì nhà chọn trước nhường chỗ")
+	for k in all:
+		if g.menus._kit.towers.has(k):
+			g.menus._pick("towers", k, most, Levels.get_level(g.level))
+	_check(g.menus._kit.towers.size() == 1, "phải luôn còn ít nhất một nhà")
+	g.menus.show_screen("play")
+	g.kit = {}
+	g.new_game()
+
+
+## Sân trống có mấy con quái đứng yên quanh giữa đường; trả về các con đó.
+func _crowd(kinds: Array) -> Array:
+	var g = game
+	g.new_game()
+	g.gold = 99999
+	g.countdown = -2.0
+	g.spawn_queue.append({"t": 1e9, "type": "goblin", "wave": 0, "path": 0})
+	for h in g.heroes:
+		h.dead = true
+		h.respawn = 1e9
+	var out := []
+	for i in kinds.size():
+		var e = g.spawn_enemy(kinds[i], 0, 0)
+		e.d = _beside(_near_slot().p) + 30.0 - i * 12.0
+		e.max_hp = 1e5
+		e.hp = 1e5
+		e.spd = 0.0
+		e.skill_cd = 1e9
+		e._place()
+		out.append(e)
+	return out
+
+
+## Chiêu của người chơi: thiên thạch trúng hết quái trong vòng, bay hay chui đất cũng trúng; ba chiêu phụ trợ có tác dụng thật.
+func _spells() -> void:
+	var g = game
+	var foes := _crowd(["orc", "bat", "goblin", "digger", "bat"])
+	foes[3].under = true
+	g.cast_ability("meteor", foes[2].position)
+	for i in 75:
+		foes[3].under = true
+		g.step(1.0 / 30.0)
+	for e in foes:
+		_check(e.hp < e.max_hp, "thiên thạch phải trúng %s%s" % [e.kind, " đang chui đất" if e == foes[3] else ""])
+	_check(g.cd.meteor > 0.0, "thả xong thì phải hồi")
+	foes = _crowd(["orc", "bat"])
+	g.cast_ability("gale", foes[0].position)
+	_check(foes.all(func(e): return e.slow_t > 4.0), "gió bấc phải làm chậm cả quái bay")
+	g.cast_ability("reinf", foes[0].position)
+	var men: Array = g.units.filter(func(u): return u.kind == "reinf")
+	for u in men:
+		u.hp = u.max_hp * 0.2
+	g.cast_ability("herbs", foes[0].position)
+	_check(men.size() == 2 and men.all(func(u): return u.hp > u.max_hp * 0.75), "thuốc nam phải hồi máu lính")
+	var shots := []
+	for blow in [false, true]:
+		foes = _crowd(["orc", "orc"])
+		var near := _near_slot()
+		g.build(near, "archer")
+		if blow:
+			g.cast_ability("horn", Vector2.ZERO)
+			_check(g.horn() > 0.3, "thổi tù và thì phải có tác dụng ngay")
+		var n := 0
+		var was: float = near.tower.shot_at
+		for i in 210:
+			g.step(1.0 / 30.0)
+			if near.tower.shot_at != was:
+				was = near.tower.shot_at
+				n += 1
+		shots.append(n)
+	_check(shots[1] > shots[0] * 1.2, "tù và phải làm trụ bắn nhanh hơn: %s" % [shots])
+	for i in 60:
+		g.step(1.0 / 30.0)
+	_check(g.horn() == 0.0, "hết giờ thì tù và hết tác dụng")
+
+
+## Chỗ trên đường số 0 gần điểm p nhất, trừ đoạn đầu và đoạn sát cổng.
+func _beside(p: Vector2) -> float:
+	var way = game.paths[0]
+	var best := 200.0
+	for d in range(200, int(way.total) - 150, 10):
+		if way.pos_at(d).distance_to(p) < way.pos_at(best).distance_to(p):
+			best = d
+	return best
+
+
+## Ô đất sát đường số 0 nhất.
+func _near_slot() -> Dictionary:
+	var off := func(s): return game.paths[0].pos_at(_beside(s.p)).distance_to(s.p)
+	return game.slots.reduce(func(a, b): return b if off.call(b) < off.call(a) else a)
+
+
+## Chông đâm được quái chui đất, không đụng quái bay; hết giờ thì mất.
+func _traps() -> void:
+	var g = game
+	var foes := _crowd(["orc", "digger", "bat"])
+	g.traps.append({"k": "spike", "p": foes[1].position, "R": 60.0, "t": 2.0, "life": 2.0, "tick": 0.0, "dmg": [10.0, 10.0], "slow": 0.2, "by": null, "src": null})
+	for i in 90:
+		foes[1].under = true
+		g.step(1.0 / 30.0)
+	_check(foes[0].hp < foes[0].max_hp and foes[1].hp < foes[1].max_hp and foes[2].hp == foes[2].max_hp, "chông phải đâm quái dưới đất, chừa quái bay: %s" % [foes.map(func(e): return e.max_hp - e.hp)])
+	_check(g.traps.is_empty(), "hết giờ thì ụ chông phải mất")
+
+
+## Chiêu của trụ: chọn nhánh rồi mới mua được, có ba bậc, tính tiền đúng, trụ tự dùng, chiêu nào cũng dùng được và có tác dụng.
+func _arts() -> void:
+	var g = game
+	for h in Heroes.ORDER:
+		g.save.stars["__thu_" + h] = 60
+	for k in Data.TOWERS:
+		_check(Arts.of(k).size() == 3, "%s phải có 3 chiêu" % k)
+		for i in 3:
+			var a: Dictionary = Arts.of(k)[i]
+			for key in a:
+				_check(key == "show" or not a[key] is Array or a[key].size() == Arts.MAX, "%s.%s phải đủ %d bậc" % [a.id, key, Arts.MAX])
+			for r in Arts.MAX:
+				_check(not Arts.info(a, r + 1).contains("%s"), "%s thiếu số trong lời mô tả" % a.id)
+			var who := ["orc", "orc", "shield", "orc", "ogre", "orc"] if k != "kite" else ["bat", "orc", "bat", "orc", "bat", "shield"]
+			var foes := _crowd(who)
+			var s := _near_slot()
+			g.map = g.map.duplicate()
+			g.map.towers = [k, "archer"]
+			g.build(s, k)
+			var tw = s.tower
+			g.learn(tw, i)
+			_check(tw.arts[i] == 0, "chưa chọn nhánh thì chưa mua được chiêu (%s)" % k)
+			g.upgrade(tw)
+			g.upgrade(tw)
+			g.upgrade(tw, 1 if k == "poison" else 0)
+			if k == "drum":
+				g.build(g.slots.filter(func(q): return q != s).reduce(func(x, y): return y if y.p.distance_to(s.p) < x.p.distance_to(s.p) else x), "archer")
+				g.towers[-1].position = tw.position + Vector2(60, 0)   # màn nào ô cũng đủ gần để trống với tới
+			var paid := 0
+			for r in Arts.MAX + 1:
+				var had: int = g.gold
+				g.learn(tw, i)
+				paid += had - g.gold
+			_check(tw.arts[i] == Arts.MAX and paid == a.cost.reduce(func(x, y): return x + g.price(k, y), 0), "%s: mua đủ ba bậc hết %d vàng" % [a.id, paid])
+			# ai cũng đang đau, quái áp sát lính: chiêu nào cũng có dịp dùng
+			if k == "barracks":
+				tw.rally = foes[2].position
+				for u in tw.soldiers:
+					u.position = foes[2].position + Vector2(8, 0)
+					u.home = u.position
+			if a.id == "cheer":
+				g.cast_ability("reinf", s.p)
+			for n in 360:
+				for u in g.units:
+					if not u.dead and (a.id == "salve" or a.id == "cheer") and n < 3:
+						u.hp = u.max_hp * 0.3
+				g.step(1.0 / 30.0)
+				if tw.art_n > 0:
+					break
+			_check(tw.art_n > 0, "%s: chiêu %s không bao giờ được dùng" % [k, a.id])
+			var hp: float = foes.reduce(func(x, e): return x + e.hp, 0.0)
+			for n in 60:
+				g.step(1.0 / 30.0)
+			if a.id in ["hail", "snipe", "flare", "salvo", "oil", "slam", "fog", "field"]:
+				_check(foes.reduce(func(x, e): return x + e.hp, 0.0) < hp, "%s phải làm quái mất máu" % a.id)
+	g.new_game()
 
 
 ## Mỗi nhánh đứng một mình bắn cho tới khi có tác dụng.

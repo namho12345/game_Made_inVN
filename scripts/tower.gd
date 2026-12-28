@@ -2,8 +2,9 @@ extends Node2D
 ## Tháp phòng thủ (luật chơi): chọn mục tiêu sắp tới thành nhất trong tầm và bắn. Hình 3D do view/stage.gd dựng.
 
 const Data = preload("res://scripts/data.gd")
+const Arts = preload("res://scripts/arts.gd")
 
-## Ưu tiên bắn: [mã, tên]. Máy bắn đá không với tới quái bay nên không có kiểu cuối.
+## Ưu tiên bắn: [mã, tên]. Trụ chỉ đánh mặt đất thì không có kiểu cuối.
 const AIMS := [["first", "quái gần thành"], ["strong", "quái máu cao"], ["weak", "quái máu thấp"], ["air", "quái bay"]]
 
 var game
@@ -21,6 +22,13 @@ var angle := PI / 2
 var shot_at := -10.0
 var rally := Vector2.ZERO
 var soldiers: Array = []
+## Bậc ba chiêu đã mua và hồi chiêu (xem arts.gd), số lần đã ra chiêu (cho phần hình).
+var arts := [0, 0, 0]
+var art_cd := [0.0, 0.0, 0.0]
+var art_n := 0
+## Trống Giục: còn mấy giây, thúc thêm bao nhiêu phần.
+var rush_t := 0.0
+var rush_k := 0.0
 ## Hệ số nhờ nâng trụ ngoài trận.
 var boost := 1.0
 var _more := {}
@@ -68,7 +76,7 @@ func venom() -> float:
 
 ## Trống: trụ trong tầm bắn nhanh hơn bao nhiêu phần, và (Trống Thúc Quân) trụ, quân trong tầm đánh mạnh hơn bao nhiêu phần.
 func haste() -> float:
-	return stat("haste") * boost
+	return stat("haste") * boost + (rush_k if rush_t > 0.0 else 0.0)
 
 
 func might() -> float:
@@ -77,7 +85,7 @@ func might() -> float:
 
 ## Giây giữa hai phát, đã tính trống thúc.
 func pace() -> float:
-	return stat("rate") / (1.0 + game.haste_of(self))
+	return stat("rate") / (1.0 + game.haste_of(self) + game.horn())
 
 
 ## Sát thương để ghi lên bảng.
@@ -99,7 +107,7 @@ func range_r() -> float:
 
 
 func next_aim() -> int:
-	return (aim + 1) % (AIMS.size() - (1 if kind == "artillery" else 0))
+	return (aim + 1) % (AIMS.size() - (1 if def.get("ground", false) else 0))
 
 
 ## Còn đủ độc của trụ này hoặc trụ mạnh hơn thì để dành bình cho con khác.
@@ -111,6 +119,8 @@ func _sick(e) -> bool:
 func _before(a, b) -> bool:
 	if kind == "poison" and branch != 0 and _sick(a) != _sick(b):
 		return _sick(b)
+	if kind == "kite" and a.flying != b.flying:
+		return a.flying
 	match AIMS[aim][0]:
 		"strong":
 			if a.hp != b.hp:
@@ -128,7 +138,7 @@ func _before(a, b) -> bool:
 func targets(n: int) -> Array:
 	var R2 := range_r()
 	R2 *= R2
-	var skip_air := kind == "artillery"
+	var skip_air: bool = def.get("ground", false)
 	if n == 1:
 		var best = null
 		for e in game.enemies:
@@ -145,6 +155,13 @@ func targets(n: int) -> Array:
 			out.append(e)
 	out.sort_custom(_before)
 	return out.slice(0, n)
+
+
+## Một ụ chông ném tới chỗ `to`, bay sau `wait` giây nữa.
+func caltrop(to: Vector2, wait := 0.0) -> Dictionary:
+	return {"k": "spikes", "s": position, "to": to, "t": -wait, "T": 0.6, "arc": 1.5, "by": self,
+		"trap": {"k": "spike" if branch != 1 else "venom", "R": stat("splash"), "life": stat("life"), "dmg": stat("dmg").map(func(x): return x * boost * (1.0 + game.might_at(position))),
+			"slow": stat("slow"), "dps": stat("dps") * boost, "sec": stat("sec")}}
 
 
 func can_freeze() -> bool:
@@ -167,6 +184,8 @@ func update(dt: float) -> void:
 	if frozen_t > 0.0:   # chỗ kiểm tra duy nhất: loại trụ nào cũng dừng ở đây
 		frozen_t -= dt
 		return
+	rush_t -= dt
+	Arts.update(self, dt)
 	if kind == "barracks":
 		return
 	cd -= dt

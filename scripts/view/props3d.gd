@@ -137,6 +137,53 @@ static func slot(k: Kit) -> void:
 		k.rod(p + Vector3(0, 0.17, 0), p + Vector3(0, 0.215, 0), 0.036, 0.036, Color("#c5362a"), 6)
 
 
+## Mồ hoang: nấm đất có cỏ dại, bia đá xiêu, bát hương còn đỏ. state: 0 còn nguyên, 1 đã nứt (khe xanh ma trơi), 2 vỡ tan.
+static func grave(k: Kit, state: int) -> void:
+	var soil := Color("#5b4a38")
+	var stone := Color("#8d9189")
+	var ghost := Color(0.35, 1.0, 0.55, 0.35)
+	k.ball(Vector3(0, -0.03, 0.10), Vector3(0.36, 0.20 if state < 2 else 0.09, 0.46), soil, 12, 0.16, Color("#7b6a4c"), true)
+	for i in 7:   # đá kè quanh nấm mồ
+		var a := TAU * i / 7.0 + 0.3
+		k.boulder(Vector3(cos(a) * 0.39, -0.03, 0.10 + sin(a) * 0.48), Vector3.ONE * k.rnd(0.06, 0.10), stone.darkened(0.22), Color("#8a9068"), 6)
+	if state == 2:
+		for q in [[-0.16, 0.05, -0.30, 0.3], [0.15, 0.06, -0.22, 1.1], [0.02, 0.14, -0.05, 2.0], [-0.22, 0.10, 0.12, 0.7], [0.24, 0.07, 0.20, 1.7]]:
+			k.push(Vector3(q[0], q[1], q[2]), Vector3(q[3] * 0.5, q[3] * 2.0, q[3] * 0.4))
+			k.box(Vector3.ZERO, Vector3(0.19, 0.08, 0.13), k.jit(stone, 0.12), 0.02)
+			k.pop()
+		k.ball(Vector3(0, 0.03, 0.10), Vector3(0.16, 0.05, 0.22), Color("#241c17"), 9, 0.2)
+		k.shade_ground(0.12, 0.3)
+		return
+	k.push(Vector3(0, 0, -0.36), Vector3(-0.10, 0, 0.09 if state == 0 else 0.20))
+	k.box(Vector3(0, 0.05, 0), Vector3(0.52, 0.12, 0.20), stone.darkened(0.15), 0.02)
+	k.box(Vector3(0, 0.31, 0), Vector3(0.38, 0.46, 0.10), stone, 0.02)
+	k.push(Vector3(0, 0.53, 0), Vector3(PI / 2.0, 0, 0))   # trán bia cong, giữa khắc mặt trời
+	k.lathe(Vector3(0, -0.05, 0), [[0.0, 0.0, stone], [0.18, 0.0, stone], [0.19, 0.01, stone], [0.19, 0.09, stone], [0.18, 0.10, stone.lightened(0.06)], [0.0, 0.10, stone.lightened(0.04)]], 18)
+	k.pop()
+	var cut := stone.darkened(0.34)
+	k.ball(Vector3(0, 0.55, 0.050), Vector3(0.035, 0.035, 0.008), cut, 9)
+	for i in 10:
+		var a := TAU * i / 10.0
+		k.rod(Vector3(cos(a) * 0.045, 0.55 + sin(a) * 0.045, 0.052), Vector3(cos(a) * 0.10, 0.55 + sin(a) * 0.10, 0.052), 0.010, 0.002, cut, 4)
+	k.box(Vector3(0, 0.40, 0.052), Vector3(0.28, 0.012, 0.008), cut, 0.0)
+	for i in 5:   # bông sen dưới chân bia
+		var a := (i - 2) * 0.52
+		k.rod(Vector3(sin(a) * 0.02, 0.18, 0.052), Vector3(sin(a) * 0.13, 0.18 + cos(a) * 0.15, 0.054), 0.030, 0.004, cut.lightened(0.10 if i % 2 else 0.0), 5)
+	if state == 1:
+		k.rod(Vector3(-0.17, 0.60, 0.058), Vector3(-0.02, 0.38, 0.062), 0.011, 0.014, ghost, 4)
+		k.rod(Vector3(-0.02, 0.38, 0.062), Vector3(0.10, 0.12, 0.058), 0.014, 0.008, ghost, 4)
+		k.rod(Vector3(-0.02, 0.38, 0.062), Vector3(0.15, 0.46, 0.058), 0.010, 0.006, ghost, 4)
+	k.pop()
+	if state == 1:
+		k.rod(Vector3(-0.20, 0.13, 0.02), Vector3(0.06, 0.18, 0.14), 0.016, 0.016, ghost, 4)
+		k.rod(Vector3(0.06, 0.18, 0.14), Vector3(0.20, 0.10, 0.36), 0.016, 0.010, ghost, 4)
+	k.lathe(Vector3(0, 0.12, -0.20), [[0.03, 0.0, Color("#6b4a34")], [0.06, 0.07, Color("#8a6040")], [0.05, 0.075, Color("#3b2c20")], [0.0, 0.06, Color("#3b2c20")]], 9)
+	for q in [[-0.02, 0.02], [0.02, 0.0], [0.0, -0.02]]:
+		k.rod(Vector3(q[0], 0.18, -0.20 + q[1]), Vector3(q[0] * 2.4, 0.31, -0.20 + q[1] * 1.5), 0.005, 0.005, Color("#a8402c"), 4)
+		k.ball(Vector3(q[0] * 2.4, 0.315, -0.20 + q[1] * 1.5), Vector3.ONE * 0.011, Color(1.0, 0.35, 0.1, 0.1), 5)
+	k.shade_ground(0.14, 0.3)
+
+
 static func signpost(k: Kit) -> void:
 	k.rod(Vector3.ZERO, Vector3(0, 0.75, 0), 0.04, 0.035, WOOD, 7)
 	k.push(Vector3(0.05, 0.62, 0.03), Vector3(0, -0.15, 0.03))
@@ -160,7 +207,7 @@ static func bridge(k: Kit) -> void:
 			var t := i / 5.0
 			var y: float = arc.call(t)
 			k.rod(Vector3((t - 0.5) * L, y - 0.45, z), Vector3((t - 0.5) * L, y + 0.36, z), 0.042, 0.038, Color("#7c4c26"), 7)
-			k.ball(Vector3((t - 0.5) * L, y + 0.38, z), Vector3.ONE * 0.05, Color("#c0392b"), 7)
+			k.ball(Vector3((t - 0.5) * L, y + 0.38, z), Vector3.ONE * 0.05, Color("#8a5a30"), 7)
 		for i in 10:
 			var t0 := i / 10.0
 			var t1 := (i + 1) / 10.0

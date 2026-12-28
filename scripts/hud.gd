@@ -8,7 +8,8 @@ const Data = preload("res://scripts/data.gd")
 const Waves = preload("res://scripts/waves.gd")
 const Sprites = preload("res://scripts/sprites.gd")
 const Heroes = preload("res://scripts/heroes.gd")
-const SkillIcons = preload("res://scripts/skill_icons.gd")
+const Arts = preload("res://scripts/arts.gd")
+const Emblems = preload("res://scripts/view/emblems3d.gd")
 const Woodcut = preload("res://scripts/woodcut.gd")
 const Ink = preload("res://scripts/ink.gd")
 const View3D = preload("res://scripts/view/view3d.gd")
@@ -18,6 +19,7 @@ const CREAM := Color("#f0e4c8")
 const YELLOW := Color("#ffe7a0")
 const GREEN := Color("#5fd35f")
 const ELITE := Color("#ffc93a")
+const GRAVE := Color("#8ef0a0")
 const PANEL_W := 300.0
 
 var game
@@ -240,6 +242,9 @@ func _ally_bar(P, p: Vector2, hero: bool, left: float) -> void:
 func _bars(P) -> void:
 	var g = game
 	_aim_eye()
+	for q in g.graves:
+		if q.hp > 0.0 and q.hp < g.GRAVE.hp:
+			_bar(P, q.p, 1.05, 26.0, q.hp / g.GRAVE.hp, GRAVE)
 	for e in g.enemies:
 		if e.ward > 0.0 and e.ward < e.ward_max:
 			_bar(P, e.position, e.up() * 1.9 + 0.42, 24.0, e.ward / e.ward_max, WARD)
@@ -414,10 +419,12 @@ func _wave_preview(P, f: Font, c: Vector2) -> void:
 	var wide := func(s: String, fs: int) -> float: return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var top: Array = Waves.elites(g.map.waves, g.wave) if g.mode == "hard" else []
 	var elite := Lang.t("Tinh nhuệ: %d %s") % [top[1], Lang.t(Data.ENEMIES[top[0]].name)] if not top.is_empty() else ""
-	var w := maxf(wide.call(foot, 14), maxf(wide.call(tide, 14), wide.call(elite, 14))) + 28.0
+	var dug: int = g.graves_open(g.wave)
+	var grave := Lang.t("%d mồ mở, mỗi mồ %d quái") % [dug, g.map.graves.who.size()] if dug > 0 else ""
+	var w := maxf(maxf(wide.call(foot, 14), wide.call(grave, 14)), maxf(wide.call(tide, 14), wide.call(elite, 14))) + 28.0
 	for q in rows:
 		w = maxf(w, maxf(wide.call(Lang.t("%d %s") % [q[1], Lang.t(Data.ENEMIES[q[0]].name)], 15), wide.call(Lang.t(Data.ENEMIES[q[0]].desc), 13)) + 68.0)
-	var h := 40.0 + rows.size() * 34.0 + 24.0 + (20.0 if wet else 0.0) + (20.0 if elite != "" else 0.0)
+	var h := 40.0 + rows.size() * 34.0 + 24.0 + (20.0 if wet else 0.0) + (20.0 if elite != "" else 0.0) + (20.0 if dug > 0 else 0.0)
 	var k: float = minf(g.ui, (Data.H - 118.0) / h)
 	var x := clampf(c.x + 34.0 * g.ui, g.edge.position.x + 8.0, g.edge.end.x - w * k - 8.0)
 	if x < c.x + 28.0 * g.ui and c.x > Data.W / 2:
@@ -437,6 +444,8 @@ func _wave_preview(P, f: Font, c: Vector2) -> void:
 		P.text(f, tide, Vector2(x + 14, y + h - 35), 14, Color("#9fe0ff"))
 	if elite != "":
 		P.text(f, elite, Vector2(x + 14, y + h - (55 if wet else 35)), 14, ELITE)
+	if dug > 0:
+		P.text(f, grave, Vector2(x + 14, y + h - 35 - 20 * (int(wet) + int(elite != ""))), 14, GRAVE)
 	P.text(f, foot, Vector2(x + 14, y + h - 15), 14, YELLOW)
 	P.pop()
 
@@ -450,32 +459,24 @@ func _skills_key() -> Array:
 		var left: float = _wait(b)
 		out.append_array([b.p, _picked(b), ceili(left), int(left / _full(b) * 240.0), g.mouse.distance_to(b.p) < 27.0 * g.ui])
 		if h != null:
-			out.append_array([h.hid, h.dead, h.level, h.ranks[0], int(clampf(h.hp_seen() / h.max_hp, 0.0, 1.0) * 84.0)])
+			out.append_array([h.hid, h.dead, h.level, int(clampf(h.hp_seen() / h.max_hp, 0.0, 1.0) * 84.0), int(h.skill_cd / h.hdef.skills[0].cd * 60.0)])
 	return out
 
 
 ## Nút đang được chọn không.
 func _picked(b: Dictionary) -> bool:
-	return game.hero_sel == b.h if b.id == "hero" else game.ability == b.id and (b.h == null or game.caster == b.h)
+	return game.hero_sel == b.h if b.id == "hero" else game.ability == b.id
 
 
 ## Còn bao nhiêu giây nữa nút này dùng lại được, và cả lượt chờ dài bao nhiêu.
 func _wait(b: Dictionary) -> float:
-	match b.id:
-		"hero":
-			return b.h.respawn if b.h.dead else 0.0
-		"skill":
-			return b.h.skill_cd
+	if b.id == "hero":
+		return b.h.respawn if b.h.dead else 0.0
 	return game.cd[b.id]
 
 
 func _full(b: Dictionary) -> float:
-	match b.id:
-		"hero":
-			return b.h.HERO_DOWN
-		"skill":
-			return b.h.hdef.skills[0].cd
-	return Data.ABIL[b.id].cd
+	return b.h.HERO_DOWN if b.id == "hero" else Data.ABIL[b.id].cd
 
 
 func _abilities(P, f: Font) -> void:
@@ -491,41 +492,34 @@ func _abilities(P, f: Font) -> void:
 		P.push()
 		P.zoom(c, g.ui)
 		_round_btn(P, c, 27.0, _picked(b))
-		match id:
-			"meteor":
-				_icon_meteor(P, c)
-			"reinf":
-				g.icons.draw(P.ci, "reinf", c, 20.0, Color.WHITE, P.xf)
-			"skill":
-				SkillIcons.draw(P, h.hdef.skills[0].id, c)
-			_:
-				g.icons.draw(P.ci, h.hdef.look, c + Vector2(0, -1), 21.0, Color.WHITE, P.xf)
+		if id == "hero":
+			g.icons.draw(P.ci, h.hdef.look, c + Vector2(0, -1), 21.0, Color.WHITE, P.xf)
+		else:
+			_disc(P, c, 20.8, Color(Data.ABIL[id].col))
+			g.icons.draw(P.ci, "reinf_call" if id == "reinf" else id, c, 20.0, Color.WHITE, P.xf)
 		var left := _wait(b)
 		var frac := left / _full(b)
-		if id == "skill" and h.dead:
-			P.circle(c, 22.0, Color(0, 0, 0, 0.62))
-		elif frac > 0.02:
+		if frac > 0.02:
 			var pts := PackedVector2Array([c])
 			pts.append_array(Painter.arc_pts(c, 22.0, -PI / 2, -PI / 2 + TAU * minf(frac, 0.99), 24))
 			P.poly(pts, Color(0, 0, 0, 0.62))
 			P.text(f, "%ds" % ceili(left), c, 15, Color.WHITE, "center")
 		if id == "hero":
+			# chiêu của tướng tự ra: vòng xanh quanh chân dung đầy lại là sắp ra chiêu
+			if not h.dead:
+				var full: float = 1.0 - h.skill_cd / h.hdef.skills[0].cd
+				P.ring(c, 23.0, Color("#6fe0ff") if full < 1.0 else Color("#fff2a8"), 2.4, -PI / 2, -PI / 2 + TAU * clampf(full, 0.01, 1.0))
 			P.hp_bar(c + Vector2(0, 31), 42.0, clampf(h.hp_seen() / h.max_hp, 0.0, 1.0), Color("#ffd24a"))
 			P.circle(c + Vector2(20, -19), 9.0, Color("#123247"))
 			P.text(f, str(h.level), c + Vector2(20, -19), 14, Color("#bfe8ff"), "center")
 		P.pop()
 		if g.mouse.distance_to(c) < 27.0 * g.ui:
 			tip_x = c.x
-			match id:
-				"hero":
-					tip = (Lang.t("%s (đang ngất)") if h.dead else "%s") % Lang.t(h.hdef.name)
-				"skill":
-					var s: Dictionary = h.hdef.skills[0]
-					tip = "%s, %s" % [Lang.t(s.name), Heroes.info(s, h.ranks[0])]
-				"meteor":
-					tip = Lang.t("Mưa thiên thạch")
-				_:
-					tip = Lang.t("Gọi 2 dân quân trong 15 giây")
+			if id == "hero":
+				var s: Dictionary = h.hdef.skills[0]
+				tip = Lang.t("%s (đang ngất)") % Lang.t(h.hdef.name) if h.dead else Lang.t("%s, tự ra chiêu %s") % [Lang.t(h.hdef.name), Lang.t(s.name)]
+			else:
+				tip = "%s: %s" % [Lang.t(Data.ABIL[id].name), Lang.t(Data.ABIL[id].desc)]
 			if not g.touch:
 				tip += " [%d]" % (i + 1)
 	if tip != "":
@@ -542,12 +536,8 @@ func _hint(P, f: Font) -> void:
 	var s := ""
 	if g.hero_sel != null:
 		s = Lang.t("%s: bấm chỗ trên đường, hoặc bấm quái cần đánh") % Lang.t(g.hero_sel.hdef.name)
-	elif g.ability == "skill":
-		s = Lang.t("Chọn chỗ dùng %s, chuột phải để hủy") % Lang.t(g.caster.hdef.skills[0].name)
-	elif g.ability == "meteor":
-		s = Lang.t("Chọn chỗ thả thiên thạch, chuột phải để hủy")
-	elif g.ability == "reinf":
-		s = Lang.t("Chọn chỗ gọi dân quân, chuột phải để hủy")
+	elif g.ability != "":
+		s = Lang.t("Chọn chỗ dùng %s, chuột phải để hủy") % Lang.t(Data.ABIL[g.ability].name)
 	elif g.rally_tower != null:
 		s = Lang.t("Chọn chỗ trên đường gần trại lính")
 	elif g.wave == 0 and g.towers.is_empty() and g.menu.is_empty() and not g.guide.active():
@@ -610,7 +600,7 @@ func _guide(P, f: Font) -> void:
 ## Màn cảm ứng không có phím: bỏ số phím "[1]" trong câu.
 func _no_keys(s: String) -> String:
 	if game.touch:
-		for i in range(1, 7):
+		for i in range(1, 6):
 			s = s.replace(" [%d]" % i, "")
 	return s
 
@@ -632,23 +622,15 @@ func _menu(P, f: Font) -> void:
 		_round_btn(P, c, r, hot and b.ok)
 		if Data.TOWERS.has(icon):
 			g.icons.draw(P.ci, "%s_%d" % [icon, b.look], c + Vector2(0, -5), 25.0, Color.WHITE if b.ok else Color(0.45, 0.42, 0.42), P.xf)
-		elif icon == "up":
-			var arrow := PackedVector2Array([Vector2(0, -12), Vector2(11, 1), Vector2(5, 1), Vector2(5, 11),
-				Vector2(-5, 11), Vector2(-5, 1), Vector2(-11, 1)])
-			for i in arrow.size():
-				arrow[i] += c + Vector2(0, -3)
-			P.poly(arrow, GREEN if b.ok else Color("#6a6a60"))
-		elif icon == "sell":
-			_coin(P, c + Vector2(0, -3), 10.0)
-			P.line(c + Vector2(-9, 6), c + Vector2(9, -12), Color("#d8402f"), 3.0)
-		elif icon == "rally":
-			P.line(c + Vector2(-6, 12), c + Vector2(-6, -12), Color("#d9c7a0"), 2.0)
-			P.tri(c + Vector2(-6, -12), c + Vector2(10, -6), c + Vector2(-6, 0), Color("#4f9aff"))
-		elif icon == "aim":
-			_aim_icon(P, c, b.aim)
-		if b.get("banned", false):
-			P.line(c + Vector2(-13, -16), c + Vector2(13, 8), Color("#d8402f"), 3.5)
-		elif b.cost >= 0:
+		elif icon.begins_with("art_"):
+			_disc(P, c, 20.0, Color(Emblems.DISC[g.menu.tw.kind]))
+			g.icons.draw(P.ci, icon, c + Vector2(0, -3), 17.0, Color.WHITE if b.ok or b.rank > 0 else Color(0.62, 0.58, 0.56), P.xf)
+			for i in Arts.MAX:   # chấm vàng: đã mua mấy bậc
+				P.circle(c + Vector2((i - 1) * 8.0, -19.0), 3.4, Color("#1d140c"))
+				P.circle(c + Vector2((i - 1) * 8.0, -19.0), 2.3, Color("#ffd24a") if i < b.rank else Color("#6b5a40"))
+		else:
+			g.icons.draw(P.ci, "aim_" + b.aim if icon == "aim" else icon, c + Vector2(0, -3 if b.cost >= 0 else 0), 17.0, Color.WHITE if b.ok else Color(0.45, 0.42, 0.42), P.xf)
+		if b.cost >= 0:
 			P.lit = false
 			var rr := Rect2(c.x - 20, c.y + 15, 40, 17)
 			P.rect(rr, Color("#1d140c"))
@@ -663,10 +645,11 @@ func _menu(P, f: Font) -> void:
 	if hb != null:
 		title = hb.title
 		line1 = hb.info
-		if hb.cost > 0 and not hb.ok and not hb.get("banned", false):
+		if hb.get("full", false):
+			line2 = Lang.t("Tối đa")
+			col2 = GREEN
+		elif hb.cost > 0 and not hb.ok:
 			line2 = Lang.t("Thiếu %d vàng") % (hb.cost - g.gold)
-		elif hb.get("banned", false):
-			line2 = hb.lock
 		elif g.touch and hb.ok and hb.icon != "rally" and not hb.get("keep", false):
 			line2 = Lang.t("Bấm lần nữa để chọn")
 			col2 = GREEN
@@ -737,25 +720,6 @@ func _bubble(P, f: Font, anchor: Vector2, text: String, a: float) -> void:
 	P.pop()
 
 
-## Kiểu ưu tiên bắn: tâm ngắm, ở giữa là cổng thành, con to, con nhỏ hoặc đôi cánh.
-func _aim_icon(P, c: Vector2, kind: String) -> void:
-	var col := Color("#ffcf5a")
-	P.ring(c, 13.0, col, 2.2)
-	for i in 4:
-		var d := Vector2.from_angle(i * PI / 2.0)
-		P.line(c + d * 10.0, c + d * 17.0, col, 2.2)
-	match kind:
-		"first":
-			P.rect(Rect2(c.x - 5, c.y - 1, 10, 6), Color("#ff7a5a"))
-			P.tri(c + Vector2(-7, -1), c + Vector2(0, -7), c + Vector2(7, -1), Color("#ff7a5a"))
-		"strong":
-			P.circle(c, 7.5, Color("#ff7a5a"))
-		"weak":
-			P.circle(c, 3.2, Color("#ff7a5a"))
-		"air":
-			P.poly(PackedVector2Array([c + Vector2(-9, -4), c + Vector2(-3, -3), c + Vector2(0, 0), c + Vector2(3, -3), c + Vector2(9, -4), c + Vector2(4, 4), c + Vector2(0, 3), c + Vector2(-4, 4)]), Color("#ff7a5a"))
-
-
 ## Cái loa: đang bật thì có hai vòng sóng, đang tắt thì có dấu gạch đỏ.
 func _speaker(P, c: Vector2, on: bool) -> void:
 	var col := Color.WHITE if on else Color(0.72, 0.68, 0.62)
@@ -772,6 +736,15 @@ func _tip(P, f: Font, pos: Vector2, label: String) -> void:
 	var w := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0
 	P.box(panel_sb, Rect2(pos, Vector2(w, 26)))
 	P.text(f, label, pos + Vector2(9, 13), 14, YELLOW)
+
+
+## Mảng tròn màu lót dưới biểu tượng chiêu, phía trên sáng hơn cho nổi khối.
+func _disc(P, c: Vector2, r: float, col: Color) -> void:
+	P.lit = false
+	P.circle(c, r, col.darkened(0.45))
+	P.circle(c + Vector2(0, -0.6), r - 1.4, col)
+	P.circle(c + Vector2(-1.5, -4.5), r - 6.5, Color(col.lightened(0.22), 0.55))
+	P.lit = true
 
 
 func _round_btn(P, c: Vector2, r: float, active: bool) -> void:
@@ -848,10 +821,3 @@ func _skull(P, c: Vector2, s: float) -> void:
 	P.rect(Rect2(-3, 6, 1.5, 3), dark)
 	P.rect(Rect2(1.5, 6, 1.5, 3), dark)
 	P.pop()
-
-
-func _icon_meteor(P, c: Vector2) -> void:
-	P.tri(c + Vector2(12, -12), c + Vector2(2, -5), c + Vector2(5, 2), Color("#ff9a2a"))
-	P.circle(c + Vector2(-3, 4), 12.0, Color(1.0, 0.54, 0.0, 0.3))
-	P.circle(c + Vector2(-3, 4), 8.0, Color("#ffcc55"))
-	P.circle(c + Vector2(-2, 5), 4.0, Color("#7a3a12"))

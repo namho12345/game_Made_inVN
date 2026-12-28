@@ -498,8 +498,8 @@ msgstr "Build every final tower form"
 msgid "Thắng màn 10 trở lên, chỉ xây 1 loại trụ"
 msgstr "Win level 10 or later with one tower type"
 
-msgid "Thắng màn trùm, không dùng thiên thạch và dân quân"
-msgstr "Win a boss level without meteors or militia"
+msgid "Thắng màn trùm, không dùng chiêu nào của mình"
+msgstr "Win a boss level without using any of your spells"
 
 msgid "Né!"
 msgstr "Dodge!"
@@ -539,9 +539,6 @@ msgstr "Targets: %s"
 
 msgid "Đổi sang %s"
 msgstr "Switch to: %s"
-
-msgid "Bị khóa ở màn này"
-msgstr "Locked on this level"
 
 msgid "Chưa mở khóa"
 msgstr "Locked"
@@ -602,12 +599,6 @@ msgstr "Can't reach flyers"
 
 msgid "Chọn chỗ dùng %s, chuột phải để hủy"
 msgstr "Pick a target for %s, right-click to cancel"
-
-msgid "Chọn chỗ thả thiên thạch, chuột phải để hủy"
-msgstr "Pick where the meteors land, right-click to cancel"
-
-msgid "Chọn chỗ gọi dân quân, chuột phải để hủy"
-msgstr "Pick where to call the militia, right-click to cancel"
 
 msgid "Chọn chỗ trên đường gần trại lính"
 msgstr "Pick a spot on the road near the barracks"
@@ -948,8 +939,8 @@ msgstr "Main menu"
 msgid "Chụm hai ngón tay: phóng to    Kéo: di chuyển"
 msgstr "Pinch: zoom    Drag: move"
 
-msgid "Lăn chuột: phóng to    Kéo chuột: di chuyển\n1-6: tướng và chiêu    F: tốc độ    F11: toàn màn hình"
-msgstr "Mouse wheel: zoom    Drag: move\n1-6: heroes and skills    F: speed    F11: fullscreen"
+msgid "Lăn chuột: phóng to    Kéo chuột: di chuyển\n1-5: tướng và chiêu    F: tốc độ    F11: toàn màn hình"
+msgstr "Mouse wheel: zoom    Drag: move\n1-5: heroes and spells    F: speed    F11: fullscreen"
 
 msgid "Tạm dừng"
 msgstr "Paused"
@@ -1083,6 +1074,15 @@ msgstr "Citadel"
 msgid "Ban đêm"
 msgstr "Night"
 
+msgid "%d mồ hoang"
+msgstr "%d old graves"
+
+msgid "%d mồ mở, mỗi mồ %d quái"
+msgstr "%d graves open, %d foes each"
+
+msgid "Mồ hoang sắp mở, ném thiên thạch để phá"
+msgstr "Graves are opening! Break them with a meteor"
+
 msgid "Nước ngập %s"
 msgstr "Water covers %s"
 
@@ -1149,17 +1149,14 @@ msgstr "Build a Barracks on another slot to block foes."
 msgid "Bấm Trại Lính, bấm lá cờ, chọn chỗ mới trên đường."
 msgstr "Pick the Barracks, press the flag, pick a new spot on the road."
 
-msgid "Chọn tướng [1], bấm chỗ trên đường hoặc con quái cần đánh."
-msgstr "Pick a hero [1], then a spot on the road or an enemy."
+msgid "Chọn tướng [1], bấm chỗ trên đường hoặc quái cần đánh. Tướng tự ra chiêu."
+msgstr "Pick a hero [1], then a spot on the road or an enemy. Heroes use skills on their own."
 
 msgid "Bấm đầu lâu để gọi quái."
 msgstr "Press the skull to call the foes."
 
-msgid "Tướng tự ra chiêu khi quái tụ đông, cần gấp thì bấm [2]."
-msgstr "Heroes use skills on their own when foes bunch up. Tap [2] to use one now."
-
-msgid "Thả thiên thạch [5] vào quái, hoặc gọi dân quân [6]."
-msgstr "Drop meteors [5] on foes, or call the militia [6]."
+msgid "Thả thiên thạch [3] vào quái, hoặc gọi dân quân [4]."
+msgstr "Drop meteors [3] on foes, or call the militia [4]."
 
 msgid "Bấm trụ, bấm mũi tên xanh để nâng cấp."
 msgstr "Pick a tower, press the green arrow to upgrade."
@@ -1322,3 +1319,279 @@ msgstr "Level %d is unfinished"
 
 msgid "Lưu, về trang chính"
 msgstr "Save and go to menu"
+
+msgid "%s mũi tên trút xuống chỗ đông quái, mỗi mũi %s sát thương"
+msgstr "%s arrows rain on the biggest crowd, %s damage each"
+
+msgid "Xuyên Tâm"
+msgstr "Heartpiercer"
+
+msgid "Bắn con nhiều máu nhất, %s sát thương, xuyên hết giáp"
+msgstr "Shoots the toughest foe for %s damage, ignores armor"
+
+msgid "Tên Lửa"
+msgstr "Fire Arrows"
+
+msgid "Đốt %s quái, mỗi giây mất %s máu trong 4 giây"
+msgstr "Burns %s foes, %s damage per second for 4 s"
+
+msgid "Lá Thuốc"
+msgstr "Healing Leaves"
+
+msgid "Lính hồi %s%% máu khi bị thương nặng"
+msgstr "Badly hurt soldiers heal %s%% health"
+
+msgid "Quăng Lưới"
+msgstr "Net Throw"
+
+msgid "Trói %s quái trong 2 giây, kéo cả quái bay"
+msgstr "Nets %s foes for 2 s, flyers too"
+
+msgid "Khiên Mây"
+msgstr "Rattan Shield"
+
+msgid "Lính bớt %s%% sát thương trong 5 giây"
+msgstr "Soldiers take %s%% less damage for 5 s"
+
+msgid "Tia Pha Lê"
+msgstr "Crystal Beam"
+
+msgid "%s sát thương lên con nhiều máu nhất, bỏ qua kháng phép"
+msgstr "%s damage to the toughest foe, ignores magic resist"
+
+msgid "Gió Đẩy"
+msgstr "Pushing Wind"
+
+msgid "Đẩy lùi %s quái gần thành nhất, trừ trùm"
+msgstr "Pushes back the %s foes nearest the gate, not bosses"
+
+msgid "Phá Giáp"
+msgstr "Sunder"
+
+msgid "Quái quanh mục tiêu mất %s%% giáp và kháng phép trong 5 giây"
+msgstr "Foes around the target lose %s%% armor and resist for 5 s"
+
+msgid "Đá Liên Hoàn"
+msgstr "Rock Volley"
+
+msgid "Ném liền %s hòn đá, mỗi hòn %s sát thương"
+msgstr "Throws %s rocks in a row, %s damage each"
+
+msgid "Hũ Dầu"
+msgstr "Oil Jar"
+
+msgid "Vũng dầu cháy 5 giây, làm chậm, mỗi giây mất %s máu"
+msgstr "A burning oil pool for 5 s: slows, %s damage per second"
+
+msgid "Đá Tảng"
+msgstr "Boulder"
+
+msgid "%s sát thương trong vùng rộng, choáng %s giây"
+msgstr "%s damage in a wide area, stuns for %s s"
+
+msgid "Trống Giục"
+msgstr "Rush Beat"
+
+msgid "Trụ trong tầm bắn nhanh thêm %s%% trong 5 giây"
+msgstr "Towers in range shoot %s%% faster for 5 s"
+
+msgid "Trống Dồn"
+msgstr "Rolling Beat"
+
+msgid "Quái trong tầm chậm %s%% trong 3 giây"
+msgstr "Foes in range are %s%% slower for 3 s"
+
+msgid "Trống Cổ Vũ"
+msgstr "Cheering Beat"
+
+msgid "Tướng và lính trong tầm hồi %s máu"
+msgstr "Heroes and soldiers in range heal %s health"
+
+msgid "Sương Độc"
+msgstr "Toxic Mist"
+
+msgid "Khói độc đọng 5 giây, mỗi giây mất %s máu"
+msgstr "Toxic smoke for 5 s, %s damage per second"
+
+msgid "Ăn Mòn"
+msgstr "Corrosion"
+
+msgid "%s con nhiều giáp nhất mất 70%% giáp trong 6 giây"
+msgstr "The %s most armored foes lose 70%% armor for 6 s"
+
+msgid "Bung Độc"
+msgstr "Venom Burst"
+
+msgid "Mọi quái đang dính độc trong tầm mất %s máu"
+msgstr "Every poisoned foe in range takes %s damage"
+
+msgid "Bãi Chông"
+msgstr "Spike Field"
+
+msgid "Rải liền %s ụ chông dọc đường"
+msgstr "Lays %s spike patches along the road"
+
+msgid "Chông Bật"
+msgstr "Spring Spikes"
+
+msgid "Chông bật lên dưới chân %s quái, mỗi con %s sát thương"
+msgstr "Spikes spring up under %s foes, %s damage each"
+
+msgid "Bẫy Thòng Lọng"
+msgstr "Snare"
+
+msgid "Giữ chân con khỏe nhất %s giây, trừ trùm"
+msgstr "Holds the toughest foe for %s s, not bosses"
+
+msgid "Bổ Nhào"
+msgstr "Dive"
+
+msgid "%s sát thương, quái bay chịu gấp đôi"
+msgstr "%s damage, double against flyers"
+
+msgid "Cuốn Gió"
+msgstr "Gust"
+
+msgid "Thổi lùi %s quái, ưu tiên quái bay, trừ trùm"
+msgstr "Blows back %s foes, flyers first, not bosses"
+
+msgid "Sáo Ru"
+msgstr "Lullaby"
+
+msgid "%s quái ngủ gật 1,6 giây"
+msgstr "%s foes doze off for 1.6 s"
+
+msgid "Lò Chông Tre"
+msgstr "Bamboo Spiker"
+
+msgid "Rải chông, trúng cả quái chui đất"
+msgstr "Lays spikes, hits burrowed foes too"
+
+msgid "Hố Chông"
+msgstr "Spike Pit"
+
+msgid "Hố rộng, làm chậm nhiều"
+msgstr "A wide pit that slows a lot"
+
+msgid "Chông Tẩm Độc"
+msgstr "Poisoned Spikes"
+
+msgid "Giẫm phải thì trúng độc"
+msgstr "Poisons whoever steps on them"
+
+msgid "Nhà Diều Sáo"
+msgstr "Kite House"
+
+msgid "Chuyên đánh quái bay, tầm xa"
+msgstr "Best against flyers, long range"
+
+msgid "Diều Cánh Cắt"
+msgstr "Razor Kite"
+
+msgid "Chém lan cả bầy"
+msgstr "Slashes a whole flock"
+
+msgid "Diều Sáo Ba"
+msgstr "Triple Flute Kite"
+
+msgid "Tiếng sáo làm chậm quái xung quanh"
+msgstr "Its flutes slow foes around the target"
+
+msgid "Thiên Thạch"
+msgstr "Meteors"
+
+msgid "Trúng mọi quái trong vòng, cả quái bay và quái chui đất"
+msgstr "Hits every foe in the circle, flying and burrowed too"
+
+msgid "Dân Quân"
+msgstr "Militia"
+
+msgid "Tù Và"
+msgstr "War Horn"
+
+msgid "Trụ, tướng và lính đánh nhanh thêm 40% trong 8 giây"
+msgstr "Towers, heroes and soldiers attack 40% faster for 8 s"
+
+msgid "Thuốc Nam"
+msgstr "Herbal Medicine"
+
+msgid "Tướng và lính trong vòng hồi 60% máu"
+msgstr "Heroes and soldiers in the circle heal 60% health"
+
+msgid "Gió Bấc"
+msgstr "North Wind"
+
+msgid "Quái trong vòng chậm 55% trong 5 giây, cả quái bay"
+msgstr "Foes in the circle are 55% slower for 5 s, flyers too"
+
+msgid " bậc %d"
+msgstr " rank %d"
+
+msgid "%s, tự ra chiêu %s"
+msgstr "%s, uses %s on their own"
+
+msgid "Quái ở màn này"
+msgstr "Foes on this level"
+
+msgid "Lấy bộ gợi ý"
+msgstr "Use suggestion"
+
+msgid "trùm"
+msgstr "boss"
+
+msgid "chui đất"
+msgstr "burrows"
+
+msgid "giáp dày"
+msgstr "armored"
+
+msgid "kháng phép"
+msgstr "magic resist"
+
+msgid "hay né"
+msgstr "dodges"
+
+msgid "hồi máu"
+msgstr "heals"
+
+msgid "che khiên"
+msgstr "shields allies"
+
+msgid "đóng băng trụ"
+msgstr "freezes towers"
+
+msgid "tách đôi"
+msgstr "splits"
+
+msgid "nổ khi chết"
+msgstr "explodes"
+
+msgid "gọi quân"
+msgstr "summons"
+
+msgid "chạy nhanh"
+msgstr "fast"
+
+msgid "trâu máu"
+msgstr "tough"
+
+msgid "đi đông"
+msgstr "swarms"
+
+msgid "Nhà"
+msgstr "Houses"
+
+msgid "Chiêu"
+msgstr "Spells"
+
+msgid "%d giây"
+msgstr "%d s"
+
+msgid "đã chọn %d/%d"
+msgstr "%d/%d chosen"
+
+msgid "Chọn lại nhà, chiêu"
+msgstr "Change houses, spells"
+
+msgid "bay"
+msgstr "flies"

@@ -66,7 +66,7 @@ func _run() -> void:
 		await _ready_level()
 		game.save.gfx = 3   # máy chạy test chậm thì Tự động sẽ đổi mức giữa chừng
 		game.use_gfx()
-		for part in ["_sharp", "_levels", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_aid", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_resume", "_dice", "_soak"]:
+		for part in ["_sharp", "_levels", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_aid", "_new_houses", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_resume", "_dice", "_soak"]:
 			var t0 := Time.get_ticks_msec()
 			var e0 := errors.n
 			await call(part)
@@ -411,6 +411,52 @@ func _aid() -> void:
 			await _frames(3)
 			_check(game.stage._towers.is_empty(), "bán trụ thì hình phải mất")
 	_board()
+
+
+## Lò Chông và Nhà Diều: năm dáng đều dựng được và có đạn bay ra, chông nằm trên đường có hình đúng số ụ. Chiêu của nhà nào cũng phải vẽ được.
+func _new_houses() -> void:
+	for k in game.Data.TOWERS:
+		for look in (5 if k == "spike" or k == "kite" else 1):
+			_board()
+			var slot: Dictionary = game.slots[0]
+			var allow: Array = game.map.towers
+			game.map.towers = [k]
+			game.build(slot, k)
+			game.map.towers = allow
+			var tw = slot.tower
+			var full: bool = k != "spike" and k != "kite" or look >= 3
+			for i in 2 if full else look:
+				game.upgrade(tw)
+			if full:
+				game.upgrade(tw, maxi(look - 3, 0))
+				for i in 3:
+					for r in 3:
+						game.learn(tw, i)
+			var at: Dictionary = game.near_path(tw.position)
+			for i in 4:
+				var e = game.spawn_enemy(["orc", "bat", "shield", "bat"][i] if k == "kite" else ["orc", "digger", "shield", "orc"][i], 0, at.path)
+				e.d = at.d - i * 14.0
+				e.spd = 0.0
+				e.max_hp = 1e5
+				e.hp = 1e5
+				e._place()
+			var flew := false
+			var laid := 0
+			for i in 260:
+				await process_frame
+				flew = flew or game.projectiles.any(func(p): return p.has("_pos"))
+				laid = maxi(laid, game.traps.size())
+				if game.stage._trap_n.size() != game.traps.size():
+					_check(absi(game.stage._trap_n.size() - game.traps.size()) <= 2, "%s: hình ụ chông không khớp số ụ" % k)
+			if k == "spike" or k == "kite":
+				_check(flew, "%s dáng %d phải có thứ bay ra" % [k, look])
+				_check(k == "kite" or laid > 0, "lò chông dáng %d phải có chông nằm trên đường" % look)
+			game.sell(tw)
+			await _frames(3)
+			_check(game.stage._towers.is_empty(), "bán %s thì hình phải mất" % k)
+	_board()
+	await _frames(3)
+	_check(game.stage._trap_n.is_empty(), "ván mới thì không còn ụ chông nào")
 
 
 ## Quái thoát vào cổng thì đi tiếp ra khỏi màn hình rồi mới biến, kể cả khi vừa dính đòn chưa chạm. Tên đang đuổi theo thì cắm đất.

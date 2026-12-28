@@ -8,7 +8,7 @@ const Kit = preload("res://scripts/view/mesh_kit.gd")
 const GOLD := Color("#f0c04a")
 const STEEL := Color("#c3ccd6")
 const WOOD := Color("#7d5230")
-const STRAW := Color("#f3cf74")
+const STRAW := Color("#ecd9a0")
 const RED := Color("#c5362a")
 const OGRE := Color("#5c6b3a")
 const OGRE_OLD := Color("#4d5c45")
@@ -49,21 +49,21 @@ const CAST := {
 	"soldier_0": {"base": "Rogue", "scale": 0.45, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg"],
 		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["", 0.38, 0.58, Color("#a5502e")], ["", -1, -1, Color("#8a6a48")]], "gear": ["hat", "spear", "rattan"]},
 	"soldier_1": {"base": "Rogue", "scale": 0.46, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg", "Rogue_Cape"],
-		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["Cape", 0.0, 1.0, Color("#8f2a20")], ["", 0.38, 0.58, Color("#b8352a")], ["", -1, -1, Color("#d0a146")]], "gear": ["hat_gold", "spear", "shield_red", "shoulder:r:#c5362a:#f0c04a", "shoulder:l:#c5362a:#f0c04a"]},
+		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["Cape", 0.0, 1.0, Color("#8f2a20")], ["", 0.38, 0.58, Color("#b8352a")], ["", -1, -1, Color("#d0a146")]], "gear": ["maloi:#a8342a:#7a4a28", "spear", "shield_red", "shoulder:r:#c5362a:#f0c04a", "shoulder:l:#c5362a:#f0c04a"]},
 	"soldier_2": {"base": "Knight", "scale": 0.47, "parts": ["Knight_Arm", "Knight_Body", "Knight_Head", "Knight_Leg", "Knight_Cape"],
-		"dye": [["Leg", -1, -1, Color("#5a4030")], ["Arm", -1, -1, Color("#a83a2c")], ["Head", 0.08, 0.12, Color("#1c1512")], ["Head", 0.05, 0.08, null], ["Head", 0.4, 0.7, Color("#1c1512")], ["Cape", 0.0, 1.0, Color("#a02a20")], ["", 0.9, 1.0, Color("#c5362a")], ["", -1, -1, Color("#c08f3e"), 0.6]], "gear": ["helm_gold", "spear", "shield_red"]},
+		"dye": [["Leg", -1, -1, Color("#5a4030")], ["Arm", -1, -1, Color("#a83a2c")], ["Head", 0.08, 0.12, Color("#1c1512")], ["Head", 0.05, 0.08, null], ["Head", 0.4, 0.7, Color("#1c1512")], ["Cape", 0.0, 1.0, Color("#a02a20")], ["", 0.9, 1.0, Color("#c5362a")], ["", -1, -1, Color("#c08f3e"), 0.6]], "gear": ["maloi:#a8342a:#f0c04a", "spear", "shield_red"]},
 	"soldier_3": {"base": "Knight", "scale": 0.52, "parts": ["Knight_Arm", "Knight_Body", "Knight_Head", "Knight_Leg", "Knight_Cape"],
-		"dye": [["Leg", -1, -1, Color("#3c5068")], ["Head", 0.08, 0.12, Color("#1c1512")], ["Head", 0.05, 0.08, null], ["Head", 0.4, 0.7, Color("#1c1512")], ["Cape", 0.0, 1.0, Color("#1f5f94")], ["", 0.9, 1.0, Color("#2f7fc0")], ["", -1, -1, Color("#9fb4c8"), 0.6]], "gear": ["helm_blue", "spear_long", "shield_tower"]},
+		"dye": [["Leg", -1, -1, Color("#3c5068")], ["Head", 0.08, 0.12, Color("#1c1512")], ["Head", 0.05, 0.08, null], ["Head", 0.4, 0.7, Color("#1c1512")], ["Cape", 0.0, 1.0, Color("#1f5f94")], ["", 0.9, 1.0, Color("#2f7fc0")], ["", -1, -1, Color("#9fb4c8"), 0.6]], "gear": ["maloi:#2a5f8c:#dfe5ec", "spear_long", "shield_tower"]},
 	"soldier_4": {"base": "Barbarian", "scale": 0.48, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg"],
 		"dye": [["Head", -1, -1, Color("#2a1d18")], ["", 0.5, 0.7, Color("#7a2230")], ["", -1, -1, Color("#6b4a38")]], "gear": ["topknot", "headband", "sabre_r", "sabre_l"]},
 	"reinf": {"base": "Barbarian", "scale": 0.45, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg", "1H_Axe$"],
 		"dye": [["1H_Axe", 0.5, 0.7, Color("#8b98a5")], ["Head", -1, -1, Color("#3a2a20")], ["", 0.5, 0.7, Color("#5f8a3c")], ["", -1, -1, Color("#8c7a55")]], "gear": ["hat", "rattan"]},
 	"hero": {"base": "Knight", "scale": 0.60, "parts": ["Knight_Arm", "Knight_Body", "Knight_Head", "Knight_Leg", "Knight_Cape"],
-		"dye": [["Leg", -1, -1, Color("#4a3b3a")], ["Head", 0.08, 0.12, Color("#1c1512")], ["Head", 0.05, 0.08, null], ["Head", 0.4, 0.7, Color("#1c1512")], ["Cape", 0.0, 1.0, Color("#d03427")], ["", 0.9, 1.0, Color("#f0b53a")], ["", 0.0, 0.08, Color("#8a5a28")], ["Body", -1, -1, Color("#1f9a94"), 0.5], ["", -1, -1, Color("#1f9a94")]], "gear": ["helm_hero", "glaive", "shoulder:r:#1f9a94:#f0c04a", "shoulder:l:#1f9a94:#f0c04a", "bracer:r:#f0c04a:#c5362a", "bracer:l:#f0c04a:#c5362a", "skirt:cape:#1f9a94:#f0c04a", "apron:#c5362a:#f0c04a", "mirror"]},
+		"dye": [["Leg", -1, -1, Color("#4a3b3a")], ["Head", 0.08, 0.12, Color("#1c1512")], ["Head", 0.05, 0.08, null], ["Head", 0.4, 0.7, Color("#1c1512")], ["Cape", 0.0, 1.0, Color("#d03427")], ["", 0.9, 1.0, Color("#b98a42")], ["", 0.0, 0.08, Color("#8a5a28")], ["Body", -1, -1, Color("#a9763a"), 0.6], ["", -1, -1, Color("#74472c")]], "gear": ["axe_scarf", "glaive", "shoulder:r:#8a5a34:#b98a42", "shoulder:l:#8a5a34:#b98a42", "bracer:r:#6a4028:#b98a42", "bracer:l:#6a4028:#b98a42", "skirt:cape:#74472c:#b98a42", "apron:#c5362a:#b98a42", "mirror"]},
 	"hero_nguyet": {"base": "Rogue", "scale": 0.57, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg", "Rogue_Cape", "2H_Crossbow"],
 		"dye": [["Head", 0.0, 0.054, Color("#33263f")], ["Leg", 0.0, 0.047, Color("#4a4590")], ["Leg", 0.047, 0.056, Color("#c9cfe8")], ["Crossbow", -1, -1, Color("#d9b04a")], ["Cape", 0.0, 1.0, Color("#dfe4fb")], ["Head", -1, -1, Color("#231a2c")], ["", 0.38, 0.62, Color("#5a5fc4")], ["", -1, -1, Color("#c9cfe8")]], "gear": ["hair_bun", "sash", "shoulder:r:#c9cfe8:#f0c04a", "shoulder:l:#c9cfe8:#f0c04a", "quiver"]},
 	"hero_son": {"base": "Barbarian", "scale": 0.72, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg"],
-		"dye": [["Head", -1, -1, Color("#3a2c22")], ["", 0.5, 0.7, Color("#a8452a")], ["", -1, -1, Color("#6e5a44")]], "gear": ["helm_horn", "maul", "drum_shield", "shoulder:r:#c58a3c:#f0c04a", "shoulder:l:#c58a3c:#f0c04a", "skirt:#c58a3c:#7a3320", "apron:#7a2a1c:#f0c04a"]},
+		"dye": [["Head", -1, -1, Color("#3a2c22")], ["", 0.5, 0.7, Color("#a8452a")], ["", -1, -1, Color("#6e5a44")]], "gear": ["helm_buffalo", "maul", "drum_shield", "shoulder:r:#c58a3c:#f0c04a", "shoulder:l:#c58a3c:#f0c04a", "skirt:#c58a3c:#7a3320", "apron:#7a2a1c:#f0c04a"]},
 	"hero_van": {"base": "Mage", "scale": 0.58, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg", "Mage_Cape", "2H_Staff"],
 		"dye": [["Staff", 0.15, 0.62, Color("#8fdcff")], ["Cape", 0.0, 1.0, Color("#7fb6e0")], ["Head", -1, -1, Color("#e9eef6")], ["", 0.62, 0.8, Color("#e4edf7")], ["", 0.45, 0.62, Color("#5fa8d8")], ["", -1, -1, Color("#a9c6dd")]], "gear": ["hat_white", "sash_blue", "mantle:#3f86c4:#f0c04a"]},
 	"hero_hac": {"base": "Rogue", "scale": 0.56, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg"],
@@ -71,25 +71,25 @@ const CAST := {
 	"bowman": {"base": "Rogue", "scale": 0.40, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg", "2H_Crossbow"],
 		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["Crossbow", -1, -1, Color("#8a8f98")], ["", 0.38, 0.58, Color("#3f7a4a")]], "gear": ["hat"]},
 	# người trong tháp: pháp sư theo cấp tháp, người nạp đá, người kéo tời, người châm ngòi
-	"wizard": {"base": "Mage", "scale": 0.42, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg", "Mage_Cape", "Mage_Hat", "2H_Staff"],
-		"dye": [["Staff", 0.15, 0.62, Color("#6fdcff")], ["Cape", 0.0, 1.0, Color("#27488f")], ["Hat", 0.0, 1.0, Color("#2f59ad")], ["Hat", -1, -1, Color("#2f59ad")], ["Head", -1, -1, Color("#dfe4ea")], ["", 0.62, 0.8, Color("#3a68c0")], ["", 0.45, 0.62, Color("#d8b45a")]], "gear": ["beard"]},
-	"wizard_gold": {"base": "Mage", "scale": 0.43, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg", "Mage_Cape", "Mage_Hat", "2H_Staff"],
-		"dye": [["Staff", 0.15, 0.62, Color("#7fe6ff")], ["Cape", 0.0, 1.0, Color("#b3372a")], ["Hat", 0.0, 1.0, Color("#e0b048")], ["Hat", -1, -1, Color("#e0b048")], ["Head", -1, -1, Color("#eef1f5")], ["", 0.62, 0.8, Color("#c8452f")], ["", 0.45, 0.62, Color("#f0c04a")]], "gear": ["beard", "shoulder:r:#b3372a:#f0c04a", "shoulder:l:#b3372a:#f0c04a"]},
-	"wizard_ice": {"base": "Mage", "scale": 0.44, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg", "Mage_Cape", "Mage_Hat", "2H_Staff"],
-		"dye": [["Staff", 0.15, 0.62, Color("#d6f6ff")], ["Cape", 0.0, 1.0, Color("#cfe9f8")], ["Hat", 0.0, 1.0, Color("#eaf6fd")], ["Hat", -1, -1, Color("#eaf6fd")], ["Head", -1, -1, Color("#f4f8fc")], ["", 0.62, 0.8, Color("#8cc8ea")], ["", 0.45, 0.62, Color("#e9f6ff")]], "gear": ["beard"]},
-	"wizard_storm": {"base": "Mage", "scale": 0.44, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg", "Mage_Cape", "Mage_Hat", "2H_Staff"],
-		"dye": [["Staff", 0.15, 0.62, Color("#d08aff")], ["Cape", 0.0, 1.0, Color("#3b2468")], ["Hat", 0.0, 1.0, Color("#55309a")], ["Hat", -1, -1, Color("#55309a")], ["Head", -1, -1, Color("#c9c2d8")], ["", 0.62, 0.8, Color("#6a3cc0")], ["", 0.45, 0.62, Color("#e0b048")]], "gear": ["beard", "shoulder:r:#3b2468:#c9b8e8", "shoulder:l:#3b2468:#c9b8e8"]},
+	"wizard": {"base": "Mage", "scale": 0.42, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg", "Mage_Cape", "2H_Staff"],
+		"dye": [["Staff", 0.15, 0.62, Color("#6fdcff")], ["Cape", 0.0, 1.0, Color("#27488f")], ["Head", -1, -1, Color("#dfe4ea")], ["", 0.62, 0.8, Color("#3a68c0")], ["", 0.45, 0.62, Color("#d8b45a")]], "gear": ["turban:#2f59ad:#6fdcff", "beard"]},
+	"wizard_gold": {"base": "Mage", "scale": 0.43, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg", "Mage_Cape", "2H_Staff"],
+		"dye": [["Staff", 0.15, 0.62, Color("#7fe6ff")], ["Cape", 0.0, 1.0, Color("#b3372a")], ["Head", -1, -1, Color("#eef1f5")], ["", 0.62, 0.8, Color("#c8452f")], ["", 0.45, 0.62, Color("#f0c04a")]], "gear": ["turban:#e0b048:#c8452f", "beard", "shoulder:r:#b3372a:#f0c04a", "shoulder:l:#b3372a:#f0c04a"]},
+	"wizard_ice": {"base": "Mage", "scale": 0.44, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg", "Mage_Cape", "2H_Staff"],
+		"dye": [["Staff", 0.15, 0.62, Color("#d6f6ff")], ["Cape", 0.0, 1.0, Color("#cfe9f8")], ["Head", -1, -1, Color("#f4f8fc")], ["", 0.62, 0.8, Color("#8cc8ea")], ["", 0.45, 0.62, Color("#e9f6ff")]], "gear": ["turban:#dcedf6:#8fdcff", "beard"]},
+	"wizard_storm": {"base": "Mage", "scale": 0.44, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg", "Mage_Cape", "2H_Staff"],
+		"dye": [["Staff", 0.15, 0.62, Color("#d08aff")], ["Cape", 0.0, 1.0, Color("#3b2468")], ["Head", -1, -1, Color("#c9c2d8")], ["", 0.62, 0.8, Color("#6a3cc0")], ["", 0.45, 0.62, Color("#e0b048")]], "gear": ["turban:#55309a:#d08aff", "beard", "shoulder:r:#3b2468:#c9b8e8", "shoulder:l:#3b2468:#c9b8e8"]},
 	"loader": {"base": "Barbarian", "scale": 0.42, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg"],
 		"dye": [["Head", -1, -1, Color("#2a1d18")], ["", 0.5, 0.7, Color("#b5722c")], ["", -1, -1, Color("#7d6248")]], "gear": ["headband"]},
 	"winder": {"base": "Rogue", "scale": 0.40, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg"],
 		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["", 0.38, 0.58, Color("#8a4a2c")]], "gear": ["hat"]},
 	"gunner": {"base": "Rogue", "scale": 0.40, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg"],
-		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["", 0.38, 0.58, Color("#a02a20")], ["", -1, -1, Color("#c9a050")]], "gear": ["hat_gold", "torch"]},
+		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["", 0.38, 0.58, Color("#a02a20")], ["", -1, -1, Color("#c9a050")]], "gear": ["maloi:#5a3320:#6a6f7a", "torch"]},
 	# người đánh trống, đôi giã trống đồng, thầy thuốc và thầy độc
 	"drummer": {"base": "Barbarian", "scale": 0.42, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg"],
 		"dye": [["Head", -1, -1, Color("#2a1d18")], ["", 0.5, 0.7, Color("#c23a2a")], ["", -1, -1, Color("#5d4234")]], "gear": ["topknot", "headband", "drumstick_r", "drumstick_l", "apron:#c23a2a:#f0c04a"]},
 	"drummer_war": {"base": "Barbarian", "scale": 0.45, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg"],
-		"dye": [["Head", -1, -1, Color("#2a1d18")], ["", 0.5, 0.7, Color("#8c1d16")], ["", -1, -1, Color("#6a2a20")]], "gear": ["hat_gold", "drumstick_r", "drumstick_l", "shoulder:r:#b3261c:#f0c04a", "shoulder:l:#b3261c:#f0c04a", "mirror", "apron:#e0b048:#f0c04a"]},
+		"dye": [["Head", -1, -1, Color("#2a1d18")], ["", 0.5, 0.7, Color("#8c1d16")], ["", -1, -1, Color("#6a2a20")]], "gear": ["maloi:#a8342a:#f0c04a", "drumstick_r", "drumstick_l", "shoulder:r:#b3261c:#f0c04a", "shoulder:l:#b3261c:#f0c04a", "mirror", "apron:#e0b048:#f0c04a"]},
 	"pounder": {"base": "Barbarian", "scale": 0.42, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg"],
 		"dye": [["Head", -1, -1, Color("#231815")], ["", 0.5, 0.7, Color("#3f7f70")], ["", -1, -1, Color("#7a5a34")]], "gear": ["topknot", "feather_crown", "pestle", "skirt:x:#c98a3a:#4f8a76", "bracer:r:#b98a42:#f0c04a", "bracer:l:#b98a42:#f0c04a"]},
 	"herbalist": {"base": "Mage", "scale": 0.42, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg"],
@@ -167,38 +167,51 @@ static func gear(k: Kit, name: String) -> String:
 	var c1 := Color(word[-2]) if word.size() > 2 else GOLD
 	var c2 := Color(word[-1]) if word.size() > 2 else GOLD
 	match word[0]:
-		"hat", "hat_gold":
-			var top := Color("#a8342a") if name == "hat_gold" else STRAW
-			k.lathe(Vector3(0, 0.60, -0.02), [[0.0, 0.10, WOOD], [0.70, 0.0, STRAW.darkened(0.35)], [0.80, -0.05, STRAW.darkened(0.2)], [0.82, -0.01, top.darkened(0.12)], [0.58, 0.27, top],
-				[0.34, 0.54, top.lightened(0.06)], [0.13, 0.76, top.lightened(0.1)], [0.0, 0.88, GOLD if name == "hat_gold" else STRAW.lightened(0.15)]], 20)
-			for i in 4:
-				var y := 0.0 + i * 0.19
-				var r := lerpf(0.82, 0.22, float(i) / 3.4)
-				k.lathe(Vector3(0, 0.60 + y, -0.02), [[r + 0.014, 0.0, (GOLD if name == "hat_gold" else STRAW.darkened(0.32))], [r - 0.03, 0.04, (GOLD if name == "hat_gold" else STRAW.darkened(0.32))]], 20)
-			# nan nón chạy từ chóp xuống vành
-			for i in 16:
-				var a := TAU * i / 16.0
+		"hat":
+			# nón lá: lá trắng ngà, vành tre mảnh từ chóp xuống, quai vải
+			k.lathe(Vector3(0, 0.60, -0.02), [[0.0, 0.10, WOOD], [0.70, 0.0, STRAW.darkened(0.35)], [0.80, -0.05, STRAW.darkened(0.22)], [0.82, -0.01, STRAW.darkened(0.10)], [0.0, 0.86, STRAW.lightened(0.10)]], 20)
+			for i in 9:
+				var t := i / 9.0
+				k.lathe(Vector3(0, 0.60 + t * 0.87, -0.02), [[0.832 * (1.0 - t) + 0.006, -0.012, STRAW.darkened(0.30)], [0.832 * (1.0 - t) - 0.010, 0.012, STRAW.darkened(0.30)]], 20)
+			for i in 14:
+				var a := TAU * i / 14.0
 				var d := Vector3(cos(a), 0, sin(a))
-				var rib := GOLD.darkened(0.25) if name == "hat_gold" else STRAW.darkened(0.20)
-				k.tube([d * 0.12 + Vector3(0, 1.365, -0.02), d * 0.345 + Vector3(0, 1.145, -0.02), d * 0.585 + Vector3(0, 0.875, -0.02), d * 0.815 + Vector3(0, 0.60, -0.02)], 0.011, 0.015, rib, 4)
-			if name == "hat_gold":
-				k.rod(Vector3(0, 1.44, -0.02), Vector3(0, 1.66, -0.06), 0.03, 0.02, GOLD, 6)
-				k.ball(Vector3(0, 1.62, -0.10), Vector3(0.10, 0.13, 0.12), RED, 8)
+				k.rod(d * 0.825 + Vector3(0, 0.60, -0.02), d * 0.06 + Vector3(0, 1.405, -0.02), 0.010, 0.006, STRAW.darkened(0.16), 4)
+			_strap(k, Color("#a8485a"))
 			return "head"
-		"helm_gold", "helm_blue", "helm_hero":
-			c1 = {"helm_gold": Color("#d9a53c"), "helm_blue": Color("#a9bfd6"), "helm_hero": Color("#f2c24a")}[name]
-			c2 = {"helm_gold": Color("#b5352a"), "helm_blue": Color("#2f7fc0"), "helm_hero": Color("#1f8f8a")}[name]
-			k.lathe(Vector3(0, 0.48, -0.03), [[0.62, 0.04, c1.darkened(0.2)], [0.66, 0.10, c1], [0.60, 0.16, c1], [0.60, 0.34, c2], [0.50, 0.54, c2], [0.32, 0.70, c1], [0.14, 0.78, c1], [0.10, 0.90, c1], [0.0, 1.0, c1.lightened(0.2)]], 18)
-			for s in [-1.0, 1.0]:
-				k.box(Vector3(s * 0.57, 0.36, -0.05), Vector3(0.09, 0.42, 0.42), c1, 0.03)
-				if name == "helm_hero":
-					k.tube([Vector3(s * 0.2, 0.86, 0.5), Vector3(s * 0.42, 1.02, 0.5), Vector3(s * 0.52, 1.26, 0.40)], 0.05, 0.012, GOLD, 6)
-			k.box(Vector3(0, 0.36, -0.52), Vector3(0.86, 0.42, 0.09), c2.darkened(0.1), 0.03)
-			k.ball(Vector3(0, 0.74, 0.55), Vector3(0.10, 0.12, 0.06), Color("#e8402f"), 8)
-			var h := 0.62 if name == "helm_hero" else 0.36
-			for i in 7:
-				var a := -0.5 + i * 0.16
-				k.tube([Vector3(0, 1.42, -0.03), Vector3(sin(a) * 0.12, 1.42 + h * 0.7, -0.12), Vector3(sin(a) * 0.34, 1.42 + h * 0.75, -0.42), Vector3(sin(a) * 0.4, 1.42 + h * 0.1, -0.72)], 0.06, 0.012, k.jit(RED if name != "helm_blue" else Color("#f0f4f8"), 0.12), 5, 1.0 if name == "helm_hero" else 0.8, 0.15)
+		"maloi":
+			# nón ma lôi: đan bằng cật tre, chóp cao vuốt nhọn, vành loe. c1 = màu nẹp vành và quai, c2 = màu chóp
+			var w := Color("#c79f55")
+			var prof := [[0.90, -0.02], [0.71, 0.18], [0.54, 0.40], [0.31, 0.66], [0.12, 0.96]]
+			k.lathe(Vector3(0, 0.65, -0.02), [[0.0, 0.10, WOOD], [0.70, 0.0, w.darkened(0.45)], [0.88, -0.06, w.darkened(0.30)], [0.90, -0.02, w.darkened(0.12)], [0.71, 0.18, w], [0.54, 0.40, w], [0.31, 0.66, w.lightened(0.08)], [0.12, 0.96, w.lightened(0.10)], [0.0, 1.04, w]], 20)
+			for turn in [-1.0, 1.0]:   # nan đan chéo hai chiều
+				for i in 9:
+					var pts := []
+					for j in prof.size():
+						var a: float = TAU * i / 9.0 + turn * j * 0.30
+						pts.append(Vector3(cos(a) * prof[j][0], 0.656 + prof[j][1], sin(a) * prof[j][0] - 0.02))
+					k.tube(pts, 0.015, 0.009, w.darkened(0.30) if turn > 0.0 else w.lightened(0.22), 4)
+			k.lathe(Vector3(0, 0.65, -0.02), [[0.87, -0.065, c1], [0.925, -0.03, c1], [0.87, 0.022, c1]], 20)
+			k.lathe(Vector3(0, 1.05, -0.02), [[0.545, -0.03, c1], [0.555, 0.0, c1], [0.505, 0.03, c1]], 16)
+			k.lathe(Vector3(0, 1.57, -0.02), [[0.135, 0.0, c2], [0.11, 0.08, c2], [0.05, 0.20, c2], [0.0, 0.32, c2]], 10)
+			_strap(k, c1)
+			return "head"
+		"axe_scarf":
+			# khăn đầu rìu: vải đỏ quấn trùm tóc, hai đầu khăn vểnh trước trán như lưỡi rìu, búi tó sau đỉnh đầu
+			var d := RED.darkened(0.12)
+			k.ball(Vector3(0, 0.78, 0.0), Vector3(0.575, 0.43, 0.625), d, 16)
+			for i in 3:
+				k.push(Vector3(0, 0.62 + i * 0.12, 0.0), Vector3(-0.14, 0, 0.09 * (1 if i % 2 else -1)))
+				var r := 0.675 - 0.030 * i * i
+				k.lathe(Vector3.ZERO, [[r - 0.07, -0.07, d.darkened(0.2)], [r, -0.03, RED], [r + 0.012, 0.02, RED.lightened(0.05)], [r - 0.06, 0.07, d]], 18)
+				k.pop()
+			k.ball(Vector3(0, 1.28, -0.22), Vector3(0.21, 0.19, 0.21), Color("#1c1512"), 10)
+			k.lathe(Vector3(0, 1.16, -0.21), [[0.17, -0.04, d], [0.20, 0.0, RED], [0.17, 0.04, d]], 12)
+			k.ball(Vector3(0.10, 0.76, 0.67), Vector3(0.11, 0.10, 0.08), RED.lightened(0.05), 8)
+			for q in [[Vector3(0.10, 0.76, 0.69), Vector3(-0.20, 1.20, 0.70), Vector3(0.08, 1.32, 0.66)], [Vector3(0.10, 0.76, 0.69), Vector3(0.26, 1.26, 0.62), Vector3(0.52, 1.08, 0.58)]]:
+				for z in [-1.0, 1.0]:
+					var o := Vector3(0, 0, z * 0.018)
+					k.tri(q[0] + o, q[1] + o, q[2] + o, RED.lightened(0.08) if z > 0.0 else d, q[0] - o * 9.0)
 			return "head"
 		"hair_bun":
 			var hair := Color("#231a2c")
@@ -219,11 +232,13 @@ static func gear(k: Kit, name: String) -> String:
 			k.hang(from, -0.15, -0.57, 0.4)   # trước bụng, mềm quá thì lún vào đùi
 			k.ball(Vector3(0.05, -0.12, 0.40), Vector3(0.09, 0.09, 0.06), GOLD, 8)
 			return "chest"
-		"helm_horn":
+		"helm_buffalo":
+			# mũ đồng gắn cặp sừng trâu
 			var br := Color("#c58a3c")
 			k.lathe(Vector3(0, 0.50, -0.02), [[0.60, 0.0, br.darkened(0.25)], [0.65, 0.05, br], [0.62, 0.14, br], [0.60, 0.30, br.lightened(0.06)], [0.46, 0.50, br], [0.20, 0.63, br], [0.0, 0.68, GOLD]], 18)
 			for s in [-1.0, 1.0]:
-				k.tube([Vector3(s * 0.50, 0.72, 0.0), Vector3(s * 0.80, 0.80, 0.04), Vector3(s * 0.94, 1.06, 0.10), Vector3(s * 0.86, 1.32, 0.16)], 0.12, 0.02, Color("#f0e2bd"), 8)
+				k.tube([Vector3(s * 0.46, 0.80, 0.0), Vector3(s * 0.84, 0.80, -0.04), Vector3(s * 1.10, 0.98, -0.06), Vector3(s * 1.12, 1.26, -0.02), Vector3(s * 0.92, 1.48, 0.04)], 0.13, 0.02, Color("#4a4340"), 8)
+				k.lathe(Vector3(s * 0.50, 0.80, 0.0), [[0.0, -0.13, br], [0.13, -0.10, br.darkened(0.2)], [0.13, 0.10, br.darkened(0.2)], [0.0, 0.13, br]], 10)
 				k.box(Vector3(s * 0.56, 0.34, 0.0), Vector3(0.08, 0.36, 0.36), br, 0.03)
 			for i in 5:   # rèm giáp che gáy
 				var a := PI - 0.96 + i * 0.48
@@ -465,21 +480,17 @@ static func gear(k: Kit, name: String) -> String:
 				k.tube([Vector3(0, l - 0.08, 0), Vector3(cos(a) * 0.13, l - 0.2, sin(a) * 0.13), Vector3(cos(a) * 0.1, l - 0.38, sin(a) * 0.1)], 0.04, 0.01, RED if name == "spear" else Color("#2f7fc0"), 4, 0.55)
 			return "handslot.r"
 		"glaive":
-			k.rod(Vector3(0, -1.15, 0), Vector3(0, 1.30, 0), 0.055, 0.05, Color("#7c2018"), 8)
-			k.ball(Vector3(0, -1.2, 0), Vector3(0.08, 0.13, 0.08), GOLD, 8)
-			k.lathe(Vector3(0, 1.26, 0), [[0.06, -0.06, GOLD], [0.13, 0.0, GOLD], [0.13, 0.08, GOLD], [0.06, 0.16, GOLD]], 10)
-			var edge := [[-0.06, 1.38, 0.16], [-0.10, 1.70, 0.30], [-0.06, 2.05, 0.40], [0.10, 2.34, 0.44], [0.40, 2.62, 0.42]]
+			k.rod(Vector3(0, -1.15, 0), Vector3(0, 1.30, 0), 0.055, 0.05, Color("#5a3824"), 8)
+			k.ball(Vector3(0, -1.2, 0), Vector3(0.08, 0.13, 0.08), Color("#b98a42"), 8)
+			k.lathe(Vector3(0, 1.26, 0), [[0.06, -0.06, Color("#b98a42")], [0.13, 0.0, Color("#b98a42")], [0.13, 0.08, Color("#b98a42")], [0.06, 0.16, Color("#b98a42")]], 10)
+			var edge := [[-0.08, 1.38, 0.10], [-0.10, 1.72, 0.15], [-0.07, 2.08, 0.22], [0.02, 2.42, 0.29], [0.26, 2.78, 0.33]]
 			for s in [-1.0, 1.0]:
 				for i in edge.size() - 1:
 					var a: Array = edge[i]
 					var b: Array = edge[i + 1]
 					var o := Vector3(0, 0, s * 0.035)
-					k.quad(Vector3(a[0], a[1], 0) + o, Vector3(a[2] * 0.55, a[1] - 0.01, 0) + o, Vector3(lerpf(b[0], b[2], 0.55), b[1], 0) + o, Vector3(b[0], b[1], 0) + o, STEEL, Vector3(0.1, 1.9, 0))
-					k.quad(Vector3(a[2] * 0.55, a[1] - 0.01, 0) + o, Vector3(a[2], a[1], 0), Vector3(b[2], b[1], 0), Vector3(lerpf(b[0], b[2], 0.55), b[1], 0) + o, Color(0.86, 0.95, 1.0, 0.86), Vector3(0.1, 1.9, 0))
-			k.tube([Vector3(-0.05, 1.62, 0), Vector3(-0.24, 1.72, 0), Vector3(-0.28, 1.95, 0)], 0.05, 0.01, GOLD, 5)
-			for i in 6:
-				var a := TAU * i / 6.0
-				k.tube([Vector3(0, 1.22, 0), Vector3(cos(a) * 0.15, 1.08, sin(a) * 0.15), Vector3(cos(a) * 0.12, 0.86, sin(a) * 0.12)], 0.045, 0.01, RED, 4, 0.55)
+					k.quad(Vector3(a[0], a[1], 0) + o, Vector3(lerpf(a[0], a[2], 0.55), a[1], 0) + o, Vector3(lerpf(b[0], b[2], 0.55), b[1], 0) + o, Vector3(b[0], b[1], 0) + o, STEEL, Vector3(0.1, 1.9, 0))
+					k.quad(Vector3(lerpf(a[0], a[2], 0.55), a[1], 0) + o, Vector3(a[2], a[1], 0), Vector3(b[2], b[1], 0), Vector3(lerpf(b[0], b[2], 0.55), b[1], 0) + o, Color(0.86, 0.95, 1.0, 0.86), Vector3(0.1, 1.9, 0))
 			return "handslot.r"
 		"sabre_r", "sabre_l":
 			k.rod(Vector3(0, -0.2, 0), Vector3(0, 0.14, 0), 0.045, 0.045, Color("#3a1a14"), 7)
@@ -915,6 +926,12 @@ static func gear(k: Kit, name: String) -> String:
 			return "lowerleg." + word[1]
 	push_error("Chưa có món đồ: " + name)
 	return "head"
+
+
+## Quai nón từ hai bên vành xuống cằm.
+static func _strap(k: Kit, col: Color) -> void:
+	for s in [-1.0, 1.0]:
+		k.tube([Vector3(s * 0.60, 0.62, 0.04), Vector3(s * 0.575, 0.24, 0.14), Vector3(s * 0.30, -0.06, 0.34), Vector3(0.0, -0.10, 0.42)], 0.026, 0.026, col, 5)
 
 
 ## Một phiến vảy hình thoi có gờ giữa. go: hướng mũi vảy chĩa tới, out: hướng ra ngoài thân.

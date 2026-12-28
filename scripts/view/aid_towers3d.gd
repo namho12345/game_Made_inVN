@@ -2,14 +2,20 @@ extends RefCounted
 ## Mô hình hai loại trụ hỗ trợ: Trống Trận (drum) và Lò Thuốc Độc (poison). towers3d.gd gọi vào đây; look: 0–2 = cấp 1–3, 3 và 4 = hai nhánh.
 
 const Kit = preload("res://scripts/view/mesh_kit.gd")
+const Houses = preload("res://scripts/view/houses3d.gd")
 
 const GOLD := Color("#f0c04a")
 const WOOD := Color("#96622f")
 const WOOD_D := Color("#6b4322")
-const BAMBOO := Color("#cdb75a")
+const BAMBOO := Color("#c0ab5c")
 const STONE := Color("#aaa294")
 const RED := Color("#a83c28")
-const LAC := Color("#93301f")
+## Gỗ lim để mộc, ngói nung, vôi đắp, rạ; sơn son chỉ dành cho thân trống.
+const LAC := Color("#6a3d26")
+const TILE := Color("#7f4632")
+const LIME := Color("#d8cdb2")
+const STRAW := Color("#b79a5e")
+const SON := Color("#93301f")
 const IRON := Color("#6a6f7a")
 const HIDE := Color("#efdfb6")
 const BRONZE := Color("#b98a42")
@@ -17,6 +23,7 @@ const PATINA := Color("#4f8a76")
 const CLAY := Color("#b5683f")
 const BRICK := Color("#a4553c")
 const JADE := Color("#3f7d56")
+const LEAF := Color("#7d7f45")
 const PLUM := Color("#4c2c5e")
 ## Nước độc: alpha thấp là tự sáng.
 const VENOM := Color(0.30, 0.66, 0.06, 0.55)
@@ -46,7 +53,7 @@ static func drum_static(k: Kit, look: int) -> void:
 		_bronze_dais(k, y)
 		return
 	k.stone_ring(Vector3(0, 0.02, 0), 0.80, y - 0.06, STONE, 1 if look < 2 else 2, 15)
-	k.lathe(Vector3.ZERO, [[0.0, y - 0.02, WOOD], [0.70, y - 0.02, WOOD_D], [0.76, y, GOLD if look >= 2 else WOOD_D], [0.74, y + 0.015, WOOD], [0.0, y + 0.015, WOOD]], 20)
+	k.lathe(Vector3.ZERO, [[0.0, y - 0.02, WOOD], [0.70, y - 0.02, WOOD_D], [0.76, y, LAC if look >= 2 else WOOD_D], [0.74, y + 0.015, WOOD], [0.0, y + 0.015, WOOD]], 20)
 	for i in 9:
 		k.box(Vector3(-0.56 + i * 0.14, y + 0.012, 0), Vector3(0.13, 0.03, sqrt(maxf(0.01, 0.50 - pow(-0.56 + i * 0.14, 2))) * 2.0), k.jit(WOOD, 0.1), 0.004)
 	# bục cho người đánh đứng cao hơn mặt trống
@@ -64,18 +71,21 @@ static func drum_static(k: Kit, look: int) -> void:
 			for s in [-1.0, 1.0]:
 				_bamboo(k, Vector3(s * 0.30, y - 0.1, -0.62), Vector3(s * 0.30, y + 0.52, -0.62), 0.030)
 		1:
-			_gate(k, y, 1.06, LAC, 0.60)
-			for s in [-1.0, 1.0]:
-				k.lantern(Vector3(s * 0.40, y + 0.80, -0.60), 0.06)
-		2:
-			_gate(k, y, 1.34, LAC, 0.62)
-			k.push(Vector3(0, 0, -0.68))
-			k.tile_roof(y + 1.34, y + 1.54, Vector2(0.84, 0.23), Vector2(0.60, 0.03), RED, 0.13)
-			k.rod(Vector3(-0.62, y + 1.57, 0), Vector3(0.62, y + 1.57, 0), 0.04, 0.04, GOLD, 7)
+			_shed(k, y, 1.20, 0.60)
+			k.push(Vector3(0, 0, -0.62))
+			k.thatch(y + 1.16, y + 1.44, Vector2(0.80, 0.32), Vector2(0.52, 0.04), STRAW, 3)
+			k.rod(Vector3(-0.54, y + 1.47, 0), Vector3(0.54, y + 1.47, 0), 0.036, 0.036, STRAW.darkened(0.25), 7)
 			k.pop()
 			for s in [-1.0, 1.0]:
-				k.lantern(Vector3(s * 0.74, y + 0.94, -0.50), 0.06)
-				_side_drum(k, Vector3(s * 0.56, y, 0.28), 0.13, 0.20, LAC)
+				k.torch(Vector3(s * 0.62, y - 0.02, 0.24), 0.42)
+		2:
+			_shed(k, y, 1.34, 0.62)
+			k.push(Vector3(0, 0, -0.62))
+			Houses._gable(k, y + 1.30, y + 1.60, Vector2(0.86, 0.34), TILE, LAC, LIME)
+			k.pop()
+			for s in [-1.0, 1.0]:
+				k.torch(Vector3(s * 0.70, y - 0.02, 0.02), 0.44)
+				_side_drum(k, Vector3(s * 0.56, y, 0.30), 0.13, 0.20, SON)
 		3:
 			# giá giáo hai bên, rào khiên quanh bệ; cờ do towers3d cắm
 			for s in [-1.0, 1.0]:
@@ -92,7 +102,7 @@ static func drum_static(k: Kit, look: int) -> void:
 			for i in 7:
 				var a := 0.42 + i * (PI - 0.84) / 6.0
 				k.push(Vector3(cos(a) * 0.80, y - 0.10, sin(a) * 0.80), Vector3(PI / 2.0 - 0.15, PI / 2.0 - a, 0))
-				k.lathe(Vector3.ZERO, [[0.13, -0.02, LAC], [0.135, 0.01, GOLD], [0.10, 0.03, RED], [0.04, 0.045, GOLD], [0.0, 0.06, GOLD]], 12)
+				k.lathe(Vector3.ZERO, [[0.13, -0.02, Color("#8f6a3a")], [0.135, 0.01, Color("#b98f52")], [0.10, 0.03, Color("#cda566")], [0.04, 0.045, BRONZE], [0.0, 0.06, BRONZE]], 12)
 				k.pop()
 
 
@@ -101,7 +111,7 @@ static func _step(k: Kit, at: Vector3, trim: bool) -> void:
 	for i in 3:
 		k.box(at + Vector3(0, 0, (i - 1) * 0.112), Vector3(0.48, 0.03, 0.105), k.jit(WOOD, 0.1), 0.006)
 	if trim:
-		k.box(at + Vector3(0, -0.012, 0.172), Vector3(0.50, 0.035, 0.016), GOLD, 0.0)
+		k.box(at + Vector3(0, -0.012, 0.172), Vector3(0.50, 0.035, 0.016), LAC.lightened(0.15), 0.0)
 
 
 static func _bamboo(k: Kit, a: Vector3, b: Vector3, r: float) -> void:
@@ -112,14 +122,14 @@ static func _bamboo(k: Kit, a: Vector3, b: Vector3, r: float) -> void:
 		k.rod(p - d, p + d, r * 1.16, r * 1.16, Color("#8f7b33"), 7)
 
 
-## Khung cổng sau lưng người đánh trống.
-static func _gate(k: Kit, y: float, h: float, col: Color, x: float) -> void:
+## Khung gỗ lim đỡ mái che sau lưng người đánh trống: cột kê đá, xà thẳng, kẻ chống.
+static func _shed(k: Kit, y: float, h: float, x: float) -> void:
 	for s in [-1.0, 1.0]:
-		k.rod(Vector3(s * x, y - 0.1, -0.60), Vector3(s * x, y + h, -0.60), 0.048, 0.042, col, 8)
-		k.lathe(Vector3(s * x, y, -0.60), [[0.075, 0.0, GOLD], [0.075, 0.05, GOLD], [0.05, 0.06, GOLD]], 9)
-		k.ball(Vector3(s * x, y + h + 0.03, -0.60), Vector3.ONE * 0.055, GOLD, 8)
-	k.tube([Vector3(-x - 0.16, y + h - 0.02, -0.60), Vector3(-x, y + h - 0.08, -0.60), Vector3(0, y + h - 0.10, -0.60), Vector3(x, y + h - 0.08, -0.60), Vector3(x + 0.16, y + h - 0.02, -0.60)], 0.045, 0.045, col.lightened(0.05), 7)
-	k.rod(Vector3(-x, y + h - 0.24, -0.60), Vector3(x, y + h - 0.24, -0.60), 0.026, 0.026, col, 6)
+		k.lathe(Vector3(s * x, y, -0.60), [[0.080, 0.0, STONE], [0.072, 0.05, STONE], [0.0, 0.055, STONE]], 9)
+		k.rod(Vector3(s * x, y - 0.1, -0.60), Vector3(s * x, y + h, -0.60), 0.048, 0.042, LAC, 8)
+		k.rod(Vector3(s * x, y + h - 0.30, -0.60), Vector3(s * (x - 0.20), y + h - 0.07, -0.60), 0.022, 0.022, LAC.lightened(0.08), 6)
+		k.rod(Vector3(s * x, y + h - 0.02, -0.86), Vector3(s * x, y + h - 0.02, -0.36), 0.028, 0.028, LAC, 6)
+	k.rod(Vector3(-x - 0.10, y + h - 0.05, -0.60), Vector3(x + 0.10, y + h - 0.05, -0.60), 0.034, 0.034, LAC.lightened(0.05), 7)
 
 
 ## Giá đỡ: bốn chân chéo, vòng ôm thân trống.
@@ -134,13 +144,13 @@ static func _stand(k: Kit, look: int) -> void:
 		var foot := DRUM_AT * Vector3(1, 0, 1) + d * (r * 1.28) + Vector3(0, y, 0)
 		var top := DRUM_AT * Vector3(1, 0, 1) + d * (r * 1.12) + Vector3(0, y + lift + 0.10, 0)
 		k.rod(foot, top, 0.038, 0.034, col, 7)
-		k.ball(top, Vector3.ONE * 0.045, GOLD if look >= 1 else col, 7)
+		k.ball(top, Vector3.ONE * 0.045, col.lightened(0.12), 7)
 		var e := Vector3(cos(a + PI / 2.0), 0, sin(a + PI / 2.0))
 		k.rod(foot + Vector3(0, 0.08, 0), DRUM_AT * Vector3(1, 0, 1) + e * (r * 1.28) + Vector3(0, y + 0.08, 0), 0.026, 0.026, col, 6)
 
 
 static func _side_drum(k: Kit, at: Vector3, r: float, h: float, col: Color) -> void:
-	k.lathe(at, [[0.0, 0.0, col], [r * 0.9, 0.0, GOLD], [r * 1.12, h * 0.5, col], [r, h, col], [r * 1.02, h + 0.012, GOLD], [r * 0.92, h + 0.016, HIDE], [0.0, h + 0.018, HIDE]], 14)
+	k.lathe(at, [[0.0, 0.0, col], [r * 0.9, 0.0, LAC], [r * 1.12, h * 0.5, col], [r, h, col], [r * 1.02, h + 0.012, LAC], [r * 0.92, h + 0.016, HIDE], [0.0, h + 0.018, HIDE]], 14)
 
 
 ## Thân trống, gốc ở đáy. Mặt da ngửa lên.
@@ -150,13 +160,13 @@ static func drum_body(k: Kit, look: int) -> void:
 	if look == 4:
 		_bronze(k, r, h)
 		return
-	var col: Color = [Color("#a06a35"), Color("#a8321f"), Color("#b02c1c"), Color("#8c1d16")][look]
-	var trim := GOLD if look >= 1 else WOOD_D
+	var col: Color = [Color("#a06a35"), Color("#8a4a28"), Color("#96301f"), Color("#8c1d16")][look]   # gỗ mít để mộc, lên cấp mới sơn son
+	var trim := BRONZE if look == 3 else WOOD_D
 	k.lathe(Vector3.ZERO, [[0.0, 0.0, HIDE], [r * 0.95, 0.0, HIDE], [r * 1.0, 0.03, trim], [r * 1.02, 0.05, trim], [r * 1.13, h * 0.32, col], [r * 1.17, h * 0.5, col.lightened(0.05)], [r * 1.13, h * 0.68, col], [r * 1.03, h - 0.06, col],
 		[r * 1.04, h - 0.035, trim], [r * 1.02, h, trim], [r * 0.96, h + 0.012, HIDE.darkened(0.08)], [0.0, h + 0.016, HIDE]], 24)
 	for i in 20:
 		var a := TAU * i / 20.0
-		k.ball(Vector3(cos(a) * r * 1.05, h - 0.075, sin(a) * r * 1.05), Vector3.ONE * 0.017, GOLD if look >= 1 else IRON, 5)
+		k.ball(Vector3(cos(a) * r * 1.05, h - 0.075, sin(a) * r * 1.05), Vector3.ONE * 0.017, BRONZE if look >= 1 else IRON, 5)
 	if look == 0:   # dây chão căng da
 		for i in 12:
 			var a := TAU * i / 12.0
@@ -165,37 +175,39 @@ static func drum_body(k: Kit, look: int) -> void:
 				k.rod(Vector3(cos(q[0]) * r * (1.05 if q[2] < 0.1 else 1.18), q[2], sin(q[0]) * r * (1.05 if q[2] < 0.1 else 1.18)),
 					Vector3(cos(q[1]) * r * (1.18 if q[2] < 0.1 else 1.05), q[3], sin(q[1]) * r * (1.18 if q[2] < 0.1 else 1.05)), 0.011, 0.011, Color("#e5d2a0"), 4)
 	else:
-		k.lathe(Vector3.ZERO, [[r * 1.165, h * 0.45, GOLD], [r * 1.19, h * 0.5, GOLD], [r * 1.165, h * 0.55, GOLD]], 24)
+		k.lathe(Vector3.ZERO, [[r * 1.165, h * 0.45, trim], [r * 1.19, h * 0.5, trim], [r * 1.165, h * 0.55, trim]], 24)
 	var top := h + 0.022
 	var under := Vector3(0, -9, 0)
-	var ink := RED if look < 3 else Color("#8c1d16")
-	_band(k, top, r * 0.80, r * 0.72, ink)
-	if look < 3:   # tam thái: ba giọt nước đuổi nhau
-		for i in 3:
-			var a0 := TAU * i / 3.0
-			for j in 9:
-				var u0 := j / 9.0
-				var u1 := (j + 1) / 9.0
-				var p := func(u: float, side: float) -> Vector3:
-					var a := a0 + u * 2.3
-					var m := r * lerpf(0.34, 0.60, u)
-					var w := r * 0.19 * pow(1.0 - u, 0.7)
-					return Vector3(cos(a) * (m + w * side), top, sin(a) * (m + w * side))
-				k.quad(p.call(u0, -1), p.call(u0, 1), p.call(u1, 1), p.call(u1, -1), ink if i else Color("#2a1d18"), under)
-			var c := Vector3(cos(a0), 0, sin(a0)) * r * 0.34 + Vector3(0, top, 0)
-			for j in 8:
-				var b0 := TAU * j / 8.0
-				var b1 := TAU * (j + 1) / 8.0
-				k.tri(c, c + Vector3(cos(b0), 0, sin(b0)) * r * 0.19, c + Vector3(cos(b1), 0, sin(b1)) * r * 0.19, ink if i else Color("#2a1d18"), under)
-	else:   # mặt trời tám cánh vàng viền đỏ
-		for q in [[0.68, 0.36, ink, 0.0], [0.56, 0.27, Color("#f2b61e"), 0.003]]:
-			for i in 16:
-				var a0 := i * PI / 8.0
-				var a1 := a0 + PI / 8.0
-				var r0: float = r * (q[0] if i % 2 == 0 else q[1])
-				var r1: float = r * (q[1] if i % 2 == 0 else q[0])
-				k.tri(Vector3(0, top + q[3], 0), Vector3(cos(a0) * r0, top + q[3], sin(a0) * r0), Vector3(cos(a1) * r1, top + q[3], sin(a1) * r1), q[2], under)
-		k.ball(Vector3(0, top, 0), Vector3(r * 0.14, 0.02, r * 0.14), ink, 12)
+	var ink: Color = [Color("#6b3a22"), Color("#6b3a22"), Color("#7a2a1a"), Color("#8c1d16")][look]
+	_drum_face(k, top, r, ink, ink, [8, 10, 12, 14][look], [0, 6, 8, 9][look])
+	k.ball(Vector3(0, top, 0), Vector3(r * 0.10, 0.012, r * 0.10), ink if look < 3 else BRONZE, 10)
+
+
+## Hoa văn mặt trống: ngôi sao giữa, các vành, răng lược và chim mỏ dài bay vòng tròn.
+static func _drum_face(k: Kit, top: float, r: float, col: Color, tooth: Color, rays: int, birds: int) -> void:
+	var under := Vector3(0, -9, 0)
+	for q in [[0.90, 0.84], [0.70, 0.665], [0.44, 0.40]]:
+		_band(k, top, r * q[0], r * q[1], col)
+	for i in 28:
+		var a := TAU * i / 28.0
+		var d := Vector3(cos(a), 0, sin(a))
+		var o := Vector3(-sin(a), 0, cos(a)) * r * 0.045
+		k.tri(d * r * 0.72 + o + Vector3(0, top, 0), d * r * 0.72 - o + Vector3(0, top, 0), d * r * 0.81 + Vector3(0, top, 0), tooth, under)
+	for i in birds:
+		var a := TAU * i / birds
+		var d := Vector3(cos(a), 0, sin(a))
+		var at := d * r * 0.55 + Vector3(0, top, 0)
+		var f := Vector3(-sin(a), 0, cos(a)) * r * 0.10
+		var s := d * r * 0.075
+		k.tri(at + f * 0.55 + s * 0.25, at + f * 0.55 - s * 0.25, at + f * 1.75 + s * 0.15, col, under)    # đầu và mỏ dài
+		k.tri(at + f * 0.75, at - f * 0.6 + s * 0.42, at - f * 0.6 - s * 0.42, col, under)                 # thân
+		k.tri(at + f * 0.35, at - f * 0.75 + s * 1.35, at - f * 0.15, col, under)                          # cánh
+		k.tri(at - f * 0.3, at - f * 1.35 + s * 0.35, at - f * 1.35 - s * 0.35, col, under)                # đuôi
+	for i in rays:
+		var a := TAU * i / rays
+		var d := Vector3(cos(a), 0, sin(a))
+		var o := Vector3(-sin(a), 0, cos(a)) * r * 0.10 * 12.0 / maxf(rays, 10)
+		k.tri(d * r * 0.10 + o + Vector3(0, top + 0.004, 0), d * r * 0.10 - o + Vector3(0, top + 0.004, 0), d * r * 0.37 + Vector3(0, top + 0.002, 0), col, under)
 
 
 ## Vành tròn phẳng nằm ngửa.
@@ -221,25 +233,7 @@ static func _bronze(k: Kit, r: float, h: float) -> void:
 		var d := Vector3(cos(a), 0, sin(a))
 		k.tube([d * r * 1.02 + Vector3(0, h * 0.72, 0), d * r * 1.22 + Vector3(0, h * 0.62, 0), d * r * 1.12 + Vector3(0, h * 0.44, 0), d * r * 0.78 + Vector3(0, h * 0.42, 0)], 0.022, 0.022, BRONZE, 6)
 	var top := h + 0.018
-	for q in [[0.90, 0.84], [0.70, 0.665], [0.44, 0.40]]:
-		_band(k, top, r * q[0], r * q[1], GOLD)
-	for i in 28:   # hoa văn răng lược
-		var a := TAU * i / 28.0
-		var d := Vector3(cos(a), 0, sin(a))
-		var o := Vector3(-sin(a), 0, cos(a)) * r * 0.045
-		k.tri(d * r * 0.72 + o + Vector3(0, top, 0), d * r * 0.72 - o + Vector3(0, top, 0), d * r * 0.81 + Vector3(0, top, 0), GOLD.darkened(0.12), Vector3(0, -9, 0))
-	for i in 9:   # vành chim Lạc bay
-		var a := TAU * i / 9.0
-		var at := Vector3(cos(a), 0, sin(a)) * r * 0.55 + Vector3(0, top, 0)
-		var f := Vector3(-sin(a), 0, cos(a)) * r * 0.10
-		var s := Vector3(cos(a), 0, sin(a)) * r * 0.075
-		k.tri(at + f * 1.3, at - f * 0.5 + s * 0.4, at - f * 0.5 - s * 0.4, GOLD, Vector3(0, -9, 0))
-		k.tri(at + f * 0.3, at - f * 0.7 + s * 1.3, at - f * 0.2, GOLD, Vector3(0, -9, 0))
-	for i in 12:   # ngôi sao mười hai cánh
-		var a := TAU * i / 12.0
-		var d := Vector3(cos(a), 0, sin(a))
-		var o := Vector3(-sin(a), 0, cos(a)) * r * 0.10
-		k.tri(d * r * 0.10 + o + Vector3(0, top + 0.004, 0), d * r * 0.10 - o + Vector3(0, top + 0.004, 0), d * r * 0.37 + Vector3(0, top + 0.002, 0), GOLD, Vector3(0, -9, 0))
+	_drum_face(k, top, r, GOLD, GOLD.darkened(0.12), 12, 9)
 	k.ball(Vector3(0, top, 0), Vector3(r * 0.15, 0.022, r * 0.15), Color(1.0, 0.86, 0.42, 0.6), 12)
 	for i in 4:   # cóc
 		var a := TAU * i / 4.0 + PI / 4.0
@@ -286,7 +280,7 @@ static func poison_static(k: Kit, look: int) -> void:
 	var P: Vector3 = BREWER[look]
 	var st: Color = [STONE, STONE, Color("#9aa394"), Color("#8f9a88"), Color("#7d748a")][look]
 	k.stone_ring(Vector3(0, 0.02, 0), 0.80, y - 0.04, st, 1 if look < 2 else 2, 15)
-	k.lathe(Vector3.ZERO, [[0.76, y - 0.03, st.darkened(0.15)], [0.76, y, GOLD if look >= 2 else st.lightened(0.05)], [0.70, y + 0.012, Color("#8f7a55")], [0.0, y + 0.012, Color("#8f7a55")]], 20)
+	k.lathe(Vector3.ZERO, [[0.76, y - 0.03, st.darkened(0.15)], [0.76, y, st.lightened(0.05)], [0.70, y + 0.012, Color("#8f7a55")], [0.0, y + 0.012, Color("#8f7a55")]], 20)
 	k.box(Vector3(P.x, y + P.y / 2.0, P.z), Vector3(0.46, P.y, 0.30), WOOD_D if look < 4 else PLUM, 0.015)
 	_step(k, Vector3(P.x, y + P.y, P.z), look >= 2)
 	_furnace(k, look)
@@ -412,12 +406,12 @@ static func _flames(k: Kit, at: Vector3, r: float) -> void:
 	k.rod(at, at + Vector3(0, r * 1.7, 0), r * 0.5, 0.0, Color(1.0, 0.74, 0.2, 0.3), 6)
 
 
-## Hũ sành bịt miệng bằng vải đỏ, hoặc để hở thấy thuốc.
+## Hũ sành bịt miệng bằng lá chuối khô buộc lạt, hoặc để hở thấy thuốc.
 static func _jar(k: Kit, at: Vector3, r: float, col: Color, capped: bool) -> void:
 	k.lathe(at, [[0.0, 0.0, col.darkened(0.3)], [r * 0.65, 0.0, col.darkened(0.3)], [r, r * 0.8, col], [r * 0.92, r * 1.35, col.lightened(0.06)], [r * 0.52, r * 1.85, col], [r * 0.62, r * 2.0, col.lightened(0.15)], [0.0, r * 1.95, VENOM if not capped else col]], 13)
 	if capped:
-		k.lathe(at + Vector3(0, r * 1.95, 0), [[r * 0.80, -r * 0.22, RED.darkened(0.15)], [r * 0.62, 0.02, RED], [r * 0.5, r * 0.22, RED.lightened(0.08)], [0.0, r * 0.28, RED.lightened(0.08)]], 11)
-		k.lathe(at + Vector3(0, r * 1.92, 0), [[r * 0.66, -0.012, GOLD], [r * 0.70, 0.0, GOLD], [r * 0.66, 0.012, GOLD]], 11)
+		k.lathe(at + Vector3(0, r * 1.95, 0), [[r * 0.80, -r * 0.22, LEAF.darkened(0.15)], [r * 0.62, 0.02, LEAF], [r * 0.5, r * 0.22, LEAF.lightened(0.10)], [0.0, r * 0.28, LEAF.lightened(0.10)]], 11)
+		k.lathe(at + Vector3(0, r * 1.92, 0), [[r * 0.66, -0.012, STRAW], [r * 0.70, 0.0, STRAW], [r * 0.66, 0.012, STRAW]], 11)
 
 
 static func _basket(k: Kit, at: Vector3) -> void:
@@ -452,20 +446,19 @@ static func _herbs(k: Kit, y: float, z: float, x: float) -> void:
 			k.rod(Vector3(px, y - 0.04, z), Vector3(px, y - 0.08, z), 0.024, 0.026, RED, 6)
 
 
-## Mái che sau lưng thầy thuốc: mái rạ, lên cấp thì lợp ngói xanh.
+## Mái che sau lưng thầy thuốc: mái rạ, lên cấp thì lợp ngói.
 static func _lean_to(k: Kit, y: float, tiled: bool) -> void:
 	var h := 1.14 if not tiled else 1.24
-	var col := WOOD_D if not tiled else LAC
+	var col := WOOD_D
 	for s in [-1.0, 1.0]:
 		k.rod(Vector3(s * 0.60, y - 0.1, -0.60), Vector3(s * 0.60, y + h, -0.60), 0.042, 0.038, col, 7)
 	k.rod(Vector3(-0.66, y + h - 0.06, -0.60), Vector3(0.66, y + h - 0.06, -0.60), 0.034, 0.034, col, 7)
 	_herbs(k, y + h - 0.08, -0.54, 0.54)
 	k.push(Vector3(0, 0, -0.68))
 	if tiled:
-		k.tile_roof(y + h - 0.02, y + h + 0.24, Vector2(0.82, 0.27), Vector2(0.54, 0.03), JADE, 0.13)
-		k.rod(Vector3(-0.56, y + h + 0.27, 0), Vector3(0.56, y + h + 0.27, 0), 0.038, 0.038, GOLD, 7)
+		Houses._gable(k, y + h - 0.02, y + h + 0.26, Vector2(0.84, 0.34), Color("#7a5a3a"), LAC, LIME)
 	else:
-		k.thatch(y + h - 0.04, y + h + 0.24, Vector2(0.78, 0.34), Vector2(0.50, 0.04), Color("#c9b04a"), 3)
+		k.thatch(y + h - 0.04, y + h + 0.24, Vector2(0.78, 0.34), Vector2(0.50, 0.04), STRAW, 3)
 		k.rod(Vector3(-0.52, y + h + 0.27, 0), Vector3(0.52, y + h + 0.27, 0), 0.036, 0.036, Color("#8f7b33"), 7)
 	k.pop()
 

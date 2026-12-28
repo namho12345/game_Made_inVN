@@ -3,6 +3,7 @@
 uniform sampler2D leaves : source_color, filter_linear_mipmap, repeat_disable;
 uniform float wind = 0.0;
 #ifdef RICH
+#include "lamp.gdshaderinc"
 varying vec3 hue;
 #endif
 void vertex() {
@@ -34,6 +35,9 @@ void fragment() {
 	ALBEDO = c;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = c * rim * 0.12;
+#ifdef RICH
+	if (lamps > 0.0) EMISSION += c * lamp_light((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+#endif
 }
 // Lá mỏng: nắng lọt qua nên phía khuất vẫn sáng và ngả vàng.
 void light() {

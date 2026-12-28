@@ -10,17 +10,15 @@ const CAMP := 1
 const RALLY := 2
 const HERO := 3
 const WAVE := 4
-const SKILL := 5
-const SPELL := 6
-const UPGRADE := 7
+const SPELL := 5
+const UPGRADE := 6
 const TEXT := [
 	"Bấm ô đá, chọn Chòi Nỏ Tre.",
 	"Xây Trại Lính ở ô khác để chặn quái.",
 	"Bấm Trại Lính, bấm lá cờ, chọn chỗ mới trên đường.",
-	"Chọn tướng [1], bấm chỗ trên đường hoặc con quái cần đánh.",
+	"Chọn tướng [1], bấm chỗ trên đường hoặc quái cần đánh. Tướng tự ra chiêu.",
 	"Bấm đầu lâu để gọi quái.",
-	"Tướng tự ra chiêu khi quái tụ đông, cần gấp thì bấm [2].",
-	"Thả thiên thạch [5] vào quái, hoặc gọi dân quân [6].",
+	"Thả thiên thạch [3] vào quái, hoặc gọi dân quân [4].",
 	"Bấm trụ, bấm mũi tên xanh để nâng cấp.",
 ]
 const BOX := Rect2(412, 510, 540, 74)
@@ -90,9 +88,7 @@ func update() -> void:
 	for i in g.heroes.size():
 		if g.heroes[i].home.distance_to(_home[i]) > 4.0:
 			done[HERO] = true
-		if g.heroes[i].skill_cd > 0.0:
-			done[SKILL] = true
-	if g.cd.meteor > 0.0 or g.cd.reinf > 0.0:
+	if g.stats.spells > 0:
 		done[SPELL] = true
 	if g.wave > 0:   # đã gọi quái thì thôi nhắc các bước chuẩn bị
 		for i in WAVE + 1:
@@ -150,11 +146,9 @@ func target() -> Vector2:
 		WAVE:
 			var w: Array = g.wave_buttons()
 			return w[0] if not w.is_empty() else Vector2.INF
-		SKILL:
-			return acts[1].p
 		SPELL:
 			if g.ability == "":
-				return acts[4].p
+				return acts[2].p
 			for e in g.enemies:
 				if not e.dead and e.d > 40.0:
 					return g.scr(e.position)

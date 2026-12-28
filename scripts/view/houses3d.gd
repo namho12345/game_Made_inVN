@@ -6,7 +6,7 @@ const Kit = preload("res://scripts/view/mesh_kit.gd")
 const Plants = preload("res://scripts/view/plants3d.gd")
 
 const TIMBER := Color("#6b4a30")
-const TILE := Color("#8f4f39")
+const TILE := Color("#84503d")
 const LIME := Color("#d8cdb2")
 const STRAW := Color("#a38e66")
 const BRICK := Color("#a9674a")
@@ -369,7 +369,7 @@ static func gate(k: Kit) -> void:
 		for i in 4:
 			var a := TAU * (i + 0.5) / 4.0
 			k.rod(Vector3(cos(a) * 0.32, 1.64, sin(a) * 0.32), Vector3(cos(a) * 0.32, 2.03, sin(a) * 0.32), 0.032, 0.030, TIMBER, 6)
-		k.tile_roof(2.00, 2.36, Vector2(0.50, 0.50), Vector2(0.04, 0.04), roof, 0.07, 0.07, lime)
+		k.tile_roof(2.00, 2.36, Vector2(0.50, 0.50), Vector2(0.04, 0.04), roof, 0.035, 0.07, lime)
 		k.lathe(Vector3(0, 2.36, 0), [[0.07, 0.0, lime], [0.04, 0.05, lime], [0.055, 0.09, lime], [0.0, 0.17, lime]], 9)
 		k.pop()
 	# vòm cổng
@@ -394,8 +394,15 @@ static func gate(k: Kit) -> void:
 	# biển đá trên vòm
 	k.box(Vector3(0, 1.36, 0.45), Vector3(0.70, 0.19, 0.03), lime, 0.01)
 	k.box(Vector3(0, 1.36, 0.465), Vector3(0.62, 0.13, 0.012), Color("#59615c"), 0.0)
-	for i in 3:
-		k.box(Vector3(-0.18 + i * 0.18, 1.36, 0.473), Vector3(0.085, 0.085, 0.008), Color("#d9c98f"), 0.0)
+	k.ball(Vector3(0, 1.36, 0.472), Vector3(0.026, 0.026, 0.008), Color("#d9c98f"), 9)   # ngôi sao, hai bên là chim
+	for i in 10:
+		var a := TAU * i / 10.0
+		k.rod(Vector3(cos(a) * 0.026, 1.36 + sin(a) * 0.026, 0.474), Vector3(cos(a) * 0.058, 1.36 + sin(a) * 0.058, 0.474), 0.009, 0.001, Color("#d9c98f"), 4)
+	for s in [-1.0, 1.0]:
+		var o := Vector3(s * 0.18, 1.355, 0.474)
+		k.rod(o + Vector3(s * 0.07, 0, 0), o - Vector3(s * 0.05, 0, 0), 0.004, 0.016, Color("#d9c98f"), 4)
+		k.rod(o - Vector3(s * 0.05, 0, 0), o - Vector3(s * 0.11, -0.008, 0), 0.010, 0.001, Color("#d9c98f"), 4)
+		k.rod(o, o + Vector3(s * 0.045, 0.050, 0), 0.016, 0.002, Color("#d9c98f"), 4)
 	for sx in [-1.0, 1.0]:
 		_nghe(k, Vector3(sx * 0.92, 0.0, 0.66), sx)
 		# hoa thị gạch thông gió
@@ -418,21 +425,13 @@ static func gate(k: Kit) -> void:
 		for q in [-0.15, -0.09, -0.03, 0.03, 0.09, 0.15]:
 			k.box(Vector3(x + q, 1.81, 0.275), Vector3(0.018, 0.36, 0.014), Color("#5b3a22"), 0.0)
 		k.box(Vector3(x, 1.72, 0.277), Vector3(0.32, 0.16, 0.012), Color("#6d4527"), 0.0)
-	k.tile_roof(2.00, 2.36, Vector2(1.04, 0.70), Vector2(0.56, 0.26), roof, 0.10, 0.07, lime)
+	k.tile_roof(2.00, 2.36, Vector2(1.04, 0.70), Vector2(0.56, 0.26), roof, 0.055, 0.07, lime)
 	k.box(Vector3(0, 2.44, 0), Vector3(0.94, 0.20, 0.42), lime, 0.0)
 	for i in 9:
 		k.box(Vector3(-0.40 + i * 0.10, 2.44, 0.215), Vector3(0.016, 0.16, 0.012), Color("#5b3a22"), 0.0)
-	k.tile_roof(2.52, 2.90, Vector2(0.74, 0.48), Vector2(0.42, 0.03), roof, 0.09, 0.07, lime)
-	k.box(Vector3(0, 2.94, 0), Vector3(0.88, 0.07, 0.07), lime, 0.01)
-	# mặt trời đắp vôi giữa nóc, hai đầu kìm cuộn
-	k.push(Vector3(0, 3.05, 0), Vector3(PI / 2.0, 0, 0))
-	k.lathe(Vector3(0, -0.02, 0), [[0.0, 0.0, lime], [0.075, 0.0, lime], [0.075, 0.04, lime], [0.0, 0.04, lime]], 14)
-	k.pop()
-	for i in 5:
-		var a := PI * i / 4.0
-		k.rod(Vector3(cos(a) * 0.07, 3.05 + sin(a) * 0.07, 0), Vector3(cos(a) * 0.13, 3.05 + sin(a) * 0.13, 0), 0.018, 0.004, lime, 5)
+	k.tile_roof(2.52, 2.90, Vector2(0.74, 0.48), Vector2(0.46, 0.03), roof, 0.050, 0.07, lime)
+	k.ridge(Vector3(0, 2.88, 0), 0.47, true, lime)
 	for s in [-1.0, 1.0]:
-		k.tube([Vector3(s * 0.44, 2.94, 0), Vector3(s * 0.52, 3.00, 0), Vector3(s * 0.50, 3.09, 0), Vector3(s * 0.42, 3.10, 0)], 0.042, 0.014, lime, 6)
 		_festival_flag(k, Vector3(s * 1.52, 1.16, 0.0), 0.42)
 
 

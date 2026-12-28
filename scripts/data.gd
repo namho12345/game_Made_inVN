@@ -44,6 +44,7 @@ const TOWERS := {
 	},
 	"artillery": {
 		"name": "Máy Bắn Đá", "desc": "Đánh lan, không bắn được quái bay",
+		"ground": true,
 		"cost": [120, 170, 240], "range": [150.0, 160.0, 175.0], "rate": [2.7, 2.5, 2.3],
 		"dmg": [[12, 20], [22, 36], [36, 56]], "splash": [45.0, 52.0, 60.0], "dtype": "phys",
 		"branch": [
@@ -67,6 +68,26 @@ const TOWERS := {
 		"branch": [
 			{"name": "Vạc Khói Độc", "desc": "Khói độc đọng trên đường", "cost": 280, "range": 160.0, "rate": 2.8, "dps": 24.0, "sec": 2.0, "cloud": 50.0, "cloud_t": 5.0},
 			{"name": "Cổ Độc", "desc": "Độc mạnh, lây khi quái chết", "cost": 290, "range": 160.0, "rate": 1.5, "dps": 48.0, "sec": 6.0, "spread": 3},
+		],
+	},
+	# dmg của Lò Chông là sát thương mỗi lần giẫm (nửa giây một lần), life: ụ chông nằm lại bao lâu
+	"spike": {
+		"name": "Lò Chông Tre", "desc": "Rải chông, trúng cả quái chui đất", "from": 1, "ground": true,
+		"cost": [85, 125, 185], "range": [112.0, 120.0, 130.0], "rate": [3.0, 2.8, 2.6],
+		"dmg": [[5, 8], [9, 14], [15, 23]], "splash": [32.0, 34.0, 37.0], "life": [4.5, 4.5, 4.5], "slow": [0.15, 0.18, 0.2], "dtype": "phys",
+		"branch": [
+			{"name": "Hố Chông", "desc": "Hố rộng, làm chậm nhiều", "cost": 270, "range": 138.0, "rate": 2.6, "dmg": [23, 33], "splash": 48.0, "life": 5.5, "slow": 0.45},
+			{"name": "Chông Tẩm Độc", "desc": "Giẫm phải thì trúng độc", "cost": 280, "range": 145.0, "rate": 2.2, "dmg": [17, 25], "splash": 38.0, "life": 5.0, "slow": 0.2, "dps": 26.0, "sec": 4.0},
+		],
+	},
+	# air: quái bay chịu gấp mấy lần
+	"kite": {
+		"name": "Nhà Diều Sáo", "desc": "Chuyên đánh quái bay, tầm xa", "from": 2,
+		"cost": [90, 130, 190], "range": [172.0, 184.0, 196.0], "rate": [1.2, 1.1, 1.0],
+		"dmg": [[7, 11], [13, 19], [21, 32]], "air": [2.5, 2.5, 2.5], "dtype": "phys",
+		"branch": [
+			{"name": "Diều Cánh Cắt", "desc": "Chém lan cả bầy", "cost": 270, "range": 208.0, "rate": 1.0, "dmg": [44, 62], "air": 2.5, "splash": 52.0},
+			{"name": "Diều Sáo Ba", "desc": "Tiếng sáo làm chậm quái xung quanh", "cost": 260, "range": 212.0, "rate": 1.1, "dmg": [38, 54], "air": 2.3, "splash": 60.0, "slow": 0.35, "slow_t": 1.8},
 		],
 	},
 }
@@ -217,10 +238,17 @@ const VOICE_LINES_VI := {
 	"wave": ["Giặc tới! Giữ thành!"],
 }
 
+## Chiêu của người chơi, mỗi ván mang theo tối đa MAX_SPELLS chiêu. r: bán kính, 0 là bấm một cái dùng ngay. from: mở từ màn thứ mấy.
 const ABIL := {
-	"meteor": {"cd": 40.0, "r": 60.0},
-	"reinf": {"cd": 20.0, "r": 30.0},
+	"meteor": {"name": "Thiên Thạch", "desc": "Trúng mọi quái trong vòng, cả quái bay và quái chui đất", "cd": 40.0, "r": 78.0, "from": 1, "col": "#7a2a16"},
+	"reinf": {"name": "Dân Quân", "desc": "Gọi 2 dân quân trong 15 giây", "cd": 20.0, "r": 30.0, "from": 1, "col": "#2f4f7a"},
+	"horn": {"name": "Tù Và", "desc": "Trụ, tướng và lính đánh nhanh thêm 40% trong 8 giây", "cd": 45.0, "r": 0.0, "from": 3, "col": "#8a5a1c", "sec": 8.0, "val": 0.4},
+	"herbs": {"name": "Thuốc Nam", "desc": "Tướng và lính trong vòng hồi 60% máu", "cd": 28.0, "r": 85.0, "from": 5, "col": "#2f6b3a", "val": 0.6},
+	"gale": {"name": "Gió Bấc", "desc": "Quái trong vòng chậm 55% trong 5 giây, cả quái bay", "cd": 32.0, "r": 95.0, "from": 7, "col": "#2c6076", "sec": 5.0, "val": 0.55},
 }
+## Mỗi ván mang theo nhiều nhất bấy nhiêu loại nhà, bấy nhiêu chiêu.
+const MAX_HOUSES := 5
+const MAX_SPELLS := 3
 
 # Bố cục giao diện (khung 960×640)
 const BTN_SOUND := Vector2(834, 30)

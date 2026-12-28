@@ -52,6 +52,8 @@ var clean := {}
 var won_with := {}
 var forms := {}
 var deeds := {}
+## Mã màn -> bộ nhà và chiêu người chơi chọn lần gần nhất ở màn đó (xem Levels.kit).
+var kits := {}
 ## Số thứ tự vùng -> đã xem lời mở đầu.
 var visited := {}
 ## Ván đang đánh dở (xem keep.gd), rỗng nếu không có. Nằm ở tệp riêng, xem battle_path.
@@ -149,6 +151,7 @@ func _init() -> void:
 	forms = _dict(c, "nhanh_da_xay")
 	deeds = _dict(c, "viec_da_lam")
 	visited = _dict(c, "vung_da_vao")
+	kits = _dict(c, "bo_nha")
 
 
 func _dict(c: ConfigFile, key: String) -> Dictionary:
@@ -201,6 +204,7 @@ func store() -> void:
 	c.set_value("tien_trinh", "nhanh_da_xay", forms)
 	c.set_value("tien_trinh", "viec_da_lam", deeds)
 	c.set_value("tien_trinh", "vung_da_vao", visited)
+	c.set_value("tien_trinh", "bo_nha", kits)
 	if c.save(path + ".tam") == OK:
 		_move(path + ".tam", path)
 

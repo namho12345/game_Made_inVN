@@ -77,6 +77,9 @@ var poison_src = null   # dòng thống kê, xem stats.gd
 var poison_spread := 0
 ## Còn bấy nhiêu giây chưa choáng vì trống được nữa.
 var deaf_t := 0.0
+## Đang bị phá giáp: còn mấy giây, mất bao nhiêu phần giáp và kháng phép.
+var sunder_t := 0.0
+var sunder_k := 0.0
 # bộ đếm để phần hình biết vừa đánh / vừa trúng đòn / vừa dùng chiêu
 var atk_n := 0
 var hit_n := 0
@@ -161,21 +164,22 @@ func speed() -> float:
 	return spd * (DIG_SPEED if under else 1.0) * (1.0 - slow_k if slow_t > 0.0 else 1.0) * (1.4 if haste_t > 0.0 else (1.0 + ELITE.lead if led_t > 0.0 else 1.0)) * (0.5 if not flying and not def.get("wade", false) and game.in_flood(position) else 1.0)
 
 
-## how: {cause, from, lag, heavy} cho phần hình, xem `hits`; by: nguồn sát thương, xem stats.gd.
+## how: {cause, from, lag, heavy} cho phần hình, xem `hits`; by: nguồn sát thương, xem stats.gd; deep: trúng cả con đang chui đất.
 func hurt(amount: float, dtype: String, pierce := 0.0, how := {}) -> void:
-	if dead or under:
+	if dead or (under and not how.get("deep", false)):
 		return
 	var m := 1.0
+	var soft := 1.0 - (sunder_k if sunder_t > 0.0 else 0.0)
 	if dtype == "phys":
 		if randf() < def.get("dodge", 0.0):
 			skill_n += 1
 			game.fx.text(position, Lang.t("Né!"), Color("#cfd2ff"), up() + 0.5)
 			return
-		m = 1.0 - armor * (1.0 - pierce)
+		m = 1.0 - armor * soft * (1.0 - pierce)
 	elif dtype == "magic":
-		m = 1.0 - mres
+		m = 1.0 - mres * soft
 	elif dtype == "poison":
-		m = 1.0 - mres * Data.POISON_RES
+		m = 1.0 - mres * soft * Data.POISON_RES
 	if dtype != "burn" and dtype != "poison" and how.get("cause", "") != "blade":
 		m *= _walled(amount * m, how.get("cause", "") == "blast")
 	game.stats.add(burn_by if dtype == "burn" else how.get("by"), minf(amount * m, hp))
@@ -263,6 +267,21 @@ func poison(dps: float, sec: float, by = null, spread := 0, src = null) -> void:
 	poison_spread = spread
 
 
+func sunder(k: float, sec: float) -> void:
+	if sunder_t <= 0.0 or k >= sunder_k:
+		sunder_k = k
+	sunder_t = maxf(sunder_t, sec)
+
+
+## Bị thổi lùi lại một quãng trên đường.
+func shove(back: float) -> void:
+	d = maxf(20.0, d - back)
+	if blocker != null and is_instance_valid(blocker):
+		blocker.release()
+	blocker = null
+	_place()
+
+
 func stun(sec: float) -> void:
 	if under:
 		return
@@ -276,6 +295,7 @@ func update(dt: float) -> void:
 	led_t -= dt
 	root_t -= dt
 	deaf_t -= dt
+	sunder_t -= dt
 	if poison_t > 0.0:
 		poison_t -= dt
 		if not is_instance_valid(poison_by):   # trụ đã bán

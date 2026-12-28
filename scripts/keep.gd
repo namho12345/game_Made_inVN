@@ -13,7 +13,7 @@ const Unit = preload("res://scripts/unit.gd")
 ## Đổi cách ghi, hoặc đổi luật tới mức ván cũ không đánh tiếp được, thì tăng số này: ván lưu từ bản trước sẽ bị bỏ.
 const VERSION := 1
 ## Biến của ván (game.gd) được chép nguyên.
-const GAME := ["gold", "lives", "wave", "t", "countdown", "cd", "speed", "old_best", "erupt_t", "spawn_queue", "_summoned", "projectiles", "clouds", "pools"]
+const GAME := ["gold", "lives", "wave", "t", "countdown", "cd", "speed", "old_best", "erupt_t", "spawn_queue", "_summoned", "projectiles", "clouds", "traps", "horn_t", "pools", "graves"]
 const STATS := ["kills", "built", "spells", "faints"]
 ## Biến không chép: dựng lại được từ dữ liệu game, hoặc chỉ để vẽ.
 const SKIP := ["game", "path", "def", "hdef", "slot", "rage", "hits", "end", "e", "q"]
@@ -35,7 +35,7 @@ static func unpack(g, q: Dictionary) -> void:
 
 ## Dấu nhận dạng của màn: đường đi, ô xây hay các đợt quái đổi thì ván cũ không còn khớp nữa.
 static func mark(m: Dictionary) -> String:
-	return var_to_str([m.paths, m.slots, m.waves, m.lives]).md5_text()
+	return var_to_str([m.paths, m.slots, m.waves, m.lives] + ([m.graves] if m.has("graves") else [])).md5_text()
 
 
 ## Ván đã lưu có còn chơi tiếp được với bản game này không.
@@ -71,7 +71,7 @@ func _pack(g) -> Dictionary:
 		_rows.append([key, st.sources[k]])
 	_rows.append(["", st.lost])
 	var m: Dictionary = g.Levels.get_level(g.level)
-	var q := {"version": VERSION, "id": m.id, "mark": mark(m), "mode": g.mode, "flood": g.view.flood, "game": {}, "stats": {}}
+	var q := {"version": VERSION, "id": m.id, "mark": mark(m), "mode": g.mode, "kit": g.kit, "flood": g.view.flood, "game": {}, "stats": {}}
 	for k in GAME:
 		q.game[k] = _out(g.get(k))
 	for k in STATS:
@@ -183,7 +183,11 @@ func _unpack(g, q: Dictionary) -> void:
 	for k in STATS:
 		st.set(k, _in(q.stats[k]))
 	for k in GAME:
-		g.set(k, _in(q.game[k]))
+		if q.game.has(k):   # ván lưu từ bản cũ chưa có mồ hoang
+			g.set(k, _in(q.game[k]))
+	for k in Data.ABIL:   # ván lưu từ bản cũ chưa có chiêu mới
+		if not g.cd.has(k):
+			g.cd[k] = 0.0
 	for i in q.towers.size():
 		_fill(_lists.tru[i], q.towers[i])
 	for i in q.enemies.size():

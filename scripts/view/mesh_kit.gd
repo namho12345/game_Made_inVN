@@ -259,12 +259,13 @@ func ball(at: Vector3, r: Vector3, col: Color, seg := 10, lump := 0.0, top := Co
 					_put(at + p * r, nm, col.lerp(hi, smoothstep(-0.5, 0.9, p.y)))
 
 
-## Mái dốc lợp ngói âm dương, góc mái cong lên. half = nửa cạnh dưới, top = nửa cạnh trên.
+## Mái ngói mũi hài kiểu đình làng: hàng ngói so le, mũi tròn như vảy cá, dốc gần thẳng, chỉ sát góc mới nhếch lên thành đầu đao.
+## half = nửa cạnh dưới, top = nửa cạnh trên, curl = độ nhếch của góc (0: mái đầu hồi, không có đao), trim = màu bờ mái đắp vôi.
 ## sides: các phía có mái (0 trước, 2 sau, 1 và 3 là hai đầu hồi).
-func tile_roof(y0: float, y1: float, half: Vector2, top: Vector2, col: Color, curl := 0.12, pitch := 0.085, trim := Color("#f0c04a"), sides := [0, 1, 2, 3]) -> void:
+func tile_roof(y0: float, y1: float, half: Vector2, top: Vector2, col: Color, curl := 0.10, pitch := 0.085, trim := Color("#cbbfa3"), sides := [0, 1, 2, 3]) -> void:
 	if lite:
 		pitch *= 1.4
-	var rows := maxi(3, int((half - top).length() / (0.11 if not lite else 0.15)))
+	var rows := maxi(3, int((half - top).length() / (0.10 if not lite else 0.15)))
 	for side: int in sides:
 		var turned := side % 2 == 1
 		var hw := half.y if turned else half.x
@@ -273,47 +274,63 @@ func tile_roof(y0: float, y1: float, half: Vector2, top: Vector2, col: Color, cu
 		var td := top.x if turned else top.y
 		push(Vector3.ZERO, Vector3(0, PI / 2.0 * side, 0))
 		var pt := func(u: float, k: float) -> Vector3:
-			# u: -1..1 dọc mép, k: 0 đỉnh mái → 1 mép dưới; mái lõm nhẹ rồi hất lên
-			var w := lerpf(tw, hw, k)
-			var y := lerpf(y1, y0, pow(k, 0.82)) + curl * pow(absf(u), 4.0) * k * k
-			return Vector3(u * w, y, lerpf(td, hd, k) + 0.04 * pow(absf(u), 4.0) * k)
+			# u: -1..1 dọc mép, k: 0 đỉnh mái → 1 mép dưới
+			var tip := curl * pow(absf(u), 7.0) * pow(k, 5.0)
+			return Vector3(u * lerpf(tw, hw, k) + signf(u) * tip * 0.45, lerpf(y1, y0, pow(k, 0.92)) + tip, lerpf(td, hd, k) + tip * 0.45)
 		for r in rows:
 			var k0 := float(r) / rows
 			var k1 := float(r + 1) / rows + 0.02
 			var w := lerpf(tw, hw, (k0 + k1) / 2.0)
 			var cnt := maxi(1, int(round(w * 2.0 / pitch)))
-			for i in cnt:
-				var u0 := -1.0 + 2.0 * i / cnt
-				var u1 := -1.0 + 2.0 * (i + 1) / cnt
+			var off := 0.5 if r % 2 else 0.0
+			for i in cnt + r % 2:
+				var u0 := maxf(-1.0, -1.0 + 2.0 * (i - off) / cnt)
+				var u1 := minf(1.0, -1.0 + 2.0 * (i + 1 - off) / cnt)
 				var um := (u0 + u1) / 2.0
-				var cc := jit(col, 0.13)
-				var lift := Vector3(0, 0.030, 0.012)
-				var lip := Vector3(0, 0.016, 0.0)
+				var cc := jit(col, 0.16).lerp(Color("#6b6a48"), maxf(0.0, rnd(-0.5, 0.38)))   # viên này viên kia bám rêu
+				var up := Vector3(0, 0.020, 0.006)
 				var a: Vector3 = pt.call(u0, k0)
-				var b: Vector3 = pt.call(um, k0) + lift * 0.7
 				var d: Vector3 = pt.call(u1, k0)
-				var e: Vector3 = pt.call(u0, k1) + lip
-				var f: Vector3 = pt.call(um, k1) + lift + lip
-				var g: Vector3 = pt.call(u1, k1) + lip
+				var e: Vector3 = pt.call(u0, k1) + up
+				var f: Vector3 = pt.call(um, k1 + 0.32 / rows) + up * 1.2
+				var g: Vector3 = pt.call(u1, k1) + up
 				var under := Vector3(0, y0 - 5.0, 0)
-				quad(a, b, f, e, cc.lightened(0.05), under)
-				quad(b, d, g, f, cc.darkened(0.08), under)
-				tri(e, f, g, cc.darkened(0.35), Vector3(0, y0, 0))
-		# diềm dưới và bờ nóc góc
+				quad(a, d, g, e, cc, under)
+				tri(e, f, g, cc.lightened(0.10), under)
+				var thick := Vector3(0, 0.024, 0)
+				quad(e, f, f - thick, e - thick, cc.darkened(0.42), Vector3(0, y0, 0))
+				quad(f, g, g - thick, f - thick, cc.darkened(0.42), Vector3(0, y0, 0))
+		# tàu mái gỗ dưới mép
+		var us := [-1.0, -0.94, -0.84, -0.6, 0.0, 0.6, 0.84, 0.94, 1.0]
 		for i in 8:
-			var u0 := -1.0 + i / 4.0
-			var u1 := -1.0 + (i + 1) / 4.0
-			rod(pt.call(u0, 1.0), pt.call(u1, 1.0), 0.018, 0.018, trim.darkened(0.25), 5)
-		var prev: Vector3 = pt.call(1.0, 0.0)
-		for i in 6:
-			var q: Vector3 = pt.call(1.0, (i + 1) / 6.0)
-			rod(prev + Vector3(0, 0.03, 0), q + Vector3(0, 0.03, 0), 0.032, 0.032, col.darkened(0.3), 6)
-			prev = q
-		rod(prev + Vector3(0, 0.02, 0), prev + Vector3(0.07, 0.13, 0.07), 0.034, 0.008, trim, 6)
+			rod(pt.call(us[i], 1.0) - Vector3(0, 0.012, 0), pt.call(us[i + 1], 1.0) - Vector3(0, 0.012, 0), 0.020, 0.020, Color("#4f3220"), 5)
+		if curl > 0.0:   # bờ dải chạy xuống góc, cuối là đầu đao cuộn nhẹ
+			var ks := [0.0, 0.35, 0.62, 0.80, 0.92, 1.0]
+			for i in 5:
+				rod(pt.call(1.0, ks[i]) + Vector3(0, 0.03, 0), pt.call(1.0, ks[i + 1]) + Vector3(0, 0.03, 0), 0.030, 0.030, jit(trim, 0.06), 6)
+			var s := curl / 0.10
+			var o: Vector3 = pt.call(1.0, 1.0) + Vector3(0, 0.03, 0)
+			tube([o, o + Vector3(0.040, 0.030, 0.040) * s, o + Vector3(0.055, 0.075, 0.055) * s, o + Vector3(0.035, 0.105, 0.035) * s], 0.030, 0.012, trim, 6)
 		pop()
 	# mặt dưới mái
 	var u := y0 - 0.005
-	quad(Vector3(-half.x, u, -half.y), Vector3(half.x, u, -half.y), Vector3(half.x, u, half.y), Vector3(-half.x, u, half.y), col.darkened(0.6), Vector3(0, y0 + 1.0, 0))
+	quad(Vector3(-half.x, u, -half.y), Vector3(half.x, u, -half.y), Vector3(half.x, u, half.y), Vector3(-half.x, u, half.y), Color("#3a281b"), Vector3(0, y0 + 1.0, 0))
+
+
+## Bờ nóc đắp vôi, hai đầu có con kìm cuộn vào trong; sun: mặt trời đắp nổi giữa nóc.
+func ridge(at: Vector3, hl: float, sun := false, col := Color("#cbbfa3")) -> void:
+	box(at + Vector3(0, 0.035, 0), Vector3(hl * 2.0, 0.080, 0.070), col, 0.012)
+	box(at + Vector3(0, 0.082, 0), Vector3(hl * 2.0 + 0.03, 0.022, 0.092), col.lightened(0.10), 0.006)
+	for s in [-1.0, 1.0]:
+		tube([at + Vector3(s * hl, 0.05, 0), at + Vector3(s * (hl + 0.075), 0.10, 0), at + Vector3(s * (hl + 0.055), 0.18, 0), at + Vector3(s * (hl - 0.02), 0.185, 0), at + Vector3(s * (hl - 0.02), 0.135, 0)], 0.040, 0.016, col, 6)
+	if not sun:
+		return
+	push(at + Vector3(0, 0.19, 0), Vector3(PI / 2.0, 0, 0))
+	lathe(Vector3(0, -0.02, 0), [[0.0, 0.0, col], [0.075, 0.0, col], [0.075, 0.04, col], [0.0, 0.04, col]], 14)
+	pop()
+	for i in 5:
+		var a := PI * i / 4.0
+		rod(at + Vector3(cos(a) * 0.07, 0.19 + sin(a) * 0.07, 0), at + Vector3(cos(a) * 0.13, 0.19 + sin(a) * 0.13, 0), 0.018, 0.004, col, 5)
 
 
 ## Mái rạ: nhiều lớp bện, mép lởm chởm.
@@ -361,12 +378,19 @@ func stone_ring(at: Vector3, r: float, h: float, col: Color, rows := 2, seg := 1
 	lathe(at, [[0.0, h * 0.97, col], [r * taper * 0.9, h * 0.97, col.darkened(0.1)]], seg)
 
 
-## Đèn lồng đỏ treo.
-func lantern(at: Vector3, r := 0.07) -> void:
-	rod(at + Vector3(0, r * 2.4, 0), at + Vector3(0, r, 0), 0.006, 0.006, Color("#3a2414"), 4)
-	lathe(at, [[r * 0.4, -r, Color("#f0c04a")], [r * 0.85, -r * 0.6, Color(0.95, 0.25, 0.12, 0.55)], [r, 0.0, Color(1.0, 0.34, 0.14, 0.45)],
-		[r * 0.85, r * 0.6, Color(0.95, 0.25, 0.12, 0.55)], [r * 0.4, r, Color("#f0c04a")]], 10)
-	rod(at + Vector3(0, -r, 0), at + Vector3(0, -r * 2.1, 0), 0.012, 0.004, Color("#d8342a"), 5)
+## Đuốc tre: ống tre cắm nghiêng theo lean, đầu quấn giẻ tẩm dầu đang cháy.
+func torch(at: Vector3, h := 0.42, lean := Vector3.ZERO) -> void:
+	var top := at + Vector3(0, h, 0) + lean
+	rod(at, top, 0.020, 0.024, Color("#b3a05a"), 6)
+	for t in [0.35, 0.70]:
+		var p := at.lerp(top, t)
+		rod(p - Vector3(0, 0.008, 0), p + Vector3(0, 0.008, 0), 0.027, 0.027, Color("#84733a"), 6)
+	rod(top - Vector3(0, 0.01, 0), top + Vector3(0, 0.055, 0), 0.032, 0.036, Color("#4a3020"), 7)
+	for i in 4:
+		var a := TAU * i / 4.0
+		var d := Vector3(cos(a), 0, sin(a)) * 0.020
+		rod(top + d + Vector3(0, 0.05, 0), top + d * 0.4 + Vector3(0, rnd(0.13, 0.17), 0), 0.022, 0.0, Color(1.0, 0.40, 0.08, 0.42), 5)
+	rod(top + Vector3(0, 0.05, 0), top + Vector3(0, 0.20, 0), 0.026, 0.0, Color(1.0, 0.76, 0.24, 0.32), 5)
 
 
 ## Tối dần về phía chân (y = 0 → h) để mô hình bám đất, không như đang nổi.

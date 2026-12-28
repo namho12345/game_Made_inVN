@@ -7,15 +7,21 @@ const Towers = preload("res://scripts/view/towers3d.gd")
 const Crew = preload("res://scripts/view/crew.gd")
 const Data = preload("res://scripts/data.gd")
 const Heroes = preload("res://scripts/heroes.gd")
+const Emblems = preload("res://scripts/view/emblems3d.gd")
 
 const COLS := 8
 const CELL := 256
 const GAP := 13
 const M := 3.0   # mỗi ô rộng M mét
+## Biểu tượng chiêu và nút lệnh: bảng riêng, ô nhỏ hơn vì chỉ hiện cỡ nhỏ.
+const SMALL := 128
+const SMALL_COLS := 13
+const SMALL_M := 2.3
 ## Phóng to hai loại trụ thấp cho đầy ô, theo dáng.
-const AID := {"drum": [1.5, 1.35, 1.12, 1.1, 1.3], "poison": [1.45, 1.25, 1.15, 1.4, 1.3]}
+const AID := {"drum": [1.5, 1.35, 1.12, 1.1, 1.3], "poison": [1.45, 1.25, 1.15, 1.4, 1.3], "spike": [1.4, 1.2, 1.1, 1.2, 1.1]}
 
 var tex: ImageTexture
+var small: ImageTexture
 var _at := {}
 
 
@@ -119,8 +125,56 @@ func build() -> void:
 			for r in [Rect2i(0, 0, CELL, GAP), Rect2i(0, CELL - GAP, CELL, GAP), Rect2i(0, 0, GAP, CELL), Rect2i(CELL - GAP, 0, GAP, CELL)]:
 				img.fill_rect(Rect2i(o + r.position, r.size), Color(0, 0, 0, 0))
 	img.generate_mipmaps()
-	tex = ImageTexture.create_from_image(img)
+	var first := ImageTexture.create_from_image(img)
+	for n in root.get_children():
+		if n != cam and n != sun:
+			n.queue_free()
+	await _build_small(sv, root, cam)
+	tex = first   # có bảng này nghĩa là đã vẽ xong hết
 	sv.queue_free()
+
+
+## Chụp các biểu tượng nhỏ, cũng từng hàng một.
+func _build_small(sv: SubViewport, root: Node3D, cam: Camera3D) -> void:
+	var keys: Array = Emblems.KEYS
+	var rows := ceili(float(keys.size()) / SMALL_COLS)
+	sv.size = Vector2i(SMALL_COLS, 1) * SMALL
+	cam.size = SMALL_M
+	cam.rotation = Vector3.ZERO
+	cam.position = Vector3(0, 0, 50)
+	for i in keys.size():
+		var at := Vector2i(i % SMALL_COLS, i / SMALL_COLS)
+		_at[keys[i]] = Rect2(Vector2(at) * SMALL, Vector2(SMALL, SMALL))
+		var n := MeshInstance3D.new()
+		n.mesh = V.model("em_" + keys[i], func(k): Emblems.build(k, keys[i]))
+		n.position = Vector3((at.x - SMALL_COLS / 2.0 + 0.5) * SMALL_M, -at.y * SMALL_M, 0)
+		n.rotation = Vector3(0.16, -0.20, 0)   # nghiêng nhẹ cho thấy bề dày
+		root.add_child(n)
+	var img: Image
+	for r in rows:
+		cam.position.y = -r * SMALL_M
+		sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		var row := sv.get_texture().get_image()
+		if img == null:
+			img = Image.create_empty(SMALL_COLS * SMALL, rows * SMALL, false, row.get_format())
+		img.blit_rect(row, Rect2i(Vector2i.ZERO, row.get_size()), Vector2i(0, r * SMALL))
+	for i in keys.size():
+		var o := Vector2i(i % SMALL_COLS, i / SMALL_COLS) * SMALL
+		for r in [Rect2i(0, 0, SMALL, 3), Rect2i(0, SMALL - 3, SMALL, 3), Rect2i(0, 0, 3, SMALL), Rect2i(SMALL - 3, 0, 3, SMALL)]:
+			img.fill_rect(Rect2i(o + r.position, r.size), Color(0, 0, 0, 0))
+	img.generate_mipmaps()
+	small = ImageTexture.create_from_image(img)
+
+
+## Bảng ảnh chứa biểu tượng `key`.
+func _sheet(key: String) -> ImageTexture:
+	return small if Emblems.KEYS.has(key) else tex
+
+
+## Mỗi ô của biểu tượng này rộng bao nhiêu điểm ảnh.
+func cell(key: String) -> int:
+	return SMALL if Emblems.KEYS.has(key) else CELL
 
 
 ## Biểu tượng tháp cũng có người đứng trong, giống ngoài trận.
@@ -139,17 +193,19 @@ func _people(t: Node3D, kind: String, look: int) -> void:
 
 ## Vẽ biểu tượng `key` vào ô vuông tâm c, nửa cạnh r.
 func draw(ci: CanvasItem, key: String, c: Vector2, r: float, tint := Color.WHITE, xf := Transform2D.IDENTITY) -> void:
-	if tex == null or not _at.has(key):
+	var sheet := _sheet(key)
+	if sheet == null or not _at.has(key):
 		return
 	ci.draw_set_transform_matrix(xf)
-	ci.draw_texture_rect_region(tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), _at[key], tint)
+	ci.draw_texture_rect_region(sheet, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), _at[key], tint)
 
 
 ## Ảnh rời để gắn vào nút / danh sách.
 func atlas(key: String) -> Texture2D:
-	if tex == null or not _at.has(key):
+	var sheet := _sheet(key)
+	if sheet == null or not _at.has(key):
 		return null
 	var a := AtlasTexture.new()
-	a.atlas = tex
+	a.atlas = sheet
 	a.region = _at[key]
 	return a

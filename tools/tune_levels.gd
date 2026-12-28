@@ -4,14 +4,14 @@ extends SceneTree
 ##   python tools/make_levels.py --hp log.txt                                               (ghi kết quả vào dữ liệu)
 ## Thêm chữ "xem" để chỉ chơi thử với độ trâu đang có, không chỉnh.
 ## Thêm "tru" để dồn hết điểm vào trụ thay vì tướng, "chia" để chia đôi: ba kiểu phải ngang sức nhau.
-## Thêm "cu" để bot chỉ dùng bốn loại trụ đầu, "trong" / "doc" để thêm đúng một loại trụ mới, "n0" / "n1" để ép nhánh của trụ mới:
-## có trụ mới phải ngang hoặc hơn nhẹ so với "cu".
+## Bot mang bộ nhà gợi ý của màn. Thêm "bo=archer,mage,spike" để ép đúng bộ đó, "n0" / "n1" để ép nhánh của mọi trụ, "khong_chieu" để bot không mua chiêu trụ.
 ## Thêm "suc" để in ra quái trâu gấp mấy lần thì bot còn giữ được nửa số mạng (số càng lớn, đội hình càng mạnh); "day": đủ vàng ngay từ đầu, so các nhánh cuối.
 ## Thêm "xem kho" để thử mức Khó, "xem vo_tan" để xem trụ được tới đợt mấy; hai kiểu này tính là tướng đã nâng gần hết.
 
 const Data = preload("res://scripts/data.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Heroes = preload("res://scripts/heroes.gd")
+const Arts = preload("res://scripts/arts.gd")
 const SEEDS := 6
 
 var game
@@ -19,10 +19,11 @@ var todo: Array = []
 var only_look := false
 var mode := ""
 var split := 0.0   # phần điểm dành cho trụ
-var skip: Array = []   # loại trụ bot không được xây
+var only: Array = []   # bộ nhà ép dùng, rỗng là lấy bộ gợi ý
+var arts := true
 var limit := false
 var rich := false
-var force := -1        # ép nhánh của trụ mới
+var force := -1        # ép nhánh
 var frame := 0
 
 
@@ -33,8 +34,10 @@ func _initialize() -> void:
 			only_look = true
 		elif a == "tru" or a == "chia":
 			split = 1.0 if a == "tru" else 0.5
-		elif a == "cu" or a == "trong" or a == "doc":
-			skip = {"cu": ["drum", "poison"], "trong": ["poison"], "doc": ["drum"]}[a]
+		elif a.begins_with("bo="):
+			only = Array(a.substr(3).split(","))
+		elif a == "khong_chieu":
+			arts = false
 		elif a == "n0" or a == "n1":
 			force = int(a[1])
 		elif a == "suc":
@@ -70,12 +73,13 @@ func _goal(i: int) -> float:
 
 
 func _tune(i: int) -> void:
-	var m: Dictionary = game.map
+	var m: Dictionary = Levels.get_level(i)
+	game.kit = Levels.kit(m, {"towers": only} if not only.is_empty() else null)
 	# người chơi tới màn này thường có khoảng 2,5 sao mỗi màn trước đó, chia đều cho hai tướng
 	var points := roundi(i * 2.5) if mode == "" else 80
 	game.save.stars = {"__thu": points}
 	var tower_points := int(points * split)
-	game.save.perks = _spread_perks(m.towers, tower_points)
+	game.save.perks = _spread_perks(game.kit.towers, tower_points)
 	game.save.ranks = Heroes.spread(game.save.heroes, points - tower_points)
 	game.mode = mode
 	if mode == "endless":
@@ -89,7 +93,7 @@ func _tune(i: int) -> void:
 		var base: float = m.hp
 		var a := 0.6
 		var b := 3.0 if not rich else 12.0
-		for k in 7:
+		for k in 5:
 			m.hp = base * sqrt(a * b)
 			if _score(10, 4).left >= 0.5:
 				a = sqrt(a * b)
@@ -102,20 +106,25 @@ func _tune(i: int) -> void:
 		var r := _score(10)
 		print("XEM %s man=%d hp=%.2f thang=%d/%d mang=%.0f%% guc=%.1f" % [m.id, i + 1, m.hp, r.wins, SEEDS, r.left * 100.0, r.falls])
 		return
+	# màn sinh sẵn có trần độ trâu (make_levels.py cũng cắt ở đúng chỗ này), vượt trần thì khỏi thử
+	var top: float = snappedf(1.3 + 0.07 * i, 0.01) if m.made < 0 else 9.0
 	var lo := 0.45
-	var hi := maxf(2.6, m.hp * 1.5)
+	var hi := minf(maxf(2.6, m.hp * 1.6), top)
 	var best := {}
-	for k in 7:
+	for k in 6:
 		m.hp = snappedf((lo + hi) / 2.0 if k > 0 else m.hp, 0.01)
 		var r := _score(0)
 		r.hp = m.hp
 		r.off = absf(r.left - _goal(i)) + (1.0 if r.wins < SEEDS else 0.0)
 		if best.is_empty() or r.off < best.off:
 			best = r
-		if r.off < 0.03:
+		var easy: bool = r.left > _goal(i) and r.wins == SEEDS
+		if r.off < 0.05 or hi - lo < 0.06 or (easy and m.hp >= top - 0.01):
 			break
-		if r.left > _goal(i) and r.wins == SEEDS:
+		if easy:
 			lo = m.hp
+			if k == 0:   # màn đang quá dễ: thử luôn mức trần
+				hi = minf(hi, m.hp * 1.6)
 		else:
 			hi = m.hp
 	# màn vẽ tay: tự chép số vào scripts/levels.gd, make_levels.py chỉ ghi màn sinh sẵn
@@ -160,11 +169,12 @@ func _play(sd: int) -> Dictionary:
 				c += 1.0 if w.pos_at(k).distance_to(q.p) < 130.0 else 0.0
 		cov[q.p] = c
 	order.sort_custom(func(a, b): return cov[a.p] > cov[b.p])
-	var usable := func(k): return g.map.towers.has(k) and not skip.has(k)
+	var usable := func(k): return g.map.towers.has(k)
 	var kinds := ["archer", "mage", "barracks", "archer", "artillery", "mage", "archer", "barracks", "mage", "artillery", "archer", "mage"].filter(usable)
-	if usable.call("poison"):
-		for i in [3, 8]:
-			kinds.insert(i, "poison")
+	for q in [["poison", 3], ["spike", 1], ["kite", 2]]:
+		if usable.call(q[0]):
+			for i in [q[1], q[1] + 5]:
+				kinds.insert(mini(i, kinds.size()), q[0])
 	if usable.call("drum"):   # trống đặt ở ô có nhiều ô khác quanh nó, xây sau khi đã có bốn trụ
 		var near := func(q): return order.filter(func(s): return s != q and s.p.distance_to(q.p) < 135.0).size()
 		var best = order[4]
@@ -173,7 +183,7 @@ func _play(sd: int) -> Dictionary:
 				best = q
 		order.erase(best)
 		order.insert(4, best)
-		kinds.insert(4, "drum")
+		kinds.insert(mini(4, kinds.size()), "drum")
 	if rich:
 		g.gold = 99999
 		for i in order.size() * 5:
@@ -201,24 +211,28 @@ func _cast() -> void:
 	var g = game
 	var best = null
 	for e in g.enemies:
-		if e.dead or e.flying or e.d < 60.0:
+		if e.dead or e.d < 60.0:
 			continue
 		if best == null or e.boss or (not best.boss and e.left() < best.left()):
 			best = e
 	if best == null:
 		return
-	for h in g.heroes:
-		if not h.can_cast():
+	for id in g.spells():
+		if g.cd[id] > 0.0:
 			continue
-		var s: Dictionary = h.hdef.skills[0]
-		if s.aim > 0.0:
-			h.cast(best.position)
-		elif g.enemies.filter(func(e): return not e.dead and not e.flying and e.position.distance_to(h.position) < s.r).size() >= 2:
-			h.cast(h.position)
-	if g.cd.meteor <= 0.0:
-		g.cast_ability("meteor", best.position)
-	if g.cd.reinf <= 0.0:
-		g.cast_ability("reinf", best.path.pos_at(best.d + 30.0))
+		var at: Vector2 = best.position
+		match id:
+			"reinf":
+				at = best.path.pos_at(best.d + 30.0)
+			"horn":
+				if g.enemies.size() < 6 and not best.boss:
+					continue
+			"herbs":
+				var hurt: Array = g.units.filter(func(u): return not u.dead and u.hp < u.max_hp * 0.5)
+				if hurt.size() < 2:
+					continue
+				at = hurt[0].position
+		g.cast_ability(id, at)
 
 
 func _spend(order: Array, kinds: Array) -> void:
@@ -235,7 +249,21 @@ func _spend(order: Array, kinds: Array) -> void:
 		if s.tower != null and s.tower.branch < 0:
 			if s.tower.level < 2:
 				g.upgrade(s.tower)
+			elif force >= 0:
+				g.upgrade(s.tower, force)
 			else:
-				var aid: bool = s.tower.kind == "drum" or s.tower.kind == "poison"
-				g.upgrade(s.tower, force if aid and force >= 0 else (0 if s.tower.kind == "barracks" or s.tower.kind == "drum" else 1))
+				g.upgrade(s.tower, 0 if s.tower.kind in ["barracks", "drum", "spike", "kite"] else 1)
 			return
+	if not arts:
+		return
+	# hết trụ để nâng thì mua chiêu, trụ nào ít chiêu mua trước
+	var pick = null
+	for s in order:
+		if s.tower != null and s.tower.arts.min() < Arts.MAX and (pick == null or _sum(s.tower) < _sum(pick)):
+			pick = s.tower
+	if pick != null:
+		g.learn(pick, pick.arts.find(pick.arts.min()))
+
+
+static func _sum(tw) -> int:
+	return tw.arts.reduce(func(a, b): return a + b, 0)

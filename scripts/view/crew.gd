@@ -6,6 +6,7 @@ const Actor = preload("res://scripts/view/actor.gd")
 const Towers = preload("res://scripts/view/towers3d.gd")
 const V = preload("res://scripts/view/view3d.gd")
 const Aid = preload("res://scripts/view/aid_towers3d.gd")
+const Field = preload("res://scripts/view/field_towers3d.gd")
 
 ## Chỗ đứng của lính nỏ trên sàn chòi, theo dạng tháp.
 const BOW := [[Vector2(0, 0)], [Vector2(-0.2, 0.05), Vector2(0.2, -0.05)], [Vector2(-0.2, 0.06), Vector2(0.2, -0.06)],
@@ -75,6 +76,17 @@ static func make(kind: String, look: int, n: Node3D, r: Dictionary) -> void:
 			a._hold = 1.0
 			r.crew.append(a)
 		return
+	if kind == "spike":
+		var a = _man(n, "loader", Field.MAN[look] + Vector3(0, Field.FLOOR[look] + 0.015, 0), 0.0)
+		r.crew.append(a)
+		return
+	if kind == "kite":
+		var a = _man(n, "winder", Vector3(0.02, Field.DECK[look] + 0.03, 0.02), 0.0)
+		a.crank = 0.0
+		a._hold = 1.0
+		r.crew.append(a)
+		r.reel = 0.0
+		return
 	if kind == "poison":
 		var p: Vector3 = Aid.BREWER[look] + Vector3(0, Aid.HEARTH[look] + 0.015, 0)
 		var a = _man(n, BREWER[look], p, atan2(Aid.POT_AT.x - p.x, Aid.POT_AT.z - p.z))
@@ -117,7 +129,7 @@ static func _scan(tw, r: Dictionary, dt: float) -> bool:
 		if r.foe == null:
 			var near: float = tw.range_r() * 1.4
 			for e in g.enemies:
-				if e.dead or e.d < 0.0 or (tw.kind == "artillery" and e.flying):
+				if e.dead or e.d < 0.0 or (tw.def.get("ground", false) and e.flying):
 					continue
 				var dd: float = tw.position.distance_to(e.position)
 				if dd < near:
@@ -230,6 +242,45 @@ static func brew(tw, r: Dictionary, dt: float, fired: bool, since: float) -> flo
 	if r.wind:
 		r.jar.position = r.n.global_transform.affine_inverse() * a.slot_at(Vector3(0, 0.12, 0))
 	return maxf(0.0, 1.0 - since / 0.5)
+
+
+## Thợ vót chông: thấy quái thì quay lại, vung tay ném ụ chông ra đường.
+static func toss(tw, r: Dictionary, dt: float, fired: bool) -> void:
+	var a = r.crew[0]
+	var ready := _scan(tw, r, dt)
+	if fired:
+		r.aim = tw.angle
+		if not r.wind:
+			a.yaw = lerp_angle(a.yaw, PI / 2.0 - r.aim, 0.7)
+			a.act("throw", 1.7)
+		r.wind = false
+	elif ready and not r.wind and dt > 0.0 and tw.cd <= WIND_JAR:
+		a.act("throw", 1.3)
+		r.wind = true
+	elif not ready and tw.cd <= 0.0:
+		r.wind = false
+	a._fight = 0.0
+	a.tick(dt, a.position, 0.0, PI / 2.0 - r.aim)
+
+
+## Người thả diều: quay guồng dây, quái tới thì quay mặt theo; con diều liệng phía trên, lúc đánh thì chao mạnh.
+static func fly(tw, r: Dictionary, dt: float, since: float, t: float) -> void:
+	var a = r.crew[0]
+	_scan(tw, r, dt)
+	r.reel = fposmod(r.reel + dt * (9.0 if since < 0.5 else 2.5), TAU)
+	a.crank = r.reel
+	a._rest_t = 2.0
+	a._fight = 0.0
+	a.tick(dt, a.position, 0.0, PI / 2.0 - r.aim)
+	var y: float = Field.DECK[r.look]
+	var ph: float = t * 1.1 + tw.position.x
+	var dive: float = sin(clampf(since / 0.5, 0.0, 1.0) * PI)
+	var d := Vector2.from_angle(r.aim) * (0.34 + 0.45 * dive)
+	var at := Vector3(d.x + sin(ph) * 0.26, y + Field.SKY + sin(ph * 1.7) * 0.10 - dive * 0.35, d.y * 0.6 - 0.12 + cos(ph * 0.8) * 0.12)
+	var s: Node3D = r.parts.sail
+	s.position = s.position.lerp(at, 1.0 - exp(-dt * 7.0)) if dt > 0.0 else at
+	s.rotation = Vector3(-0.55 + dive * 0.5, sin(ph * 0.7) * 0.25, -cos(ph) * 0.24 - dive * 0.5 * signf(d.x))
+	Towers.string(r.parts.line, Vector3(0.02, y + 0.62, 0.0) + Vector3(sin(a.yaw), 0, cos(a.yaw)) * 0.20, s.position)
 
 
 ## Bình bay ra từ tay thầy thuốc: lệch hình lúc đầu rồi nhập dần vào đường bay của luật chơi.

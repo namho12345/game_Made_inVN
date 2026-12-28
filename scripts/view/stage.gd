@@ -8,6 +8,8 @@ const Data = preload("res://scripts/data.gd")
 const Moves = preload("res://scripts/view/moves.gd")
 const Crew = preload("res://scripts/view/crew.gd")
 const Aid = preload("res://scripts/view/aid_towers3d.gd")
+const Field = preload("res://scripts/view/field_towers3d.gd")
+const Props = preload("res://scripts/view/props3d.gd")
 
 const DECALS := 24
 ## Vệt chém hiện sớm hơn lúc chạm từng này giây, để lưỡi vừa quét tới nơi thì chớp trắng.
@@ -91,6 +93,8 @@ var _towers := {}     # id tháp → {n, look, parts, crew, atk, born}
 var _shot_mm := {}    # loại đạn → {mm, mi}
 var _shot_n := 0
 var _lost_n := 0
+var _trap_n: Array = []   # hình các ụ chông, theo đúng thứ tự game.traps
+var _graves: Array = []   # {n, look}: hình các mồ hoang, theo đúng thứ tự game.graves
 var _dec_v := PackedVector4Array()
 var _dec_c := PackedVector4Array()
 var _headless := DisplayServer.get_name() == "headless"
@@ -124,6 +128,12 @@ func clear() -> void:
 	_stop_t = -1.0
 	_skill_end = -1.0
 	_towers.clear()
+	for q in _graves:
+		q.n.queue_free()
+	_graves.clear()
+	for n in _trap_n:
+		n.queue_free()
+	_trap_n.clear()
 	trails.clear()
 	heads.clear()
 
@@ -181,7 +191,11 @@ func sync(dt: float) -> void:
 	_sync_shells(dt)
 	_sync_shots(dt)
 	_sync_clouds(dt)
+	_sync_traps(dt)
+	_sync_graves(dt)
 	_sync_ground()
+	if game.map.night:
+		_sync_lamps()
 
 
 # ---------------------------------------------------------------- nhân vật
@@ -668,6 +682,92 @@ func _sync_towers(dt: float) -> void:
 			_towers.erase(id)
 
 
+## Mồ hoang: nứt, vỡ theo máu còn lại; sắp có quái chui lên thì rung và ma trơi bốc dữ hơn.
+func _sync_graves(dt: float) -> void:
+	for i in game.graves.size():
+		var g: Dictionary = game.graves[i]
+		var look := 2 if g.hp <= 0.0 else int(g.hp < game.GRAVE.hp * 0.6)
+		if i == _graves.size():
+			_graves.append({"n": null, "look": -1, "stir": 0.0})
+		var q: Dictionary = _graves[i]
+		var way: Vector2 = game.paths[g.path].pos_at(g.d) - g.p
+		if q.look != look:
+			if q.n != null:
+				q.n.queue_free()
+			q.look = look
+			q.n = game.view.place(V.model("grave%d" % look, func(k): Props.grave(k, look), 0.0, 31), g.p, clampf(yaw_of(way), -0.7, 0.7), 1.15)
+			q.at = q.n.position
+		var due: float = game.spawn_queue.reduce(func(m, s): return minf(m, s.t - game.t) if s.get("grave", -1) == i else m, INF)
+		q.stir = move_toward(q.stir, 1.0 if due < game.GRAVE.wait and look < 2 else 0.0, dt * 0.6)
+		q.n.position = q.at + Vector3(sin(_t * 47.0) * 0.014, 0, cos(_t * 39.0) * 0.010) * q.stir
+		if look == 2 or dt <= 0.0:
+			continue
+		var rng: RandomNumberGenerator = game.fx.rng
+		if rng.randf() < dt * (1.4 + 9.0 * q.stir):
+			var o := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(3.0, 15.0)
+			game.fx._add("glow", game.view.at(g.p + o, rng.randf_range(0.15, 0.45)), Vector3(rng.randf_range(-0.12, 0.12), rng.randf_range(0.18, 0.40 + 0.7 * q.stir), 0), rng.randf_range(0.09, 0.17) * (1.0 + 0.5 * q.stir), rng.randf_range(0.9, 1.7), Color(0.30, 0.95, 0.55, 0.75), 0.0, -0.3)
+
+
+## Báo cho view3d.gd biết những gì đang toả sáng trong đêm (xem lamps.gd).
+func _sync_lamps() -> void:
+	var out := []
+	for tw in game.towers:
+		var look: int = tw.look()
+		var r: float = 118.0 + 9.0 * mini(look, 3)
+		var c := Color(0.62, 0.36, 0.14)
+		match tw.kind:
+			"mage":
+				var tone: Color = Towers._tone(look)
+				c = Color(tone.r, tone.g, tone.b) * 0.50 * (1.0 + 1.0 * _sway_out(game.t - tw.shot_at))
+				r += 12.0
+			"poison":
+				c = Color(0.26, 0.48, 0.12)
+		if tw.frozen_t > 0.0:
+			c = Color(0.16, 0.30, 0.46)
+		out.append([tw.position, r, Color(c, 1.0)])
+	var steady := out.duplicate()
+	for i in _graves.size():
+		if _graves[i].look < 2:
+			var k: float = 0.15 + 0.05 * sin(_t * 2.1 + i * 2.0) + 0.5 * _graves[i].stir
+			out.append([game.graves[i].p, 62.0 + 26.0 * _graves[i].stir, Color(0.10 * k, 0.95 * k, 0.45 * k)])
+	for u in game.units:
+		if u.kind == "hero" and not u.dead:
+			out.append([u.position, 74.0, Color(0.34, 0.25, 0.14)])
+	for e in game.enemies:
+		if e.dead or e.under:
+			continue
+		if e.burn_t > 0.0 or e.def.get("fireproof", false):
+			out.append([e.position, 105.0 if e.boss else 52.0, Color(0.42, 0.17, 0.04)])
+	for p in game.projectiles:
+		var at := Vector3.INF
+		var r := 60.0
+		var c := Color(0.55, 0.26, 0.08)
+		match p.k:
+			"meteor", "lava":
+				if p.t > 0.0:
+					at = game.meteor_at(p)
+					r = 170.0
+					c = Color(0.95, 0.42, 0.12)
+			"fire":
+				if p.t > 0.0:
+					at = game.shell_at(p)
+					r = 85.0
+			"bolt", "ice":
+				out.append([p.p, r, Color(0.12, 0.34, 0.5)])
+		if at != Vector3.INF:
+			out.append([Vector2(at.x, at.z) / V.PX + V.CENTER, r, c])
+	var flash: float = game.fx._light.light_energy / 5.0
+	if flash > 0.02:
+		var at: Vector3 = game.fx._light.position
+		out.append([Vector2(at.x, at.z) / V.PX + V.CENTER, 190.0, Color(1.0 * flash, 0.52 * flash, 0.18 * flash)])
+	game.view.set_lamps(out, steady)
+
+
+## 1 ngay lúc vừa bắn, tắt dần trong nửa giây.
+static func _sway_out(since: float) -> float:
+	return clampf(1.0 - since * 2.0, 0.0, 1.0)
+
+
 ## Trụ bị đóng băng thì bọc trong khối băng, bị tro nóng phủ thì có đá cháy bám quanh; hết giờ thì vỡ ra.
 func _sync_shells(dt: float) -> void:
 	for tw in game.towers:
@@ -831,6 +931,11 @@ func _animate(tw, r: Dictionary, dt: float) -> void:
 			P.soup.rotation.y = _t * 0.9
 			if dt > 0.0 and game.fx.rng.randf() < dt * [4.0, 5.0, 6.0, 11.0, 6.0][r.look]:
 				game.fx.boil(P.soup.global_position, Aid.SOUP_R[r.look], r.look)
+		"spike":
+			Crew.toss(tw, r, dt, fired)
+			r.n.rotation.z = _sway(since) * 0.03
+		"kite":
+			Crew.fly(tw, r, dt, since, _t)
 
 
 # ---------------------------------------------------------------- đạn
@@ -862,6 +967,12 @@ func _shot_mesh(k: String) -> Mesh:
 			return Crew.jar_mesh(k == "pot")
 		"fire":
 			return V.model("shot_fire", func(m): m.ball(Vector3.ZERO, Vector3.ONE * 0.17, Color(1.0, 0.45, 0.1, 0.1), 9, 0.1, Color(1.0, 0.85, 0.35, 0.05), true))
+		"slab":
+			return V.model("shot_slab", func(m): m.boulder(Vector3(0, -0.30, 0), Vector3(0.36, 0.62, 0.36), Color("#77726a"), Color("#c4beb2"), 7))
+		"spikes":
+			return V.model("shot_spikes", func(m): Field.caltrop(m, 7, 0.24, Field.CUT, false))
+		"gust":
+			return V.model("shot_gust", Field.gust_shot)
 		"rock":
 			return V.model("shot_rock", func(m): m.boulder(Vector3(0, -0.25, 0), Vector3(0.34, 0.5, 0.34), Color("#6f675c"), Color("#a59c8c"), 7))
 		"venom":
@@ -893,14 +1004,14 @@ func _sync_shots(dt: float) -> void:
 	var counts := {}
 	_shot_n = 0
 	for p in game.projectiles:
-		if (p.k == "meteor" or p.k == "rain" or p.k == "lava" or p.k == "rock" or p.k == "venom") and p.t <= 0.0:
+		if (p.k == "meteor" or p.k == "rain" or p.k == "lava" or p.k == "rock" or p.k == "venom") and p.t <= 0.0 or p.get("t", 0.0) < 0.0:
 			continue
 		var fresh: bool = not p.has("_pos")
 		var prev_pos: Vector3 = p.get("_pos", Vector3.ZERO)
 		var b: Basis = p.get("_basis", Basis.IDENTITY)
 		var at: Vector3
 		if p.has("tgt"):
-			var arc: float = sin(p.k01 * PI) * float({"arrow": 0.35, "jar": 0.75}.get(p.k, 0.0))
+			var arc: float = sin(p.k01 * PI) * float({"arrow": 0.35, "jar": 0.75, "gust": 0.25}.get(p.k, 0.0))
 			at = game.view.at(p.p, 0.0)
 			var a0: float = game.view.ground(p.p)
 			var h1: float = p.h1
@@ -946,7 +1057,9 @@ func _sync_shots(dt: float) -> void:
 				mv = to - at
 			if mv.length() > 0.001 and absf(mv.normalized().y) < 0.99:
 				b = Basis.looking_at(-mv.normalized())
-			if not fresh and (p.k == "arrow" or p.k == "heavy"):
+			if not fresh and p.k == "gust":
+				trails.append([at - b.z * 0.1, at - b.z * 0.9, 0.09, Color(1.0, 0.86, 0.62, 0.55)])
+			elif not fresh and (p.k == "arrow" or p.k == "heavy"):
 				trails.append([at - b.z * 0.1, at - b.z * (0.7 if p.k == "arrow" else 1.5), 0.022 if p.k == "arrow" else 0.05, Color(1.0, 0.95, 0.8, 0.5) if p.k == "arrow" else Color(1.0, 0.8, 0.4, 0.8)])
 		else:
 			var rot: Vector3 = p.get("_rot", Vector3.ZERO) + Vector3(5.0, 1.5, 3.0) * dt
@@ -964,6 +1077,31 @@ func _sync_shots(dt: float) -> void:
 		var q = _shot_mm[k]
 		q.mm.visible_instance_count = n
 		q.mi.visible = n > 0
+
+
+## Ụ chông, hố chông, vũng dầu trên đường: mọc lên lúc mới rải, sắp hết giờ thì lún xuống.
+func _sync_traps(dt: float) -> void:
+	while _trap_n.size() > game.traps.size():
+		_trap_n.pop_back().queue_free()
+	for i in game.traps.size():
+		var q: Dictionary = game.traps[i]
+		if i == _trap_n.size():
+			var n := MeshInstance3D.new()
+			add_child(n)
+			_trap_n.append(n)
+		var n: MeshInstance3D = _trap_n[i]
+		var pit: bool = q.R > 45.0
+		n.visible = q.k != "oil"
+		if n.visible:
+			var key := "trap_%s_%d" % [q.k, int(pit)]
+			n.mesh = V.model(key, func(m): Field.caltrop(m, 17 if pit else 12, 0.80 if pit else 0.52, Field.CUT if q.k == "spike" else Color(0.52, 0.86, 0.22, 0.6), pit))
+			n.position = game.view.at(q.p, 0.02)
+			n.rotation.y = q.p.x
+			var k := clampf(minf((q.T - q.t) * 6.0, q.t * 2.5), 0.05, 1.0)
+			n.scale = Vector3(1.0, k, 1.0) * (q.R / (50.0 if pit else 34.0))
+		elif dt > 0.0 and game.fx.rng.randf() < dt * 26.0:
+			var o: Vector2 = Vector2.from_angle(game.fx.rng.randf() * TAU) * q.R * 0.85 * sqrt(game.fx.rng.randf())
+			game.fx._add("glow", game.view.at(q.p + o, 0.10), Vector3(0, game.fx.rng.randf_range(0.7, 1.4), 0), game.fx.rng.randf_range(0.14, 0.26), 0.45, Color("#ff9a2a") if game.fx.rng.randf() < 0.6 else Color("#ffd060"), 0.0, -0.4)
 
 
 ## Khói độc còn đọng trên đường: cứ một lúc lại nhả thêm một cụm trong vùng khói.
@@ -1030,8 +1168,8 @@ func _sync_ground() -> void:
 			_add_decal(game.mouse_ground, 16.0, 2.0, blue)
 			flag_at = rt.rally
 		if game.ability != "":
-			var R: float = game.caster.hdef.skills[0].aim if game.ability == "skill" else Data.ABIL[game.ability].r
-			_add_decal(game.mouse_ground, R, 2.0, Color(1.0, 0.55, 0.2, 1.0) if game.ability == "meteor" else blue)
+			var R: float = Data.ABIL[game.ability].r
+			_add_decal(game.mouse_ground, R, 2.0, {"meteor": Color(1.0, 0.55, 0.2, 1.0), "herbs": Color(0.5, 1.0, 0.5, 1.0)}.get(game.ability, blue))
 		elif game.hero_sel != null:
 			var foe = game.foe_at(game.mouse)
 			if foe != null:
@@ -1068,6 +1206,9 @@ func _sync_ground() -> void:
 			_add_decal(q[0], q[1], 0.0, Color(1.0, 0.22, 0.1, 0.65 + 0.35 * sin(_t * 10.0)))
 	for q in game.clouds:
 		_add_decal(q.p, q.R * 1.05, 1.0, Color(0.20, 0.42, 0.05, 0.75 * clampf(q.t, 0.0, 1.0)))
+	for q in game.traps:
+		if q.k == "oil":
+			_add_decal(q.p, q.R * 1.05, 1.0, Color(0.10, 0.05, 0.02, 0.85 * clampf(q.t, 0.0, 1.0)))
 	for q in game.projectiles:
 		if q.k == "rock" or q.k == "venom":
 			_add_decal(q.to, q.R, 1.0, Color(0.75, 0.06, 0.02, 0.45))

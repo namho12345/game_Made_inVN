@@ -62,7 +62,7 @@ func _run() -> void:
 			game.save.stars[Levels.get_level(i).id] = 3
 		for i in CASES.size():
 			await _same(i)
-		for k in ["đạn", "đạn nhắm quái", "đá núi lửa", "khói độc", "vũng độc", "trùm nổi giận", "trúng độc", "đang cháy", "lính gục", "tướng ngất", "dân quân", "bị chặn", "trụ đã bán", "hàng chờ", "nước ngập", "trụ đóng băng"]:
+		for k in ["đạn", "đạn nhắm quái", "đá núi lửa", "khói độc", "vũng độc", "trùm nổi giận", "trúng độc", "đang cháy", "lính gục", "tướng ngất", "dân quân", "bị chặn", "trụ đã bán", "hàng chờ", "nước ngập", "trụ đóng băng", "chiêu trụ", "chông", "tù và", "bộ nhà"]:
 			_check(met.has(k), "chưa lần nào chụp trúng lúc có %s" % k)
 		game.set_process(true)
 		await _buttons()
@@ -88,6 +88,7 @@ func _setup(i: int) -> void:
 	for id in Heroes.ORDER:
 		g.save.ranks[id] = [3, 3, 3]
 	seed(100 + i)
+	g.kit = {} if i % 2 == 0 else Levels.kit(Levels.get_level(c[0]))
 	await g.start_level(c[0])
 	g.lives = 500
 	g.gold = 99999
@@ -100,6 +101,9 @@ func _setup(i: int) -> void:
 			g.slots[k].tower.level = 2
 			g.upgrade(g.slots[k].tower, 0)
 		g.slots[k].tower.aim = k % 3
+		for q in 3:   # trụ đã chọn nhánh thì mua chiêu
+			for r in q + 1:
+				g.learn(g.slots[k].tower, q)
 	g.gold = 321
 	g.wave = c[2] if not g.map.has("flood") else g.map.flood.waves[0] - 1
 	g._extend_waves()
@@ -118,6 +122,11 @@ func _setup(i: int) -> void:
 	g.erupt_t = 0.8
 	g.heroes[0].hurt(1e6)
 	g.cast_ability("reinf", g.heroes[1].position)
+	g.cast_ability("horn", Vector2.ZERO)
+	for u in g.units:
+		if u.kind == "soldier" and not u.dead:
+			u.hurt(1e6)
+			break
 	g.heroes[1].cast(g.heroes[1].position)
 	_play(1.2)
 	g.cast_ability("meteor", g.paths[0].pos_at(300.0))
@@ -142,6 +151,10 @@ func _note() -> void:
 		"trụ đã bán": g.stats.sources.size() > g.towers.size(),
 		"hàng chờ": not g.spawn_queue.is_empty(),
 		"nước ngập": g.view.flood,
+		"chiêu trụ": g.towers.any(func(tw): return tw.arts.max() > 0),
+		"chông": not g.traps.is_empty(),
+		"tù và": g.horn_t > 0.0,
+		"bộ nhà": not g.kit.is_empty(),
 		"trụ đóng băng": g.towers.any(func(tw): return tw.frozen_t > 0.0),
 	}
 	for k in q:
@@ -279,6 +292,8 @@ func _buttons() -> void:
 	_check(g.menus._info.get_children().any(func(l): return l is Label and l.text.begins_with("Đang đánh dở")), "trang chọn màn phải ghi ván dở")
 	g.menus._play(4)
 	await _press("Bỏ ván đó, chơi màn 5")
+	_check(g.menus.page == "kit" and sv.battle_level() == 2, "chưa bấm vào trận thì ván cũ vẫn còn")
+	await _press("Vào trận")
 	_check(g.screen == "play" and g.level == 4 and sv.battle.is_empty(), "bỏ ván cũ thì vào màn mới")
 	# thua, thắng, chơi lại từ đầu thì không còn gì để chơi tiếp
 	for how in ["thua", "thắng", "chơi lại"]:
