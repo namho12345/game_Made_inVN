@@ -1,0 +1,72 @@
+# Đóng gói bản iPhone (.ipa chưa ký) trên máy macOS miễn phí của GitHub.
+# Chạy tay: tab Actions -> "Bản iPhone" -> Run workflow. Xong thì tải file ở mục Artifacts cuối trang,
+# rồi kéo vào Sideloadly trên Windows, đăng nhập Apple ID để nó ký và cài lên máy.
+name: Bản iPhone
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/ios.yml"]
+
+env:
+  GODOT: 4.7.2-stable
+  TEN: ThanhLuyCuoiCung
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tải Godot và bộ xuất bản iOS
+        run: |
+          goc="https://github.com/godotengine/godot/releases/download/$GODOT"
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$goc/Godot_v${GODOT}_macos.universal.zip"
+          curl -fsSL -o "$RUNNER_TEMP/mau.zip" "$goc/Godot_v${GODOT}_export_templates.tpz"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          echo "BIN=$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+          mau="$HOME/Library/Application Support/Godot/export_templates/${GODOT/-/.}"
+          mkdir -p "$mau"
+          unzip -q -j "$RUNNER_TEMP/mau.zip" "templates/ios.zip" "templates/version.txt" -d "$mau"
+          rm "$RUNNER_TEMP/mau.zip"
+
+      - name: Xuất project Xcode
+        run: |
+          "$BIN" --headless --path . --import
+          mkdir -p build/ios
+          "$BIN" --headless --path . --export-release "iOS" "build/ios/$TEN.ipa"
+          ls build/ios
+
+      - name: Build bằng Xcode, không ký
+        run: |
+          xcodebuild -project "build/ios/$TEN.xcodeproj" -target "$TEN" \
+            -configuration Release -sdk iphoneos \
+            SYMROOT="$PWD/build/xc" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 40
+          app=$(find build/xc -maxdepth 2 -name "*.app" -type d | head -n 1)
+          test -n "$app"
+          mkdir -p build/goi/Payload
+          cp -R "$app" build/goi/Payload/
+          (cd build/goi && zip -qry "../$TEN.ipa" Payload)
+          ls -lh "build/$TEN.ipa"
+          test "$(stat -f %z "build/$TEN.ipa")" -gt 30000000
+
+      - name: Đưa file lên mục Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-ios
+          path: build/${{ env.TEN }}.ipa
+          retention-days: 7
+          compression-level: 0
+
+      - name: Đưa lên Releases (chỉ khi chạy trên main)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view moi-nhat > /dev/null 2>&1 || gh release create moi-nhat --target "$GITHUB_SHA" --title "Bản mới nhất" --notes "Bản tự đóng gói."
+          gh release upload moi-nhat "build/$TEN.ipa" --clobber
