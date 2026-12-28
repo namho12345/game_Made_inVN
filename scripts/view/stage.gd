@@ -59,6 +59,9 @@ class Rec:
 	## Đã lút xuống đất tới đâu (0 → 1) và ụ đất chạy trên đầu nó.
 	var sunk := 0.0
 	var mound: Node3D
+	## Đã lọt cổng: hướng và tốc độ đi tiếp, còn bao xa thì khuất hẳn.
+	var out := Vector2.ZERO
+	var out_left := 0.0
 	## Con vỡ đôi lúc gục: xác tan thành vụn tuyết chứ không nằm lại.
 	var bursts := false
 	var rage := 0
@@ -74,6 +77,8 @@ var _actors := {}     # id thực thể → Rec
 var _dying: Array = []   # Rec
 ## Đã hết máu nhưng lưỡi đao chưa chạm tới trên hình: còn đứng đó (hud vẫn vẽ thanh máu).
 var lingering: Array = []   # Rec
+## Quái đã lọt cổng, luật chơi tính xong rồi, chỉ còn hình đi nốt ra khỏi màn.
+var _leaving: Array = []   # Rec
 ## Giờ của phần hình: bằng game.t, nhưng vẫn chạy tiếp sau khi thắng / thua để diễn nốt.
 var now := 0.0
 var _frame := 0
@@ -100,7 +105,7 @@ var _still := false
 func clear() -> void:
 	for id in _actors:
 		_actors[id].free_all()
-	for r in _dying + lingering:
+	for r in _dying + lingering + _leaving:
 		r.free_all()
 	for id in _shells:
 		_shells[id].queue_free()
@@ -115,6 +120,7 @@ func clear() -> void:
 	_actors.clear()
 	_dying.clear()
 	lingering.clear()
+	_leaving.clear()
 	_stop_t = -1.0
 	_skill_end = -1.0
 	_towers.clear()
@@ -228,7 +234,7 @@ func _sync_actors(dt: float) -> void:
 	_frame += 1
 	var live := 0
 	# quái chờ tới lượt đứng nối đuôi ngoài màn hình; màn hình dài thì hiện ra từ xa hơn
-	var gate := -14.0 - minf(game.view.RUN - 30.0, maxf(game.pad.x, game.pad.y) * 1.3)
+	var gate := -14.0 - _beyond()
 	for e in game.enemies:
 		if e.dead or e.d < gate:
 			continue
@@ -351,6 +357,15 @@ func _sync_actors(dt: float) -> void:
 		else:
 			lingering.remove_at(i)
 			_fall(r)
+	for i in range(_leaving.size() - 1, -1, -1):
+		var r: Rec = _leaving[i]
+		r.last += r.out * dt
+		r.out_left -= r.out.length() * dt
+		r.h = lerpf(r.h, maxf(game.view.ground(r.last), -0.12), 1.0 - exp(-dt * 16.0))
+		r.a.tick(dt, V.flat(r.last, r.h + r.a.air), r.out.length() * V.PX, r.face)
+		if r.out_left <= 0.0:
+			r.a.queue_free()
+			_leaving.remove_at(i)
 	for i in range(_dying.size() - 1, -1, -1):
 		var r: Rec = _dying[i]
 		if r.smoke > 0.0:
@@ -546,7 +561,12 @@ func _hit_stop(r: Rec, q: Dictionary) -> void:
 		by.a.freeze(STOP)
 
 
-## Thực thể vừa rời ván. Tới cổng, hết giờ, bán trại thì biến luôn; bị hạ thì diễn cảnh gục.
+## Màn hình dài thì đường lộ ra ngoài khung 960×640 bao xa: quái phải hiện ra, khuất đi ngoài chừng đó.
+func _beyond() -> float:
+	return minf(game.view.RUN - 30.0, maxf(game.pad.x, game.pad.y) * 1.3)
+
+
+## Thực thể vừa rời ván. Hết giờ, bán trại thì biến luôn; lọt cổng thì đi nốt cho khuất; bị hạ thì diễn cảnh gục.
 func _leave(r: Rec, ent) -> void:
 	if r.mound != null:
 		r.mound.queue_free()
@@ -554,7 +574,14 @@ func _leave(r: Rec, ent) -> void:
 	r.a.visible = true
 	if ent == null and r.enemy:
 		_fall(r)
-	elif ent == null or ent.get("expired") == true or ent.get("escaped") == true:
+	elif ent != null and ent.get("escaped") == true:
+		var dir: Vector2 = ent.path.dir_at(ent.path.total)
+		r.out = dir * maxf(ent.speed(), 20.0)
+		r.out_left = _beyond() + 14.0
+		r.face = yaw_of(dir)
+		r.a.look_at_yaw(NAN)
+		_leaving.append(r)
+	elif ent == null or ent.get("expired") == true:
 		r.a.queue_free()
 	else:
 		_linger(r, ent)

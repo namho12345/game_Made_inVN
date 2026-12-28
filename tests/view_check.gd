@@ -413,7 +413,7 @@ func _aid() -> void:
 	_board()
 
 
-## Quái thoát vào cổng thì biến luôn, kể cả khi vừa dính đòn chưa chạm. Tên đang đuổi theo thì cắm đất.
+## Quái thoát vào cổng thì đi tiếp ra khỏi màn hình rồi mới biến, kể cả khi vừa dính đòn chưa chạm. Tên đang đuổi theo thì cắm đất.
 func _escape() -> void:
 	_board()
 	game.lives = 100
@@ -427,9 +427,19 @@ func _escape() -> void:
 		await process_frame
 	await _frames(2)
 	_check(game.lives < 100 and game.stage.lingering.is_empty() and game.stage._dying.is_empty(), "vào cổng thì không diễn cảnh gục")
-	_check(_shown() == game.heroes.size() + 1, "chỉ còn tướng và mũi tên")
+	_check(_shown() == game.heroes.size() + 2 and game.stage._leaving.size() == 1, "chỉ còn tướng, mũi tên và con đang đi khuất")
+	var from: Vector2 = game.stage._leaving[0].last
+	await _frames(5)
+	_check(game.stage._leaving.size() == 1 and game.stage._leaving[0].last.distance_to(from) > 1.0, "qua cổng rồi quái phải đi tiếp")
 	await _frames(120)
 	_check(game.projectiles.is_empty() and game.stage.lost_count() == 0 and game.fx._stuck.size() == 1, "tên mất đích phải cắm xuống đất")
+	for i in 600:
+		if game.stage._leaving.is_empty():
+			break
+		await process_frame
+	await _frames(2)
+	var left: Array = game.stage.get_children().filter(func(n): return n.is_in_group("nguoi") and not n.is_queued_for_deletion())
+	_check(game.stage._leaving.is_empty() and left.size() == game.heroes.size(), "đi khuất rồi thì hình phải được dọn, còn %d người" % left.size())
 
 
 ## Tạm dừng: không gì thuộc ván được nhúc nhích. Chơi tiếp thì việc đang hoãn chạy nốt.

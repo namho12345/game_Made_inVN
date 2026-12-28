@@ -89,7 +89,7 @@ var cam: Camera3D
 var hmap: Image
 var _hdata := PackedFloat32Array()
 var paths: Array = []
-## Đoạn đường nối thêm từ chỗ quái vào ra khỏi mép màn hình dài nhất: [điểm vào, điểm ngoài xa].
+## Đoạn đường nối thêm từ chỗ quái vào và từ sau cổng thành ra khỏi mép màn hình dài nhất: [điểm trong, điểm ngoài xa].
 var _runs: Array = []
 var is_ready := false
 var zoom := 1.0
@@ -187,6 +187,7 @@ func setup(idx: int, path_list: Array) -> void:
 	paths = path_list
 	for q in map.paths:
 		_runs.append([q[0], q[0] + (q[0] - q[1]).normalized() * RUN])
+		_runs.append([q[-1], q[-1] + (q[-1] - q[-2]).normalized() * RUN])
 	_headless = DisplayServer.get_name() == "headless"
 	cam = Camera3D.new()
 	cam.near = 2.0
@@ -505,7 +506,10 @@ func _params(m: ShaderMaterial) -> void:
 	for path in map.paths:
 		for i in path.size() - 1:
 			var from: Vector2 = path[i] if i > 0 else path[0] + (path[0] - path[1]).normalized() * RUN
-			var s := Vector4(from.x, from.y, path[i + 1].x, path[i + 1].y)
+			var to: Vector2 = path[i + 1]
+			if i == path.size() - 2:   # qua cổng thành đường vẫn đi tiếp ra ngoài khung hình
+				to += (to - path[i]).normalized() * RUN
+			var s := Vector4(from.x, from.y, to.x, to.y)
 			if not segs.has(s):
 				segs.append(s)
 	m.set_shader_parameter("seg_n", segs.size())
