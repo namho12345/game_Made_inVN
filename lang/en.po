@@ -1023,6 +1023,9 @@ msgstr "Sharpening"
 msgid "Nhân vật chi tiết"
 msgstr "Detailed characters"
 
+msgid "Ánh sáng đẹp"
+msgstr "Rich lighting"
+
 msgid "Máy giật thì tắt Cây đung đưa trước, rồi mới hạ Độ nét"
 msgstr "If it stutters, turn off Swaying trees first, then lower Resolution"
 

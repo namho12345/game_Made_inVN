@@ -1429,7 +1429,9 @@ func _graphics() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 26)
-	for q in [["sway", Lang.t("Cây đung đưa")], ["glow", Lang.t("Hào quang")], ["crisp", Lang.t("Làm nét hình")], ["full", Lang.t("Nhân vật chi tiết")]]:
+	for q in [["sway", Lang.t("Cây đung đưa")], ["glow", Lang.t("Hào quang")], ["crisp", Lang.t("Làm nét hình")], ["full", Lang.t("Nhân vật chi tiết")], ["rich", Lang.t("Ánh sáng đẹp")]]:
+		if q[0] == "rich" and game.phone:
+			continue
 		var c := CheckButton.new()
 		c.text = q[1]
 		c.add_theme_font_size_override("font_size", 19)

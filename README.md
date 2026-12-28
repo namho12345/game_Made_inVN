@@ -139,7 +139,9 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/view/plants3d.gd`, `houses3d.gd`, `props3d.gd` | Cây cỏ / nhà từng vùng, cổng thành, tháp Chăm / đá, cầu, ô xây |
 | `shaders/leaf.gdshader`, `textures/leaves.png` | Tấm lá dùng chung cho cây cỏ, ảnh vẽ bằng `tools/make_leaves.py` |
 | `scripts/view/cast.gd` | Trang phục, vũ khí, màu của từng nhân vật |
-| `shaders/sharpen.gdshader` | Lớp làm nét ảnh 3D |
+| `shaders/sharpen.gdshader` | Lớp làm nét ảnh 3D, và chỉnh màu khi bật Ánh sáng đẹp |
+| `shaders/*_body.gdshaderinc`, `*_rich.gdshader` | Thân chung của đất, nước, lá, đồ vật / bản đẹp cho máy bàn. Sửa hình thì sửa ở thân, cả hai bản cùng đổi |
+| `shaders/crease.gdshader` | Bóng khe ở chân trụ, gốc cây, kẽ mái (chỉ máy bàn) |
 | `scripts/view/moves.gd` | Bảng động tác của từng nhân vật: kiểu bước, kiểu đánh, lúc vũ khí chạm |
 | `scripts/view/ambience.gd`, `buffalo.gd` | Chim, khói bếp, lá rụng, bóng mây / con trâu |
 | `scripts/view/fx.gd` | Khói, lửa, sét, vệt chém |
@@ -163,7 +165,7 @@ Luật chơi chạy trên mặt phẳng 960×640, phần 3D chỉ đọc trạng
 
 **Nhạc:** mỗi vùng một bài, trùm vào sân thì đổi sang bài riêng. Giai điệu và cách phối ở `tools/make_music.py`.
 
-**Đồ hoạ:** Cài đặt → *Đồ hoạ* có sẵn Tự động, Thấp, Vừa, Cao, Rất cao, hoặc chỉnh riêng từng mục: độ nét, khử răng cưa, bóng đổ, cây đung đưa, hào quang, làm nét, nhân vật chi tiết. Mỗi mức gồm những gì thì ghi trong `scripts/gfx.gd`, bảng riêng cho điện thoại và máy bàn. Tự động đoán mức đầu theo tên chip, rồi vừa đánh vừa đo: giật thì hạ, dư sức lâu thì lên. Tắt *Cây đung đưa* thì đất, cây, nhà chỉ vẽ một lần làm nền (`view/still.gd`) nên nhẹ máy nhất, đổi lại màn hình không rung; lúc đang kéo hay phóng bản đồ thì vẫn phải vẽ lại hết. Độ gắt của lớp làm nét là `power` trong `sharpen.gdshader`.
+**Đồ hoạ:** Cài đặt → *Đồ hoạ* có sẵn Tự động, Thấp, Vừa, Cao, Rất cao, hoặc chỉnh riêng từng mục: độ nét, khử răng cưa, bóng đổ, cây đung đưa, hào quang, làm nét, nhân vật chi tiết, và *Ánh sáng đẹp* (chỉ máy bàn). Mỗi mức gồm những gì thì ghi trong `scripts/gfx.gd`, bảng riêng cho điện thoại và máy bàn. Tự động đoán mức đầu theo tên chip, rồi vừa đánh vừa đo: giật thì hạ, dư sức lâu thì lên. Tắt *Cây đung đưa* thì đất, cây, nhà chỉ vẽ một lần làm nền (`view/still.gd`) nên nhẹ máy nhất, đổi lại màn hình không rung; lúc đang kéo hay phóng bản đồ thì vẫn phải vẽ lại hết. Độ gắt của lớp làm nét là `power` trong `sharpen.gdshader`. *Ánh sáng đẹp* gồm bóng khe (`crease.gdshader`), nước phản chiếu, vân đất nổi, nắng xuyên lá, ánh hắt, chỉnh màu, thêm cỏ sỏi ven đường; bật sẵn ở mức Cao và Rất cao. Phần này nằm trong các đoạn `#ifdef RICH`, điện thoại dùng bản không có nên không nặng thêm.
 Xem cận cảnh nhân vật: `godot --path . --script res://tests/portrait.gd -- anh.png hero,hero_son,king`.
 
 **Đổi tỉ lệ người** (đầu to nhỏ, chân tay dài ngắn): sửa `HEAD`, `LEG`, `TRUNK`, `ARM`, `SLIM` ở đầu `cast.gd` rồi đúc lại **tất cả**. Mô hình KayKit gốc không bị sửa. Muốn một nhân vật to con hơn (như Quỷ Núi) thì ghi `bulk` cho riêng nhân vật đó trong `CAST`, chỉ phải đúc lại nhân vật đó.

@@ -11,6 +11,7 @@ const Heroes = preload("res://scripts/heroes.gd")
 const SkillIcons = preload("res://scripts/skill_icons.gd")
 const Woodcut = preload("res://scripts/woodcut.gd")
 const Ink = preload("res://scripts/ink.gd")
+const View3D = preload("res://scripts/view/view3d.gd")
 
 const GOLD := Color("#d9b25a")
 const CREAM := Color("#f0e4c8")
@@ -26,6 +27,11 @@ var bubble_sb: Woodcut
 var paper_sb: Woodcut
 var draw_count := 0
 var _shown_gold := 0.0
+var _pips: Layer      # chấm cấp dưới chân trụ
+var _world: Layer     # thanh máu, chữ nổi
+var _panel: Layer     # bảng mạng vàng, nút góc phải
+var _skills: Layer    # hàng nút tướng và chiêu
+var _front: Layer     # bảng, lời thoại, vòng nút xây trụ
 
 
 func _ready() -> void:
@@ -39,30 +45,67 @@ func _ready() -> void:
 	paper_sb = Woodcut.make(Woodcut.SHEET, Woodcut.Paper, 6)
 	paper_sb.pen = 1.8
 	paper_sb.shadow = 0.0
+	process_priority = 100   # sau máy quay, để chấm cấp không trễ một khung lúc kéo bản đồ
+	_pips = _layer(_draw_pips)
+	_world = _layer(_draw_world)
+	_panel = _layer(_draw_panel)
+	_skills = _layer(func(P): _abilities(P, game.font))
+	_front = _layer(_draw_front)
+
+
+## Vẽ lại cả giao diện mỗi khung hình tốn hơn cả tính dáng nhân vật, nên chia làm nhiều lớp:
+## lớp nào ít đổi thì chỉ vẽ lại khi những thứ nó hiện (khóa của nó) khác lần trước.
+class Layer extends Node2D:
+	var paint: Callable
+	var key := []
+
+	func _draw() -> void:
+		paint.call(Painter.new(self))
+
+	func want(k: Array) -> void:
+		if k != key:
+			key = k
+			queue_redraw()
+
+
+func _layer(paint: Callable) -> Layer:
+	var l := Layer.new()
+	l.paint = paint
+	add_child(l)
+	return l
 
 
 func _process(delta: float) -> void:
 	_shown_gold = lerpf(_shown_gold, game.gold, 1.0 - exp(-delta * 12.0))
 	if absf(_shown_gold - game.gold) < 1.0:
 		_shown_gold = game.gold
-	if not game.loading and game.screen == "play" and game.view != null:
-		queue_redraw()
-
-
-func _draw() -> void:
-	draw_count += 1
 	var g = game
-	if g.loading or g.screen != "play" or g.view == null:
+	var on: bool = not g.loading and g.screen == "play" and g.view != null
+	for l in [_pips, _world, _panel, _skills, _front]:
+		l.visible = on
+	if not on:
 		return
-	var P = Painter.new(self)
-	var f: Font = g.font
-	var now := Time.get_ticks_msec() / 1000.0
+	draw_count += 1
+	var room := [g.edge, g.ui, get_viewport_rect().size, get_viewport().get_oversampling(), Lang.now]
+	_pips.want([room, g.view.cam.global_transform, g.view.cam.fov, g.towers.map(func(tw): return [tw.position, tw.level, tw.branch])])
+	_world.queue_redraw()
+	_panel.want([room, g.lives, int(_shown_gold), g.wave, g.total_waves(), g.mode, g.save.best_of(g.level) if g.mode == "endless" else 0, g.speed, g.paused, g.save.mute])
+	_skills.want([room, _skills_key()])
+	_front.queue_redraw()
+
+
+func _draw_world(P) -> void:
 	_bars(P)
-	_floaters(P, f)
+	_floaters(P, game.font)
+
+
+func _draw_panel(P) -> void:
+	var g = game
+	var f: Font = g.font
 	var o: Vector2 = g.edge.position
 	P.push()
 	P.zoom(o, g.ui)
-	if not Sprites.draw(self, "ui_panel", 0, P.xf * Transform2D(0.0, o + Vector2(8, 7))):
+	if not Sprites.draw(P.ci, "ui_panel", 0, P.xf * Transform2D(0.0, o + Vector2(8, 7))):
 		P.box(panel_sb, Rect2(o + Vector2(10, 10), Vector2(PANEL_W, 40)))
 	_heart(P, o + Vector2(32, 30))
 	P.text(f, str(g.lives), o + Vector2(46, 30), 17, Color("#ff9a8a") if g.lives <= 5 else Color.WHITE)
@@ -93,19 +136,25 @@ func _draw() -> void:
 		P.box(panel_sb, r)
 		P.text(f, s, r.get_center(), 15, Color("#ffb08a"), "center")
 		P.pop()
+
+
+## Những thứ luôn đổi hoặc chỉ hiện khi cần.
+func _draw_front(P) -> void:
+	var g = game
+	var f: Font = g.font
+	var now := Time.get_ticks_msec() / 1000.0
 	_boss_bar(P, f)
-	_abilities(P, f)
-	if not g.over and not g.win and not g.paused:
-		_notice(P, f)
-		_wave_buttons(P, f, now)
-		for sp in g.speech:
-			var at: Vector2 = sp.who.position
-			_bubble(P, f, g.scr(at, sp.up), sp.text, clampf(sp.life / 0.3, 0.0, 1.0))
-		_guide(P, f)
-		_menu(P, f)
-		_guide_ring(P, now)
-		_hint(P, f)
-	P.reset()
+	if g.over or g.win or g.paused:
+		return
+	_notice(P, f)
+	_wave_buttons(P, f, now)
+	for sp in g.speech:
+		var at: Vector2 = sp.who.position
+		_bubble(P, f, g.scr(at, sp.up), sp.text, clampf(sp.life / 0.3, 0.0, 1.0))
+	_guide(P, f)
+	_menu(P, f)
+	_guide_ring(P, now)
+	_hint(P, f)
 
 
 # ---------------------------------------------------------------- bám theo cảnh 3D
@@ -131,50 +180,102 @@ func _faint(P, h) -> void:
 	P.pop()
 
 
+const BAR_EDGE := Color("#1c120b")
+const BAR_BACK := Color("#5a1717")
+const BAR_LOW := Color("#ef6a3a")
+const ALLY := Color("#6fb8ff")
+const HERO := Color("#ffd24a")
+const WARD := Color("#8fdcff")
+const DIAMOND := Color("#2a1a08")
+
+# máy quay lúc đang vẽ, để tính cỡ thanh máu mà không phải chiếu thêm hai điểm cho mỗi con
+var _eye: Vector3
+var _fwd: Vector3
+var _unit := 0.0
+
+
+func _aim_eye() -> void:
+	var cam: Camera3D = game.view.cam
+	_eye = cam.global_position
+	_fwd = -cam.global_basis.z
+	var side := cam.global_basis.x * View3D.PX * 5.0
+	_unit = cam.unproject_position(_eye + _fwd * 10.0 + side).distance_to(cam.unproject_position(_eye + _fwd * 10.0 - side))
+
+
+## Một đơn vị logic quanh điểm v dài bao nhiêu điểm trên màn hình, như game.px_at.
+func _px(v: Vector3) -> float:
+	return _unit / (v - _eye).dot(_fwd)
+
+
+## Thanh máu trên đầu nhân vật đứng ở p, cao up mét. w: bề ngang theo đơn vị logic. Trả về [tâm, bề ngang trên màn hình].
+func _bar(P, p: Vector2, up: float, w: float, left: float, col: Color) -> Array:
+	var v: Vector3 = game.view.at(p)
+	w *= _px(v)
+	v.y += up
+	var c: Vector2 = game.view.on_screen(v)
+	left = clampf(left, 0.0, 1.0)
+	if left <= 0.35:
+		col = BAR_LOW
+	var ci: CanvasItem = P.ci
+	var x := c.x - w / 2
+	ci.draw_rect(Rect2(x - 1.2, c.y - 1.2, w + 2.4, 5.6), BAR_EDGE)
+	ci.draw_rect(Rect2(x, c.y, w, 3.2), BAR_BACK)
+	ci.draw_rect(Rect2(x, c.y, w * left, 3.2), col)
+	ci.draw_rect(Rect2(x, c.y, w * left, 1.1), col.lightened(0.45))
+	return [c, w]
+
+
 func _foe_bar(P, p: Vector2, up: float, flying: bool, big: bool, left: float, elite := false) -> void:
-	var c: Vector2 = game.scr(p, up * (2.3 if elite else 1.9) + (0.25 if not flying else -0.6))
-	var w: float = (46.0 if big else 24.0) * (1.4 if elite else 1.0) * game.px_at(p)
-	P.hp_bar(c, w, left, ELITE if elite else GREEN)
+	var b := _bar(P, p, up * (2.3 if elite else 1.9) + (0.25 if not flying else -0.6), (46.0 if big else 24.0) * (1.4 if elite else 1.0), left, ELITE if elite else GREEN)
 	if elite:   # viên thoi vàng đầu thanh máu
-		var q := c - Vector2(w / 2 + 5.0, 0)
-		P.poly(PackedVector2Array([q + Vector2(0, -7), q + Vector2(6, 0), q + Vector2(0, 7), q + Vector2(-6, 0)]), Color("#2a1a08"))
+		var q: Vector2 = b[0] - Vector2(b[1] / 2 + 5.0, 0)
+		P.poly(PackedVector2Array([q + Vector2(0, -7), q + Vector2(6, 0), q + Vector2(0, 7), q + Vector2(-6, 0)]), DIAMOND)
 		P.poly(PackedVector2Array([q + Vector2(0, -5), q + Vector2(4, 0), q + Vector2(0, 5), q + Vector2(-4, 0)]), ELITE)
 
 
 func _ally_bar(P, p: Vector2, hero: bool, left: float) -> void:
-	P.hp_bar(game.scr(p, 1.2 if hero else 0.92), (30.0 if hero else 18.0) * game.px_at(p), left, Color("#ffd24a") if hero else Color("#6fb8ff"))
+	_bar(P, p, 1.2 if hero else 0.92, 30.0 if hero else 18.0, left, HERO if hero else ALLY)
 
 
 func _bars(P) -> void:
 	var g = game
+	_aim_eye()
 	for e in g.enemies:
-		var hp: float = e.hp_seen()
 		if e.ward > 0.0 and e.ward < e.ward_max:
-			P.hp_bar(g.scr(e.position, e.up() * 1.9 + 0.42), 24.0 * g.px_at(e.position), e.ward / e.ward_max, Color("#8fdcff"))
-		if e.dead or (hp >= e.max_hp and not e.elite) or e.boss or e.under:
+			_bar(P, e.position, e.up() * 1.9 + 0.42, 24.0, e.ward / e.ward_max, WARD)
+		if e.dead or e.boss or e.under:
+			continue
+		var hp: float = e.hp_seen()
+		if hp >= e.max_hp and not e.elite:
 			continue
 		_foe_bar(P, e.position, e.up(), e.flying, e.def.get("big", false), hp / e.max_hp, e.elite)
-	for h in g.heroes:
-		# hết máu nhưng đòn chưa chạm thì trên hình vẫn đang đứng
-		if h.dead and h.respawn < 1000.0 and g.stage.now >= h.end.get("when", 0.0):
-			_faint(P, h)
 	for u in g.units:
-		var hp: float = u.hp_seen()
-		if u.dead or hp >= u.max_hp:
+		if u.dead:
 			continue
-		_ally_bar(P, u.position, u.kind == "hero", hp / u.max_hp)
+		var hp: float = u.hp_seen()
+		if hp < u.max_hp:
+			_ally_bar(P, u.position, u.kind == "hero", hp / u.max_hp)
 	for r in g.stage.lingering:
 		var left := clampf(r.hp / r.max_hp, 0.02, 1.0)
 		if not r.enemy:
 			_ally_bar(P, r.last, r.hero, left)
 		elif not r.boss:
 			_foe_bar(P, r.last, r.up, r.flying, r.big, left, r.elite)
-	# số cấp dưới chân tháp
+	for h in g.heroes:
+		# hết máu nhưng đòn chưa chạm thì trên hình vẫn đang đứng
+		if h.dead and h.respawn < 1000.0 and g.stage.now >= h.end.get("when", 0.0):
+			_faint(P, h)
 	for tw in g.towers:
 		if tw.frozen_t > 0.0:   # còn bao lâu thì bắn lại được
 			var top: Vector2 = g.scr(tw.position, 2.7)
 			P.ring(top, 8.0, Color(0.05, 0.10, 0.18, 0.45), 4.0, 0.0, TAU)
 			P.ring(top, 8.0, Color.WHITE if tw.frozen_by == "ice" else Color("#ff9a4a"), 3.0, -PI / 2, -PI / 2 + TAU * clampf(tw.frozen_t / tw.frozen_full, 0.01, 1.0))
+
+
+## Số cấp dưới chân trụ.
+func _draw_pips(P) -> void:
+	var g = game
+	for tw in g.towers:
 		var n: int = tw.level + 1 if tw.branch < 0 else 4
 		var k: float = g.px_at(tw.position)
 		var c: Vector2 = g.scr(tw.position + Vector2(0, 30))
@@ -329,7 +430,7 @@ func _wave_preview(P, f: Font, c: Vector2) -> void:
 	for i in rows.size():
 		var d: Dictionary = Data.ENEMIES[rows[i][0]]
 		var yy := y + 54.0 + i * 34.0
-		g.icons.draw(self, rows[i][0], Vector2(x + 30, yy), 19.0, Color.WHITE, P.xf)
+		g.icons.draw(P.ci, rows[i][0], Vector2(x + 30, yy), 19.0, Color.WHITE, P.xf)
 		P.text(f, Lang.t("%d %s") % [rows[i][1], Lang.t(d.name)], Vector2(x + 54, yy - 7), 15, Color("#ffb0a0") if d.get("boss", false) else Color.WHITE)
 		P.text(f, Lang.t(d.desc), Vector2(x + 54, yy + 9), 13, CREAM)
 	if wet:
@@ -338,6 +439,43 @@ func _wave_preview(P, f: Font, c: Vector2) -> void:
 		P.text(f, elite, Vector2(x + 14, y + h - (55 if wet else 35)), 14, ELITE)
 	P.text(f, foot, Vector2(x + 14, y + h - 15), 14, YELLOW)
 	P.pop()
+
+
+## Mọi thứ _abilities hiện ra. Vòng hồi chiêu chia 240 nấc, thanh máu chia theo điểm ảnh, đủ mịn mà không phải vẽ lại mỗi khung.
+func _skills_key() -> Array:
+	var g = game
+	var out := [g.touch, g.icons.tex]
+	for b in g.action_buttons():
+		var h = b.h
+		var left: float = _wait(b)
+		out.append_array([b.p, _picked(b), ceili(left), int(left / _full(b) * 240.0), g.mouse.distance_to(b.p) < 27.0 * g.ui])
+		if h != null:
+			out.append_array([h.hid, h.dead, h.level, h.ranks[0], int(clampf(h.hp_seen() / h.max_hp, 0.0, 1.0) * 84.0)])
+	return out
+
+
+## Nút đang được chọn không.
+func _picked(b: Dictionary) -> bool:
+	return game.hero_sel == b.h if b.id == "hero" else game.ability == b.id and (b.h == null or game.caster == b.h)
+
+
+## Còn bao nhiêu giây nữa nút này dùng lại được, và cả lượt chờ dài bao nhiêu.
+func _wait(b: Dictionary) -> float:
+	match b.id:
+		"hero":
+			return b.h.respawn if b.h.dead else 0.0
+		"skill":
+			return b.h.skill_cd
+	return game.cd[b.id]
+
+
+func _full(b: Dictionary) -> float:
+	match b.id:
+		"hero":
+			return b.h.HERO_DOWN
+		"skill":
+			return b.h.hdef.skills[0].cd
+	return Data.ABIL[b.id].cd
 
 
 func _abilities(P, f: Font) -> void:
@@ -352,27 +490,18 @@ func _abilities(P, f: Font) -> void:
 		var c: Vector2 = b.p
 		P.push()
 		P.zoom(c, g.ui)
-		_round_btn(P, c, 27.0, (id == "hero" and g.hero_sel == h) or (id != "hero" and g.ability == id and (h == null or g.caster == h)))
+		_round_btn(P, c, 27.0, _picked(b))
 		match id:
 			"meteor":
 				_icon_meteor(P, c)
 			"reinf":
-				g.icons.draw(self, "reinf", c, 20.0, Color.WHITE, P.xf)
+				g.icons.draw(P.ci, "reinf", c, 20.0, Color.WHITE, P.xf)
 			"skill":
 				SkillIcons.draw(P, h.hdef.skills[0].id, c)
 			_:
-				g.icons.draw(self, h.hdef.look, c + Vector2(0, -1), 21.0, Color.WHITE, P.xf)
-		var frac := 0.0
-		var left := 0.0
-		if id == "hero":
-			left = h.respawn if h.dead else 0.0
-			frac = left / h.HERO_DOWN
-		elif id == "skill":
-			left = h.skill_cd
-			frac = left / h.hdef.skills[0].cd
-		else:
-			left = g.cd[id]
-			frac = left / Data.ABIL[id].cd
+				g.icons.draw(P.ci, h.hdef.look, c + Vector2(0, -1), 21.0, Color.WHITE, P.xf)
+		var left := _wait(b)
+		var frac := left / _full(b)
 		if id == "skill" and h.dead:
 			P.circle(c, 22.0, Color(0, 0, 0, 0.62))
 		elif frac > 0.02:
@@ -502,7 +631,7 @@ func _menu(P, f: Font) -> void:
 		P.zoom(c, g.ui)
 		_round_btn(P, c, r, hot and b.ok)
 		if Data.TOWERS.has(icon):
-			g.icons.draw(self, "%s_%d" % [icon, b.look], c + Vector2(0, -5), 25.0, Color.WHITE if b.ok else Color(0.45, 0.42, 0.42), P.xf)
+			g.icons.draw(P.ci, "%s_%d" % [icon, b.look], c + Vector2(0, -5), 25.0, Color.WHITE if b.ok else Color(0.45, 0.42, 0.42), P.xf)
 		elif icon == "up":
 			var arrow := PackedVector2Array([Vector2(0, -12), Vector2(11, 1), Vector2(5, 1), Vector2(5, 11),
 				Vector2(-5, 11), Vector2(-5, 1), Vector2(-11, 1)])
@@ -604,7 +733,7 @@ func _bubble(P, f: Font, anchor: Vector2, text: String, a: float) -> void:
 	P.polyline(PackedVector2Array([Vector2(tx - 6, y + h - 1), Vector2(tx, y + h + 8), Vector2(tx + 6, y + h - 1)]), Color(Woodcut.INK, a), 1.8)
 	P.lit = true
 	P._apply()
-	Ink.write(self, f, text, Vector2(x + w / 2, y + h / 2), 15, Color(Woodcut.INK, a), "center", P.sharp())
+	Ink.write(P.ci, f, text, Vector2(x + w / 2, y + h / 2), 15, Color(Woodcut.INK, a), "center", P.sharp())
 	P.pop()
 
 
@@ -648,7 +777,7 @@ func _tip(P, f: Font, pos: Vector2, label: String) -> void:
 func _round_btn(P, c: Vector2, r: float, active: bool) -> void:
 	if active:
 		P.circle(c, r + 5.0, Color(1.0, 0.9, 0.45, 0.35))
-	if not Sprites.draw(self, "ui_btn", 1 if active else 0, P.xf * Transform2D(0.0, Vector2(r, r) / 25.0, 0.0, c)):
+	if not Sprites.draw(P.ci, "ui_btn", 1 if active else 0, P.xf * Transform2D(0.0, Vector2(r, r) / 25.0, 0.0, c)):
 		_btn_art(P, active)
 
 

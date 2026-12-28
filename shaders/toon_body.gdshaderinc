@@ -1,4 +1,5 @@
-// Thân của toon.gdshader và toon_lite.gdshader. LITE: vân bề mặt tính theo đỉnh thay vì theo điểm ảnh.
+// Thân của toon.gdshader, toon_lite.gdshader, toon_rich.gdshader. LITE: vân bề mặt tính theo đỉnh thay vì theo điểm ảnh.
+// RICH (mục "Ánh sáng đẹp", chỉ máy bàn): trời hắt xanh từ trên, đất hắt vàng từ dưới.
 #include "toon.gdshaderinc"
 #include "sway.gdshaderinc"
 #include "wind.gdshaderinc"
@@ -42,6 +43,10 @@ void fragment() {
 	EMISSION = c * (1.0 - COLOR.a) * 2.6 + c * glow + vec3(flash * 0.5);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION += c * rim * (0.22 + 0.5 * pop) + c * pop * 0.10;
+#ifdef RICH
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5;
+	EMISSION += c * mix(vec3(0.15, 0.085, 0.03), vec3(0.0, 0.035, 0.085), up);
+#endif
 	// Ánh kim (UV.x do mesh_kit.gd đánh dấu): phản chiếu bầu trời giả thành một dải sáng và một đốm chói
 	if (UV.x > 0.01) {
 		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;

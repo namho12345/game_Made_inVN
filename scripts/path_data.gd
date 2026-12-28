@@ -7,6 +7,12 @@ const CORNER := 30.0
 var pts: Array = []
 var segs: Array = []
 var total := 0.0
+# như segs, xếp thành mảng phẳng để pos_at tra nhanh: đông quái thì mỗi khung hình gọi vài trăm lần
+var _a := PackedVector2Array()
+var _b := PackedVector2Array()
+var _s := PackedFloat64Array()
+var _l := PackedFloat64Array()
+var _end := PackedFloat64Array()
 
 
 func _init(points: Array) -> void:
@@ -29,18 +35,20 @@ func _init(points: Array) -> void:
 		if l < 0.01:
 			continue
 		segs.append({"a": a, "b": b, "l": l, "s": total})
+		_a.append(a)
+		_b.append(b)
+		_s.append(total)
+		_l.append(l)
+		_end.append(total + l)
 		total += l
 
 
 ## Vị trí sau khi đi được quãng d. d âm thì ngoại suy lùi ra ngoài màn hình.
 func pos_at(d: float) -> Vector2:
 	if d <= 0.0:
-		var s0: Dictionary = segs[0]
-		return s0.a + (s0.b - s0.a) / s0.l * d
-	for s in segs:
-		if d <= s.s + s.l:
-			return s.a.lerp(s.b, (d - s.s) / s.l)
-	return pts[-1]
+		return _a[0] + (_b[0] - _a[0]) / _l[0] * d
+	var i := _end.bsearch(d)   # đoạn đầu tiên có điểm cuối không nằm trước d
+	return _a[i].lerp(_b[i], (d - _s[i]) / _l[i]) if i < _end.size() else pts[-1]
 
 
 ## Hướng đi tại quãng d, lấy trung bình quanh điểm đó cho mượt.
@@ -61,3 +69,10 @@ func nearest(p: Vector2) -> Dictionary:
 			best = dd
 			bd = s.s + s.l * t
 	return {"d": bd, "dist": best}
+
+## Chỉ khoảng cách tới đường, nhanh hơn nearest nhiều: lúc rải cây cỏ phải hỏi cả vạn điểm.
+func far(p: Vector2) -> float:
+	var best := INF
+	for i in _a.size():
+		best = minf(best, p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, _a[i], _b[i])))
+	return sqrt(best)

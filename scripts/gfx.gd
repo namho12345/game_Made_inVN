@@ -5,19 +5,20 @@ const NAMES := ["Thấp", "Vừa", "Cao", "Rất cao"]
 ## Người chơi tự chỉnh từng mục (trang Đồ hoạ trong menus.gd): save.gfx bằng số này, các mục nằm ở save.gfx_own.
 const OWN := 4
 ## res: độ nét của khung 3D, điện thoại tính bằng số dòng (0 là đủ mọi điểm ảnh của màn hình), máy bàn tính bằng phần trăm.
-## aa: khử răng cưa 0 tắt, 1 là 2x, 2 là 4x. shadow: bóng đổ 0 tắt, 1 thấp, 2 cao.
+## aa: khử răng cưa 0 tắt, 1 là 2x, 2 là 4x (đã vẽ 150% rồi thu lại thì 2x nhìn y như 4x). shadow: bóng đổ 0 tắt, 1 thấp, 2 cao.
 ## sway: cây đung đưa; tắt thì đất, cây, nhà chỉ vẽ một lần làm nền (xem view/still.gd), là khoản nhẹ máy nhất.
 ## glow: hào quang, crisp: lớp làm nét, cả hai phải đọc lại cả khung hình nên tốn trên chip điện thoại. full: nhân vật đủ chi tiết.
+## rich: Ánh sáng đẹp (bóng khe, nước phản chiếu, vân đất nổi, nắng xuyên lá), chỉ máy bàn có.
 const PHONE := [
-	{"res": 720, "aa": 1, "shadow": 0, "sway": false, "glow": false, "crisp": false, "full": false},
-	{"res": 900, "aa": 1, "shadow": 1, "sway": false, "glow": false, "crisp": false, "full": false},
-	{"res": 1080, "aa": 2, "shadow": 2, "sway": false, "glow": false, "crisp": false, "full": true},
-	{"res": 1080, "aa": 2, "shadow": 2, "sway": true, "glow": true, "crisp": true, "full": true}]
+	{"res": 720, "aa": 1, "shadow": 0, "sway": false, "glow": false, "crisp": false, "full": false, "rich": false},
+	{"res": 900, "aa": 1, "shadow": 1, "sway": false, "glow": false, "crisp": false, "full": false, "rich": false},
+	{"res": 1080, "aa": 2, "shadow": 2, "sway": false, "glow": false, "crisp": false, "full": true, "rich": false},
+	{"res": 1080, "aa": 2, "shadow": 2, "sway": true, "glow": true, "crisp": true, "full": true, "rich": false}]
 const DESK := [
-	{"res": 70, "aa": 1, "shadow": 1, "sway": false, "glow": false, "crisp": false, "full": true},
-	{"res": 100, "aa": 1, "shadow": 2, "sway": false, "glow": true, "crisp": true, "full": true},
-	{"res": 100, "aa": 2, "shadow": 2, "sway": true, "glow": true, "crisp": true, "full": true},
-	{"res": 150, "aa": 2, "shadow": 2, "sway": true, "glow": true, "crisp": true, "full": true}]
+	{"res": 70, "aa": 1, "shadow": 1, "sway": false, "glow": false, "crisp": false, "full": true, "rich": false},
+	{"res": 100, "aa": 1, "shadow": 2, "sway": false, "glow": true, "crisp": true, "full": true, "rich": false},
+	{"res": 100, "aa": 2, "shadow": 2, "sway": true, "glow": true, "crisp": true, "full": true, "rich": true},
+	{"res": 150, "aa": 1, "shadow": 2, "sway": true, "glow": true, "crisp": true, "full": true, "rich": true}]
 const RES_PHONE := [540, 720, 900, 1080, 0]
 const RES_DESK := [70, 100, 150]
 ## Tự động chỉ lên tới mức này. Điện thoại dừng ở Cao, để còn mát máy.
@@ -39,6 +40,7 @@ static func own(phone: bool, base: int, q: Dictionary) -> Dictionary:
 		out.res = table(phone)[base].res
 	out.aa = clampi(out.aa, 0, 2)
 	out.shadow = clampi(out.shadow, 0, 2)
+	out.rich = out.rich and not phone
 	return out
 
 

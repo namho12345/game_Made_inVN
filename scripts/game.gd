@@ -229,12 +229,14 @@ func use_gfx() -> void:
 	vp.scaling_3d_scale = Gfx.scale(phone, look.res, minf(get_window().size.x, get_window().size.y))
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][look.aa]
 	_glass.visible = look.crisp
-	RenderingServer.directional_shadow_atlas_set_size((512 if phone else 1024) * (1 if look.shadow <= 1 else 4), true)
+	RenderingServer.directional_shadow_atlas_set_size(1024 if look.shadow <= 1 else (2048 if phone else 4096), true)
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), save.gfx < 0)
 	Showcase.thrifty = phone and not look.full
 	View3D.shadows = look.shadow > 0
 	View3D.shadow_q = look.shadow
 	View3D.glow = look.glow
+	View3D.rich = look.rich
+	_glass.material.set_shader_parameter("grade", 1.0 if look.rich else 0.0)
 	View3D.keep_still = not look.sway
 	View3D.thin = not look.full
 	if view != null:

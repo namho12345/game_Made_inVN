@@ -238,7 +238,7 @@ static func _from_hand(tw, a) -> void:
 	var hand: Vector3 = a.slot_at(Vector3(0, 0.12, 0))
 	for i in range(g.projectiles.size() - 1, -1, -1):
 		var p: Dictionary = g.projectiles[i]
-		if (p.k == "jar" or p.k == "pot") and p.by == tw and not p.has("node"):
+		if (p.k == "jar" or p.k == "pot") and p.by == tw and not p.has("_pos"):
 			p.lift = hand - (g.view.at(tw.position, p.h0) if p.k == "jar" else g.shell_at(p))
 			return
 
@@ -252,7 +252,7 @@ static func _from_staff(tw, a) -> void:
 		g.fx._add("glow", tip, g.fx._dir() * 0.7, 0.10, 0.28, col, 0.0, -0.3)
 	for i in range(g.projectiles.size() - 1, -1, -1):
 		var p: Dictionary = g.projectiles[i]
-		if (p.k == "bolt" or p.k == "ice") and not p.has("node") and p.has("tgt") and p.p.distance_to(tw.position) < 30.0:
+		if (p.k == "bolt" or p.k == "ice") and not p.has("_pos") and p.has("tgt") and p.p.distance_to(tw.position) < 30.0:
 			p.lift = tip - g.view.at(tw.position, p.h0)
 			return
 

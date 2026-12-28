@@ -8,9 +8,9 @@ const Plants = preload("res://scripts/view/plants3d.gd")
 const Houses = preload("res://scripts/view/houses3d.gd")
 const Buffalo = preload("res://scripts/view/buffalo.gd")
 const Levels = preload("res://scripts/levels.gd")
-const ToonShader = preload("res://shaders/toon.gdshader")
 const ToonLite = preload("res://shaders/toon_lite.gdshader")
-const LeafShader = preload("res://shaders/leaf.gdshader")
+## Mục "Ánh sáng đẹp": shader thường → bản đẹp. Nạp lúc cần, điện thoại không phải biên dịch.
+const RICH := {"toon": "toon_rich", "leaf": "leaf_rich", "terrain": "terrain_rich", "water3d": "water_rich"}
 const Ambience = preload("res://scripts/view/ambience.gd")
 const Still = preload("res://scripts/view/still.gd")
 
@@ -44,6 +44,9 @@ const MOOD := [
 
 ## Đêm trăng: thay cho bảng màu theo chủ đề ở những màn đánh đêm.
 const NIGHT := {"sun": Color("#a9c0ff"), "sun_e": 0.8, "amb": Color("#7f97d6"), "amb_e": 0.62, "sky": Color("#1b2645"), "fog": Color("#2c3a63"), "fog_d": 0.016}
+## Ánh sáng đẹp: nắng và ánh trời nhân lên từng này theo vùng, bù cho bóng khe và tán lá sẫm để cả cảnh vẫn sáng như cũ.
+const RICH_LIGHT := [Vector2(1.16, 1.00), Vector2(1.20, 1.10), Vector2(1.10, 1.05), Vector2(1.25, 1.15), Vector2(1.20, 1.10)]
+const RICH_NIGHT := Vector2(1.20, 1.05)
 ## Chỉ giữ địa hình của vài màn chơi gần nhất, mỗi màn tốn vài chục MB.
 const KEEP_BAKES := 3
 ## Mặt đất vẽ sẵn thành chừng này dải (xem _paint).
@@ -70,6 +73,8 @@ static var glow := true
 ## Mặt trời có đổ bóng không, và chất lượng bóng (0 tắt, 1 thấp, 2 cao).
 static var shadows := true
 static var shadow_q := 2
+## Ánh sáng đẹp (chỉ máy bàn): bóng khe, nước phản chiếu, vân đất nổi, nắng xuyên lá, cỏ sỏi viền đường.
+static var rich := false
 ## Mỗi lần đổi mức đồ hoạ thì tăng, để ảnh nền chụp lại.
 var rev := 0
 var _env: Environment
@@ -107,13 +112,23 @@ var _blasts: Array[Vector4] = []
 var _huts: Array = []    # chỗ các mái nhà tranh, để thả khói bếp
 var _trees: Array = []   # gốc các cây có lá, để thả lá rụng
 var _tree_shadows: Array[MultiMeshInstance3D] = []
+var _extra: Array[Node] = []   # cỏ sỏi thêm và tấm bóng khe, chỉ hiện khi rich
+var _water_mat: ShaderMaterial
+
+
+static func _shader(name: String) -> Shader:
+	return load("res://shaders/%s.gdshader" % (RICH[name] if rich else name))
+
+
+static func _toon_shader() -> Shader:
+	return ToonLite if thin else _shader("toon")
 
 
 static func toon(wind := 0.0, glow := 0.0) -> ShaderMaterial:
 	var key := "%f/%f" % [wind, glow]
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
-		m.shader = ToonLite if thin else ToonShader
+		m.shader = _toon_shader()
 		m.set_shader_parameter("wind", wind)
 		m.set_shader_parameter("glow", glow)
 		_mats[key] = m
@@ -127,7 +142,7 @@ static func leafy(wind := 0.0) -> ShaderMaterial:
 	var key := "leaf%f" % wind
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
-		m.shader = LeafShader
+		m.shader = _shader("leaf")
 		m.set_shader_parameter("leaves", load("res://textures/leaves.png"))
 		m.set_shader_parameter("wind", wind)
 		_mats[key] = m
@@ -140,7 +155,7 @@ static func leafy(wind := 0.0) -> ShaderMaterial:
 static func living() -> ShaderMaterial:
 	if not _mats.has("living"):
 		var m := ShaderMaterial.new()
-		m.shader = ToonLite if thin else ToonShader
+		m.shader = _toon_shader()
 		m.set_shader_parameter("pop", 1.0)
 		_mats["living"] = m
 	return _mats["living"]
@@ -187,6 +202,8 @@ func setup(idx: int, path_list: Array) -> void:
 	_scenery()
 	_push_blasts()   # vật liệu dùng chung giữa các màn: xoá vụ nổ còn sót của màn trước
 	_freeze()
+	if not lite:
+		_creases()
 	var air := Ambience.new()
 	add_child(air)
 	air.setup(self, _trees, _huts)
@@ -347,19 +364,81 @@ func _process(delta: float) -> void:
 
 # ---------------------------------------------------------------- dựng cảnh
 
+## Mép bóng luôn làm mềm một chút: tắt đi thì mái ngói, mái rơm nổi sọc tối. Bóng thưa điểm ảnh hơn thì phải đẩy lệch xa hơn.
+static func _soft(s: DirectionalLight3D) -> void:
+	s.shadow_blur = 0.8
+	s.shadow_bias = 0.08 if shadow_q <= 1 else 0.04
+	s.shadow_normal_bias = 2.0 if shadow_q <= 1 else 1.2
+
+
+## Nắng gắt hơn, bóng râm sâu hơn khi bật Ánh sáng đẹp; bóng khe đã lo phần chuyển.
+func _tone() -> void:
+	var mood: Dictionary = NIGHT if map.night else MOOD[map.theme]
+	var k: Vector2 = Vector2.ONE if not rich else (RICH_NIGHT if map.night else RICH_LIGHT[map.theme])
+	_sun.light_energy = mood.sun_e * k.x
+	_env.ambient_light_energy = mood.amb_e * k.y
+	_env.tonemap_white = 1.75 if rich else 1.6
+	_env.glow_intensity = 0.7 if rich else 0.55
+	_env.glow_hdr_threshold = 1.05 if rich else 1.15
+
+
+## Tấm phủ màn hình làm tối các khe, xem crease.gdshader.
+func _creases() -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/crease.gdshader")
+	mat.render_priority = -128   # vẽ trước nước, khói, tia sáng
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 2.0
+	q.material = mat
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = AABB(Vector3.ONE * -500.0, Vector3.ONE * 1000.0)
+	mi.visible = rich
+	_extra.append(mi)
+	add_child(mi)
+
+
+## Cỏ thấp và sỏi viền mép đường, quanh bệ trụ. Có hạt giống riêng, nên bật hay tắt thì cây cối khác vẫn y chỗ cũ.
+func _trim(th: int, gc: Color) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 977 + level
+	var grass := []
+	var stones := []
+	for i in 9000:
+		var p := Vector2(rng.randf_range(-120, 1080), rng.randf_range(-160, 700))
+		var near := _slot_near(p)
+		if near < 31.0 or _water_near(p) < 5.0:
+			continue
+		var d := _road_near(p)
+		if d < 21.0 or (d > 36.0 and near > 44.0 and rng.randf() < 0.72):
+			continue
+		var h := ground(p)
+		if h < -0.02 or absf(ground(p + Vector2(5, 0)) - h) > 0.1 or absf(ground(p + Vector2(0, 5)) - h) > 0.1:
+			continue
+		var stone := rng.randf() < (0.16 if th != 4 else 0.5)
+		if not stone and (d < 26.0 or th == 2 or th == 4 and rng.randf() < 0.75):
+			continue
+		var s := rng.randf_range(0.10, 0.24) if stone else rng.randf_range(0.45, 0.85)
+		(stones if stone else grass).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), flat(p, h - 0.005)))
+	var n := get_child_count()
+	_many(model("tuftb%d" % th, func(k): Plants.tuft(k, gc.lightened(0.16)), 0.9, 6), grass, false)
+	_many(model("rock%d" % th, Props.basalt if th == 4 else (func(k): Props.rock(k, th == 2)), 0.0, 3), stones, false)
+	for c in get_children().slice(n):
+		c.visible = rich
+		_extra.append(c)
+
+
 func _lights() -> void:
 	var mood: Dictionary = NIGHT if map.night else MOOD[map.theme]
 	var sun := DirectionalLight3D.new()
 	sun.look_at_from_position(Vector3(-7, 12, 6.5), Vector3.ZERO)
 	sun.light_color = mood.sun
-	sun.light_energy = mood.sun_e
 	sun.shadow_enabled = shadows
 	sun.shadow_opacity = 0.82
-	sun.shadow_blur = 0.0 if shadow_q <= 1 else 0.8
-	sun.shadow_bias = 0.05 if shadow_q <= 1 else 0.04
-	sun.shadow_normal_bias = 1.2
+	_soft(sun)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 38.0 if shadow_q <= 1 else 48.0
+	sun.directional_shadow_max_distance = 48.0   # máy quay đã cách mặt đất 36,5: gần hơn thì bóng nhạt mất ở nửa trên bản đồ
 	add_child(sun)
 	_sun = sun
 	var env := Environment.new()
@@ -367,9 +446,7 @@ func _lights() -> void:
 	env.background_color = mood.sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = mood.amb
-	env.ambient_light_energy = mood.amb_e
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 1.6
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = mood.fog
@@ -378,9 +455,8 @@ func _lights() -> void:
 	env.fog_density = 0.85
 	env.glow_enabled = glow
 	_env = env
-	env.glow_intensity = 0.55
 	env.glow_bloom = 0.02
-	env.glow_hdr_threshold = 1.15
+	_tone()
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.05
 	env.adjustment_contrast = 1.05
@@ -404,16 +480,19 @@ func refresh() -> void:
 	rev += 1
 	if _sun != null:
 		_sun.shadow_enabled = shadows
-		_sun.shadow_blur = 0.0 if shadow_q <= 1 else 0.8
-		_sun.shadow_bias = 0.05 if shadow_q <= 1 else 0.04
-		_sun.directional_shadow_max_distance = 38.0 if shadow_q <= 1 else 48.0
+		_soft(_sun)
 	for si in _tree_shadows:
 		si.visible = shadows and shadow_q > 1
-	for m: ShaderMaterial in _mats.values():
-		if m.shader == ToonShader or m.shader == ToonLite:
-			m.shader = ToonLite if thin else ToonShader
+	for k in _mats:
+		_mats[k].shader = _shader("leaf") if k.begins_with("leaf") else _toon_shader()
+	if _ground_mat != null:
+		_ground_mat.shader = _shader("terrain")
+		_water_mat.shader = _shader("water3d")
+	for c in _extra:
+		c.visible = rich
 	if _env != null:
 		_env.glow_enabled = glow
+		_tone()
 
 
 ## Đang kéo, phóng bản đồ, hoặc vừa đổi mức: lúc này máy vẽ nặng hơn bình thường, đừng lấy làm số đo.
@@ -552,7 +631,7 @@ func _terrain() -> void:
 	pm.subdivide_width = 270 if not lite else 120
 	pm.subdivide_depth = 250 if not lite else 110
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/terrain.gdshader")
+	mat.shader = _shader("terrain")
 	mat.set_shader_parameter("height_map", _bakes[level].ht)
 	mat.set_shader_parameter("color_map", _bakes[level].ct)
 	mat.set_shader_parameter("normal_map", _bakes[level].nt)
@@ -560,6 +639,8 @@ func _terrain() -> void:
 	mat.set_shader_parameter("region_pos", REGION.position)
 	mat.set_shader_parameter("cloud", Ambience.cloud(map))
 	_ground_mat = mat
+	if not lite:
+		mat.render_priority = 1   # vẽ đất sau cùng trong các vật đặc: chỗ bị nhà, cây, người che thì khỏi tính màu
 	pm.material = mat
 	var mi := MeshInstance3D.new()
 	mi.mesh = pm
@@ -579,7 +660,11 @@ func _terrain() -> void:
 	var wm := PlaneMesh.new()
 	wm.size = REGION.size * PX
 	var wmat := ShaderMaterial.new()
-	wmat.shader = load("res://shaders/water3d.gdshader")
+	wmat.shader = _shader("water3d")
+	_water_mat = wmat
+	var mood: Dictionary = NIGHT if map.night else MOOD[map.theme]
+	wmat.set_shader_parameter("sky", (mood.sky as Color).darkened(0.12))
+	wmat.set_shader_parameter("sun", mood.sun * mood.sun_e)
 	wmat.set_shader_parameter("height_map", _bakes[level].ht)
 	if map.theme == 1:
 		wmat.set_shader_parameter("flow", Vector2(0.0, 0.5))
@@ -676,7 +761,7 @@ func _yard(p: Vector2, yaw: float, rng: RandomNumberGenerator) -> void:
 func path_near(p: Vector2) -> float:
 	var d := INF
 	for q in paths:
-		d = minf(d, q.nearest(p).dist)
+		d = minf(d, q.far(p))
 	for q in _runs:
 		d = minf(d, Geometry2D.get_closest_point_to_segment(p, q[0], q[1]).distance_to(p))
 	return d
@@ -811,7 +896,7 @@ func _scenery() -> void:
 		var p := Vector2(rng.randf_range(-190, 1150), rng.randf_range(-330, 770))
 		var s := rng.randf_range(0.78, 1.18)
 		var inside := p.x > 0 and p.x < 960 and p.y > 0 and p.y < 640
-		if _road_near(p) < 50.0 or _road_near(p - Vector2(0, 45)) < 34.0 or _slot_near(p) < 66.0 or _slot_near(p - Vector2(0, 55)) < 50.0 or _water_near(p) < 30.0:
+		if _slot_near(p) < 66.0 or _slot_near(p - Vector2(0, 55)) < 50.0 or _water_near(p) < 30.0 or _road_near(p) < 50.0 or _road_near(p - Vector2(0, 45)) < 34.0:   # hỏi đường sau cùng vì lâu nhất
 			continue
 		if th == 4 and p.distance_to(PEAK) < 105.0:
 			continue
@@ -845,8 +930,10 @@ func _scenery() -> void:
 	var bits := {"rock": [], "bush": [], "tuft": [], "tuft2": [], "f0": [], "f1": [], "f2": [], "rice": []}
 	for i in 5200:
 		var p := Vector2(rng.randf_range(-120, 1080), rng.randf_range(-160, 700))
+		if _slot_near(p) < 44.0 or _water_near(p) < 9.0:
+			continue
 		var d := _road_near(p)
-		if d < 29.0 or _slot_near(p) < 44.0 or _water_near(p) < 9.0:
+		if d < 29.0:
 			continue
 		var h := ground(p)
 		var steep := maxf(absf(ground(p + Vector2(6, 0)) - h), absf(ground(p + Vector2(0, 6)) - h))
@@ -873,6 +960,8 @@ func _scenery() -> void:
 	for i in 3:
 		_many(model("fl%d_%d" % [th, i], func(k): Plants.tuft(k, gc, fc[i]), 0.5, 7 + i), bits["f%d" % i], false)
 	_many(model("rice", Plants.rice, 0.7, 8), bits.rice, false)
+	if not lite:
+		_trim(th, gc)
 
 	if th == 4:
 		place(model("volcano", Props.volcano), PEAK, 0.35, PEAK_S, -0.4)
