@@ -81,6 +81,11 @@ func scale(s: Vector2) -> void:
 	xf = xf * Transform2D(0.0, s, 0.0, Vector2.ZERO)
 
 
+## Phóng to k lần quanh điểm `at`: nơi vẽ vẫn dùng toạ độ như cũ.
+func zoom(at: Vector2, k: float) -> void:
+	xf = xf * Transform2D(0.0, Vector2(k, k), 0.0, at * (1.0 - k))
+
+
 func reset() -> void:
 	xf = Transform2D.IDENTITY
 	_stack.clear()
@@ -377,6 +382,18 @@ func hp_bar(p: Vector2, w: float, f: float, col: Color) -> void:
 	ci.draw_rect(Rect2(p.x - w / 2, p.y, w * f, 1.1), c.lightened(0.45))
 
 
+## Cắt chữ thành nhiều dòng cho vừa bề ngang w.
+static func wrap(f: Font, s: String, size: int, w: float) -> Array:
+	var out := [""]
+	for word in s.split(" "):
+		var t: String = word if out[-1] == "" else out[-1] + " " + word
+		if out[-1] != "" and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > w:
+			out.append(word)
+		else:
+			out[-1] = t
+	return out
+
+
 ## Chữ có viền. p.y là tâm dọc của dòng chữ.
 func text(font: Font, s: String, p: Vector2, size: int, col: Color, align := "left") -> void:
 	_apply()
@@ -388,8 +405,15 @@ func text(font: Font, s: String, p: Vector2, size: int, col: Color, align := "le
 		x -= w
 	var pos := Vector2(x, p.y + size * 0.36)
 	var outline := Color(SHADOW, SHADOW.a * col.a)
-	ci.draw_string_outline(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(3, int(size / 4.0)), outline)
-	ci.draw_string(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+	var fine := sharp()
+	ci.draw_string_outline(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(3, int(size / 4.0)), outline, 3, 0, 0, fine)
+	ci.draw_string(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col, 3, 0, 0, fine)
+
+
+## Chữ nằm trong khối phóng to phải dựng nét ở cỡ thật, không thì nhoè. 0: để máy tự tính.
+func sharp() -> float:
+	var k := xf.get_scale().x
+	return 0.0 if k < 1.01 else ci.get_viewport().get_oversampling() * k
 
 
 static func ellipse_pts(c: Vector2, rx: float, ry: float, n := 28) -> PackedVector2Array:

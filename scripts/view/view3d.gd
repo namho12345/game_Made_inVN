@@ -4,10 +4,15 @@ extends Node3D
 
 const Kit = preload("res://scripts/view/mesh_kit.gd")
 const Props = preload("res://scripts/view/props3d.gd")
+const Plants = preload("res://scripts/view/plants3d.gd")
+const Houses = preload("res://scripts/view/houses3d.gd")
 const Buffalo = preload("res://scripts/view/buffalo.gd")
 const Levels = preload("res://scripts/levels.gd")
-const ToonShader = preload("res://shaders/toon.gdshader")
+const ToonLite = preload("res://shaders/toon_lite.gdshader")
+## Mục "Ánh sáng đẹp": shader thường → bản đẹp. Nạp lúc cần, điện thoại không phải biên dịch.
+const RICH := {"toon": "toon_rich", "leaf": "leaf_rich", "terrain": "terrain_rich", "water3d": "water_rich"}
 const Ambience = preload("res://scripts/view/ambience.gd")
+const Still = preload("res://scripts/view/still.gd")
 
 const PX := 0.025
 const CENTER := Vector2(480, 326)
@@ -17,6 +22,8 @@ const PITCH := 50.0
 const FOV := 26.0
 ## Đường rộng thêm mỗi bên từng này đơn vị (nửa bề ngang gốc là 25).
 const ROAD_EXTRA := 11.0
+## Màn hình điện thoại dài hơn khung 3:2 nên thấy cả chỗ quái vào: vẽ đường kéo dài thêm chừng này, quái cũng hiện từ ngoài đó đi vào.
+const RUN := 330.0
 const DIST := 36.5
 const WATER := -7.0
 const WATER_LOW := -10.5
@@ -37,21 +44,53 @@ const MOOD := [
 
 ## Đêm trăng: thay cho bảng màu theo chủ đề ở những màn đánh đêm.
 const NIGHT := {"sun": Color("#a9c0ff"), "sun_e": 0.8, "amb": Color("#7f97d6"), "amb_e": 0.62, "sky": Color("#1b2645"), "fog": Color("#2c3a63"), "fog_d": 0.016}
+## Ánh sáng đẹp: nắng và ánh trời nhân lên từng này theo vùng, bù cho bóng khe và tán lá sẫm để cả cảnh vẫn sáng như cũ.
+const RICH_LIGHT := [Vector2(1.16, 1.00), Vector2(1.20, 1.10), Vector2(1.10, 1.05), Vector2(1.25, 1.15), Vector2(1.20, 1.10)]
+const RICH_NIGHT := Vector2(1.20, 1.05)
 ## Chỉ giữ địa hình của vài màn chơi gần nhất, mỗi màn tốn vài chục MB.
 const KEEP_BAKES := 3
+## Mặt đất vẽ sẵn thành chừng này dải (xem _paint).
+const STRIPS := 16
 ## Cây rung sau một vụ nổ chừng này giây.
 const SHAKE_T := 1.4
 
 static var _bakes := {}
 static var _mats := {}
 static var _meshes := {}
+static var _shades := {}      # mô hình có lá → lưới nhẹ chỉ để đổ bóng
 static var _windy: Array[ShaderMaterial] = []   # vật liệu biết đung đưa (cây, cỏ, lúa)
+
+## Phần màn hình thừa ra mỗi bên khung 960×640 (game.gd đặt).
+static var pad := Vector2.ZERO
+
+## Điện thoại: dựng mô hình và mặt đất bản nhẹ (xem mesh_kit.gd). fine: đang dựng hình to cho các trang ngoài trận, vẫn lấy bản đủ.
+static var lite := false
+static var fine := false
+## Mức đồ hoạ thấp: nhân vật dùng lưới ít đỉnh (tools/thin_cast.gd) và vật liệu nhẹ.
+static var thin := false
+## Hào quang quanh chỗ sáng: phải vẽ lại cả khung hình nhiều lượt, điện thoại chỉ bật khi chọn đồ hoạ cao.
+static var glow := true
+## Mặt trời có đổ bóng không, và chất lượng bóng (0 tắt, 1 thấp, 2 cao).
+static var shadows := true
+static var shadow_q := 2
+## Ánh sáng đẹp (chỉ máy bàn): bóng khe, nước phản chiếu, vân đất nổi, nắng xuyên lá, cỏ sỏi viền đường.
+static var rich := false
+## Mỗi lần đổi mức đồ hoạ thì tăng, để ảnh nền chụp lại.
+var rev := 0
+var _env: Environment
+## Vẽ cảnh tĩnh một lần rồi giữ làm ảnh nền (xem still.gd). Bật tắt theo mức đồ hoạ.
+static var keep_still := false
+var still: Still
+var _sun: DirectionalLight3D
 
 var level := 0
 var map: Dictionary
 var cam: Camera3D
 var hmap: Image
+var _hdata := PackedFloat32Array()
 var paths: Array = []
+## Đoạn đường nối thêm từ chỗ quái vào và từ sau cổng thành ra khỏi mép màn hình dài nhất: [điểm trong, điểm ngoài xa].
+var _runs: Array = []
 var is_ready := false
 var zoom := 1.0
 var pan := Vector2.ZERO
@@ -72,13 +111,24 @@ var _level := WATER
 var _blasts: Array[Vector4] = []
 var _huts: Array = []    # chỗ các mái nhà tranh, để thả khói bếp
 var _trees: Array = []   # gốc các cây có lá, để thả lá rụng
+var _tree_shadows: Array[MultiMeshInstance3D] = []
+var _extra: Array[Node] = []   # cỏ sỏi thêm và tấm bóng khe, chỉ hiện khi rich
+var _water_mat: ShaderMaterial
+
+
+static func _shader(name: String) -> Shader:
+	return load("res://shaders/%s.gdshader" % (RICH[name] if rich else name))
+
+
+static func _toon_shader() -> Shader:
+	return ToonLite if thin else _shader("toon")
 
 
 static func toon(wind := 0.0, glow := 0.0) -> ShaderMaterial:
 	var key := "%f/%f" % [wind, glow]
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
-		m.shader = ToonShader
+		m.shader = _toon_shader()
 		m.set_shader_parameter("wind", wind)
 		m.set_shader_parameter("glow", glow)
 		_mats[key] = m
@@ -87,12 +137,43 @@ static func toon(wind := 0.0, glow := 0.0) -> ShaderMaterial:
 	return _mats[key]
 
 
+## Vật liệu lá, đi kèm thân cây có cùng độ gió.
+static func leafy(wind := 0.0) -> ShaderMaterial:
+	var key := "leaf%f" % wind
+	if not _mats.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = _shader("leaf")
+		m.set_shader_parameter("leaves", load("res://textures/leaves.png"))
+		m.set_shader_parameter("wind", wind)
+		_mats[key] = m
+		if wind > 0.0:
+			_windy.append(m)
+	return _mats[key]
+
+
+## Vật liệu của người và quái: như toon() nhưng tươi hơn một chút.
+static func living() -> ShaderMaterial:
+	if not _mats.has("living"):
+		var m := ShaderMaterial.new()
+		m.shader = _toon_shader()
+		m.set_shader_parameter("pop", 1.0)
+		_mats["living"] = m
+	return _mats["living"]
+
+
 ## Dựng mô hình một lần rồi dùng lại. fn(kit) thêm hình vào kit.
 static func model(key: String, fn: Callable, wind := 0.0, seed_value := 1) -> ArrayMesh:
+	var thin := lite and not fine
+	if thin:
+		key += "/nhe"
 	if not _meshes.has(key):
 		var k := Kit.new(seed_value)
+		Kit.lite = thin
 		fn.call(k)
-		_meshes[key] = k.mesh(toon(wind))
+		Kit.lite = false
+		_meshes[key] = k.mesh(toon(wind), false, leafy(wind) if not k.leaf_v.is_empty() else null)
+		if k.leaf_v.size() > 200:
+			_shades[_meshes[key]] = k.shade_mesh(toon(wind), leafy(wind))
 	return _meshes[key]
 
 
@@ -104,9 +185,11 @@ func setup(idx: int, path_list: Array) -> void:
 	level = idx
 	map = Levels.get_level(idx)
 	paths = path_list
+	for q in map.paths:
+		_runs.append([q[0], q[0] + (q[0] - q[1]).normalized() * RUN])
+		_runs.append([q[-1], q[-1] + (q[-1] - q[-2]).normalized() * RUN])
 	_headless = DisplayServer.get_name() == "headless"
 	cam = Camera3D.new()
-	cam.fov = FOV
 	cam.near = 2.0
 	cam.far = 90.0
 	add_child(cam)
@@ -119,6 +202,9 @@ func setup(idx: int, path_list: Array) -> void:
 	_terrain()
 	_scenery()
 	_push_blasts()   # vật liệu dùng chung giữa các màn: xoá vụ nổ còn sót của màn trước
+	_freeze()
+	if not lite:
+		_creases()
 	var air := Ambience.new()
 	add_child(air)
 	air.setup(self, _trees, _huts)
@@ -133,14 +219,15 @@ func ground(p: Vector2) -> float:
 		var q: Vector2 = p - b
 		if absf(q.x) < 54.0 and absf(q.y) < 46.0:
 			return 0.05 + cos(clampf(q.x / 54.0, -1.0, 1.0) * PI / 2.0) * 0.16
-	if hmap == null:
+	if _hdata.is_empty():
 		return 0.0
 	var u := (p - REGION.position) / REGION.size * Vector2(HRES) - Vector2(0.5, 0.5)
 	var x := clampi(int(u.x), 0, HRES.x - 2)
 	var y := clampi(int(u.y), 0, HRES.y - 2)
 	var f := (u - Vector2(x, y)).clamp(Vector2.ZERO, Vector2.ONE)
-	var a := lerpf(hmap.get_pixel(x, y).r, hmap.get_pixel(x + 1, y).r, f.x)
-	var b2 := lerpf(hmap.get_pixel(x, y + 1).r, hmap.get_pixel(x + 1, y + 1).r, f.x)
+	var i := y * HRES.x + x
+	var a := lerpf(_hdata[i], _hdata[i + 1], f.x)
+	var b2 := lerpf(_hdata[i + HRES.x], _hdata[i + HRES.x + 1], f.x)
 	return lerpf(a, b2, f.y) * PX
 
 
@@ -150,13 +237,18 @@ func at(p: Vector2, up := 0.0) -> Vector3:
 
 ## Toạ độ logic → điểm trên khung giao diện 960×640. up tính bằng mét.
 func to_screen(p: Vector2, up := 0.0) -> Vector2:
-	return cam.unproject_position(at(p, up))
+	return on_screen(at(p, up))
+
+
+## Điểm 3D → điểm trên khung giao diện.
+func on_screen(v: Vector3) -> Vector2:
+	return cam.unproject_position(v) - pad
 
 
 ## Điểm trên màn hình → toạ độ logic trên mặt đất.
 func to_logic(s: Vector2) -> Vector2:
-	var o := cam.project_ray_origin(s)
-	var d := cam.project_ray_normal(s)
+	var o := cam.project_ray_origin(s + pad)
+	var d := cam.project_ray_normal(s + pad)
 	var y := 0.0
 	var p := Vector2.ZERO
 	for i in 5:
@@ -171,12 +263,17 @@ func _place_camera(k: float) -> void:
 	var dk := smoothstep(0.0, 1.0, _drift_k)
 	_zoom_now = lerpf(_zoom_now, zoom + 0.5 * dk, k)
 	_pan_now = _pan_now.lerp(pan + Vector2(sin(_drift_t * 0.09) * 120.0, cos(_drift_t * 0.07) * 50.0) * dk, k)
+	if keep_still and not drift and absf(_zoom_now - zoom) < 0.002 and _pan_now.distance_to(pan) < 0.4 and dk == 0.0:
+		_zoom_now = zoom   # tới nơi thì đứng hẳn, để còn chụp ảnh nền
+		_pan_now = pan
 	var a := deg_to_rad(PITCH - (_zoom_now - 1.0) * 7.0)
 	var dist := DIST / _zoom_now
 	var look := Vector3(_pan_now.x * PX, 0.0, _pan_now.y * PX)
-	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * 0.012
+	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * (0.0 if keep_still else shake) * 0.012   # rung thì phải vẽ lại cả nền
 	cam.position = look + Vector3(0, sin(a) * dist, cos(a) * dist) + jolt
 	cam.rotation = Vector3(-a, 0, 0)
+	# màn hình cao hơn 3:2 (tablet) thì mở góc nhìn dọc, để khung 960×640 ở giữa vẫn y nguyên
+	cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(FOV / 2.0)) * (640.0 + pad.y * 2.0) / 640.0))
 
 
 ## Đưa máy quay tới đích ngay, bỏ đoạn lướt.
@@ -190,6 +287,14 @@ func set_zoom(z: float, focus := Vector2.INF) -> void:
 	zoom = clampf(z, 1.0, 2.2)
 	if focus != Vector2.INF and zoom > 1.0:
 		pan = pan.lerp(focus - CENTER, 0.25)
+	clamp_pan()
+
+
+## Chụm hai ngón: phóng to k lần, điểm `focus` trên bản đồ nằm yên dưới tay.
+func pinch(k: float, focus: Vector2) -> void:
+	var old := zoom
+	zoom = clampf(zoom * k, 1.0, 2.2)
+	pan = focus - CENTER - (focus - CENTER - pan) * old / zoom
 	clamp_pan()
 
 
@@ -208,12 +313,15 @@ func drag(rel: Vector2) -> void:
 func set_decals(v: PackedVector4Array, c: PackedVector4Array) -> void:
 	if _ground_mat == null:
 		return
-	_ground_mat.set_shader_parameter("dec_n", v.size())
-	if v.size() > 0:
+	var n := v.size()
+	_ground_mat.set_shader_parameter("dec_n", n)
+	if n > 0:
 		v.resize(24)
 		c.resize(24)
 		_ground_mat.set_shader_parameter("dec", v)
 		_ground_mat.set_shader_parameter("dec_col", c)
+	if still != null:
+		still.set_decals(v, c, n)
 
 
 ## Vụ nổ bán kính R tại p làm cây cỏ quanh đó ngả ra rồi đu đưa tắt dần.
@@ -251,42 +359,105 @@ func _process(delta: float) -> void:
 			l.position.y = _level * PX
 		_water.mesh.material.set_shader_parameter("level", _level)
 	_place_camera(1.0 - exp(-delta * 9.0))
+	if still != null:
+		still.follow()
 
 
 # ---------------------------------------------------------------- dựng cảnh
+
+## Mép bóng luôn làm mềm một chút: tắt đi thì mái ngói, mái rơm nổi sọc tối. Bóng thưa điểm ảnh hơn thì phải đẩy lệch xa hơn.
+static func _soft(s: DirectionalLight3D) -> void:
+	s.shadow_blur = 0.8
+	s.shadow_bias = 0.08 if shadow_q <= 1 else 0.04
+	s.shadow_normal_bias = 2.0 if shadow_q <= 1 else 1.2
+
+
+## Nắng gắt hơn, bóng râm sâu hơn khi bật Ánh sáng đẹp; bóng khe đã lo phần chuyển.
+func _tone() -> void:
+	var mood: Dictionary = NIGHT if map.night else MOOD[map.theme]
+	var k: Vector2 = Vector2.ONE if not rich else (RICH_NIGHT if map.night else RICH_LIGHT[map.theme])
+	_sun.light_energy = mood.sun_e * k.x
+	_env.ambient_light_energy = mood.amb_e * k.y
+	_env.tonemap_white = 1.75 if rich else 1.6
+	_env.glow_intensity = 0.7 if rich else 0.55
+	_env.glow_hdr_threshold = 1.05 if rich else 1.15
+
+
+## Tấm phủ màn hình làm tối các khe, xem crease.gdshader.
+func _creases() -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/crease.gdshader")
+	mat.render_priority = -128   # vẽ trước nước, khói, tia sáng
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 2.0
+	q.material = mat
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = AABB(Vector3.ONE * -500.0, Vector3.ONE * 1000.0)
+	mi.visible = rich
+	_extra.append(mi)
+	add_child(mi)
+
+
+## Cỏ thấp và sỏi viền mép đường, quanh bệ trụ. Có hạt giống riêng, nên bật hay tắt thì cây cối khác vẫn y chỗ cũ.
+func _trim(th: int, gc: Color) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 977 + level
+	var grass := []
+	var stones := []
+	for i in 9000:
+		var p := Vector2(rng.randf_range(-120, 1080), rng.randf_range(-160, 700))
+		var near := _slot_near(p)
+		if near < 31.0 or _water_near(p) < 5.0:
+			continue
+		var d := _road_near(p)
+		if d < 21.0 or (d > 36.0 and near > 44.0 and rng.randf() < 0.72):
+			continue
+		var h := ground(p)
+		if h < -0.02 or absf(ground(p + Vector2(5, 0)) - h) > 0.1 or absf(ground(p + Vector2(0, 5)) - h) > 0.1:
+			continue
+		var stone := rng.randf() < (0.16 if th != 4 else 0.5)
+		if not stone and (d < 26.0 or th == 2 or th == 4 and rng.randf() < 0.75):
+			continue
+		var s := rng.randf_range(0.10, 0.24) if stone else rng.randf_range(0.45, 0.85)
+		(stones if stone else grass).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), flat(p, h - 0.005)))
+	var n := get_child_count()
+	_many(model("tuftb%d" % th, func(k): Plants.tuft(k, gc.lightened(0.16)), 0.9, 6), grass, false)
+	_many(model("rock%d" % th, Props.basalt if th == 4 else (func(k): Props.rock(k, th == 2)), 0.0, 3), stones, false)
+	for c in get_children().slice(n):
+		c.visible = rich
+		_extra.append(c)
+
 
 func _lights() -> void:
 	var mood: Dictionary = NIGHT if map.night else MOOD[map.theme]
 	var sun := DirectionalLight3D.new()
 	sun.look_at_from_position(Vector3(-7, 12, 6.5), Vector3.ZERO)
 	sun.light_color = mood.sun
-	sun.light_energy = mood.sun_e
-	sun.shadow_enabled = true
+	sun.shadow_enabled = shadows
 	sun.shadow_opacity = 0.82
-	sun.shadow_blur = 1.3
-	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.2
+	_soft(sun)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 48.0
+	sun.directional_shadow_max_distance = 48.0   # máy quay đã cách mặt đất 36,5: gần hơn thì bóng nhạt mất ở nửa trên bản đồ
 	add_child(sun)
+	_sun = sun
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = mood.sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = mood.amb
-	env.ambient_light_energy = mood.amb_e
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 1.6
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = mood.fog
 	env.fog_depth_begin = 39.0
 	env.fog_depth_end = 60.0
 	env.fog_density = 0.85
-	env.glow_enabled = true
-	env.glow_intensity = 0.55
+	env.glow_enabled = glow
+	_env = env
 	env.glow_bloom = 0.02
-	env.glow_hdr_threshold = 1.15
+	_tone()
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.05
 	env.adjustment_contrast = 1.05
@@ -295,11 +466,50 @@ func _lights() -> void:
 	add_child(we)
 
 
+## Chia cảnh thành phần tĩnh và phần cử động. Gọi sau khi dựng xong cây cối, trước khi thả chim, khói.
+func _freeze() -> void:
+	for c in get_children():
+		if c is GeometryInstance3D and c != _water and not (c is MeshInstance3D and _lotus.has(c)) and c.layers == 1:
+			c.layers = 4
+	still = Still.new()
+	add_child(still)
+	still.setup(self, _sun, _env, _bakes[level].ht)
+
+
+## Đổi mức đồ hoạ giữa chừng.
+func refresh() -> void:
+	rev += 1
+	if _sun != null:
+		_sun.shadow_enabled = shadows
+		_soft(_sun)
+	for si in _tree_shadows:
+		si.visible = shadows and shadow_q > 1
+	for k in _mats:
+		_mats[k].shader = _shader("leaf") if k.begins_with("leaf") else _toon_shader()
+	if _ground_mat != null:
+		_ground_mat.shader = _shader("terrain")
+		_water_mat.shader = _shader("water3d")
+	for c in _extra:
+		c.visible = rich
+	if _env != null:
+		_env.glow_enabled = glow
+		_tone()
+
+
+## Đang kéo, phóng bản đồ, hoặc vừa đổi mức: lúc này máy vẽ nặng hơn bình thường, đừng lấy làm số đo.
+func unsettled() -> bool:
+	return keep_still and still != null and not still.on
+
+
 func _params(m: ShaderMaterial) -> void:
 	var segs := PackedVector4Array()
 	for path in map.paths:
 		for i in path.size() - 1:
-			var s := Vector4(path[i].x, path[i].y, path[i + 1].x, path[i + 1].y)
+			var from: Vector2 = path[i] if i > 0 else path[0] + (path[0] - path[1]).normalized() * RUN
+			var to: Vector2 = path[i + 1]
+			if i == path.size() - 2:   # qua cổng thành đường vẫn đi tiếp ra ngoài khung hình
+				to += (to - path[i]).normalized() * RUN
+			var s := Vector4(from.x, from.y, to.x, to.y)
 			if not segs.has(s):
 				segs.append(s)
 	m.set_shader_parameter("seg_n", segs.size())
@@ -332,24 +542,53 @@ func _bake_view(size: Vector2i, shader_path: String) -> SubViewport:
 	var sv := SubViewport.new()
 	sv.size = size
 	sv.disable_3d = true
-	sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+	sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	sv.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER   # các dải vẽ nối vào nhau
+	var cut := Control.new()   # chỉ phần nằm trong khung này mới được vẽ, xem _paint
+	cut.clip_contents = true
 	var r := ColorRect.new()
 	r.size = size
 	var m := ShaderMaterial.new()
 	m.shader = load(shader_path)
 	_params(m)
 	r.material = m
-	sv.add_child(r)
+	cut.add_child(r)
+	sv.add_child(cut)
 	add_child(sv)
 	return sv
+
+
+func _baker(sv: SubViewport) -> ShaderMaterial:
+	return sv.get_child(0).get_child(0).material
+
+
+## Vẽ các ảnh nền, mỗi khung hình một dải ngang. Vẽ cả ảnh một lượt thì chip yếu (Adreno 610) làm quá hai giây,
+## Android tưởng chip treo nên cắt luôn, game văng ra ngoài.
+func _paint(views: Array, strips: int) -> void:
+	for i in strips:
+		for sv: SubViewport in views:
+			var cut: Control = sv.get_child(0)
+			var y0 := sv.size.y * i / strips
+			cut.position.y = y0
+			cut.size = Vector2(sv.size.x, sv.size.y * (i + 1) / strips - y0)
+			cut.get_child(0).position.y = -y0
+			sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+	for i in 2:
+		await RenderingServer.frame_post_draw
 
 
 func _bake() -> void:
 	if not _bakes.has(level):
 		var a := _bake_view(HRES, "res://shaders/terrain_height.gdshader")
-		var b := _bake_view(Vector2i(2960, 2720), "res://shaders/terrain_color.gdshader")
-		for i in 3:
-			await RenderingServer.frame_post_draw
+		var big := Vector2i(2960, 2720) if not lite else Vector2i(2220, 2040)
+		var grass := _bake_view(big, "res://shaders/terrain_grass.gdshader")
+		var dirt := _bake_view(big, "res://shaders/terrain_dirt.gdshader")
+		var b := _bake_view(big, "res://shaders/terrain_color.gdshader")
+		_baker(b).set_shader_parameter("grass_in", grass.get_texture())
+		_baker(b).set_shader_parameter("dirt_in", dirt.get_texture())
+		await _paint([a, grass, dirt], STRIPS)
+		await _paint([b], STRIPS)
 		var raw := a.get_texture().get_image()
 		raw.convert(Image.FORMAT_RGBA8)
 		var src := raw.get_data()
@@ -362,14 +601,13 @@ func _bake() -> void:
 		var made := []
 		for mode in 2:
 			var sv := _bake_view(b.size if mode == 0 else HRES * 2, "res://shaders/terrain_finish.gdshader")
-			var fm: ShaderMaterial = sv.get_child(0).material
+			var fm := _baker(sv)
 			fm.set_shader_parameter("height_map", ht)
 			fm.set_shader_parameter("color_in", b.get_texture())
 			fm.set_shader_parameter("texel", Vector2.ONE / Vector2(HRES))
 			fm.set_shader_parameter("mode", mode)
 			made.append(sv)
-		for i in 3:
-			await RenderingServer.frame_post_draw
+		await _paint(made, 4)
 		var texs := []
 		for sv in made:
 			var im: Image = sv.get_texture().get_image()
@@ -377,9 +615,9 @@ func _bake() -> void:
 			im.generate_mipmaps()
 			texs.append(ImageTexture.create_from_image(im))
 			sv.queue_free()
-		_bakes[level] = {"h": hi, "ht": ht, "ct": texs[0], "nt": texs[1]}
-		a.queue_free()
-		b.queue_free()
+		_bakes[level] = {"h": hi, "hd": out, "ht": ht, "ct": texs[0], "nt": texs[1]}
+		for sv in [a, b, grass, dirt]:
+			sv.queue_free()
 	else:
 		# vừa dùng lại thì xếp xuống cuối hàng chờ dọn
 		var again: Dictionary = _bakes[level]
@@ -388,15 +626,16 @@ func _bake() -> void:
 	while _bakes.size() > KEEP_BAKES:
 		_bakes.erase(_bakes.keys()[0])
 	hmap = _bakes[level].h
+	_hdata = _bakes[level].hd
 
 
 func _terrain() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = REGION.size * PX
-	pm.subdivide_width = 270
-	pm.subdivide_depth = 250
+	pm.subdivide_width = 270 if not lite else 120
+	pm.subdivide_depth = 250 if not lite else 110
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/terrain.gdshader")
+	mat.shader = _shader("terrain")
 	mat.set_shader_parameter("height_map", _bakes[level].ht)
 	mat.set_shader_parameter("color_map", _bakes[level].ct)
 	mat.set_shader_parameter("normal_map", _bakes[level].nt)
@@ -404,6 +643,8 @@ func _terrain() -> void:
 	mat.set_shader_parameter("region_pos", REGION.position)
 	mat.set_shader_parameter("cloud", Ambience.cloud(map))
 	_ground_mat = mat
+	if not lite:
+		mat.render_priority = 1   # vẽ đất sau cùng trong các vật đặc: chỗ bị nhà, cây, người che thì khỏi tính màu
 	pm.material = mat
 	var mi := MeshInstance3D.new()
 	mi.mesh = pm
@@ -412,10 +653,22 @@ func _terrain() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.layers = 2   # đèn nhỏ không chiếu mặt đất, nếu không cả màn hình phải tính lại cho từng đèn
 	add_child(mi)
+	var far := MeshInstance3D.new()
+	far.mesh = _rim()
+	far.material_override = mat
+	far.position = mi.position - Vector3(0, 0.03, 0)
+	far.custom_aabb = AABB(Vector3(-50, -2, -48), Vector3(100, 24, 96))
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	far.layers = 2
+	add_child(far)
 	var wm := PlaneMesh.new()
 	wm.size = REGION.size * PX
 	var wmat := ShaderMaterial.new()
-	wmat.shader = load("res://shaders/water3d.gdshader")
+	wmat.shader = _shader("water3d")
+	_water_mat = wmat
+	var mood: Dictionary = NIGHT if map.night else MOOD[map.theme]
+	wmat.set_shader_parameter("sky", (mood.sky as Color).darkened(0.12))
+	wmat.set_shader_parameter("sun", mood.sun * mood.sun_e)
 	wmat.set_shader_parameter("height_map", _bakes[level].ht)
 	if map.theme == 1:
 		wmat.set_shader_parameter("flow", Vector2(0.0, 0.5))
@@ -440,6 +693,36 @@ func _terrain() -> void:
 	add_child(wi)
 
 
+## Đất nối thêm ở sau và hai bên, lật gương mặt đất ra: màn hình dài thấy tới đó.
+static func _rim() -> ArrayMesh:
+	const N := 72
+	const M := 20
+	const OUT := 0.3
+	var xs := []
+	for i in M:
+		xs.append(-OUT + OUT * i / M)
+	for i in N:
+		xs.append(float(i) / N)
+	for i in M + 1:
+		xs.append(1.0 + OUT * i / M)
+	var ys := xs.slice(0, M + N + 1)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for y in ys:
+		for x in xs:
+			st.set_uv(Vector2(1.0 - absf(1.0 - absf(x)), absf(y)))
+			st.add_vertex(Vector3((x - 0.5) * REGION.size.x * PX, 0, (y - 0.5) * REGION.size.y * PX))
+	var w := xs.size()
+	for j in ys.size() - 1:
+		for i in w - 1:
+			if j > M and i > M and i < M + N - 1:   # chỗ của mặt đất chính, chừa một ô gối lên nhau để không hở khe
+				continue
+			var a := j * w + i
+			for k in [a, a + 1, a + w + 1, a, a + w + 1, a + w]:
+				st.add_index(k)
+	return st.commit()
+
+
 func place(m: Mesh, p: Vector2, yaw := 0.0, scl := 1.0, up := 0.0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
@@ -447,15 +730,44 @@ func place(m: Mesh, p: Vector2, yaw := 0.0, scl := 1.0, up := 0.0) -> MeshInstan
 	mi.rotation.y = yaw
 	mi.scale = Vector3.ONE * scl
 	add_child(mi)
-	if m == _meshes.get("hut"):
-		_huts.append(mi.position)
 	return mi
+
+
+## Nhà kiểu số n của vùng này. Vùng núi lửa không có nhà, chỉ còn tháp Chăm đổ.
+func _house(n: int, p: Vector2, yaw: float, scl := 1.0) -> void:
+	var kind: Array = [
+		[["house_tile", Houses.three_bay.bind(true), 1.14], ["house_straw", Houses.three_bay.bind(false), 1.18]],
+		[["house_stilt", Houses.stilt, 1.62]],
+		[["house_earth", Houses.earthen, 1.26]],
+		[["house_leaf", Houses.leaf_house, 1.28]],
+		[["cham", Houses.cham, 0.0]],
+	][map.theme]
+	var q: Array = kind[n % kind.size()]
+	var mi := place(model(q[0], q[1], 0.0, 17), p, yaw, scl)
+	if q[2] > 0.0:
+		_huts.append(mi.position + Vector3(0, (q[2] - 1.28) * scl, 0))   # khói bốc từ nóc
+
+
+## Cây cối quanh nhà: cau trước sân, chuối sau hè, giếng, xuồng.
+func _yard(p: Vector2, yaw: float, rng: RandomNumberGenerator) -> void:
+	var things: Array = {
+		0: [["areca", Plants.areca, 0.008, Vector2(-52, 6), 1.0], ["areca", Plants.areca, 0.008, Vector2(-44, -22), 0.88], ["banana", Plants.banana, 0.03, Vector2(46, -26), 0.9], ["well", Houses.well, 0.0, Vector2(58, 22), 0.85]],
+		1: [["banana", Plants.banana, 0.03, Vector2(-46, -20), 0.95], ["areca", Plants.areca, 0.008, Vector2(48, -18), 0.95]],
+		3: [["nipa", Plants.nipa, 0.03, Vector2(-46, -8), 1.0], ["nipa", Plants.nipa, 0.03, Vector2(44, -24), 0.85], ["boat", Houses.boat, 0.0, Vector2(20, 44), 1.0]],
+	}.get(map.theme, [])
+	for t in things:
+		var at2: Vector2 = p + t[3].rotated(-yaw)
+		if _road_near(at2) < 38.0 or _slot_near(at2) < 50.0 or _water_near(at2) < 14.0 or absf(ground(at2) - ground(p)) > 0.3:
+			continue
+		place(model(t[0], t[1], t[2], 6), at2, rng.randf() * TAU if t[0] != "boat" else yaw + 0.3, t[4])
 
 
 func path_near(p: Vector2) -> float:
 	var d := INF
 	for q in paths:
-		d = minf(d, q.nearest(p).dist)
+		d = minf(d, q.far(p))
+	for q in _runs:
+		d = minf(d, Geometry2D.get_closest_point_to_segment(p, q[0], q[1]).distance_to(p))
 	return d
 
 
@@ -467,6 +779,14 @@ func _road_near(p: Vector2) -> float:
 ## Chỗ đặt nhà, trâu, đống rơm: không được nằm trên đường hay ô tháp.
 func _clear_at(p: Vector2, r := 34.0) -> bool:
 	return _road_near(p) > r + 25.0 and _slot_near(p) > r + 28.0
+
+
+## Nhà cao tall (đơn vị logic) dựng ở p có che mất ô xây hay đường ở phía sau không.
+func _hides(p: Vector2, tall: float) -> bool:
+	for y in range(20, int(tall) + 1, 15):
+		if _slot_near(p - Vector2(0, y)) < 62.0 or _road_near(p - Vector2(0, y)) < 50.0:
+			return true
+	return false
 
 
 ## Khoảng cách tới mép nước (âm = đang ở dưới nước).
@@ -486,8 +806,12 @@ func _slot_near(p: Vector2) -> float:
 
 ## Có lọt vào khung hình rộng nhất không (cây ngoài khung thì khỏi dựng).
 func _in_frame(at: Vector3) -> bool:
-	var s := cam.unproject_position(at)
-	return s.x > -55.0 and s.x < 1015.0 and s.y > -25.0 and s.y < 740.0
+	var s := on_screen(at)
+	# tính theo màn hình chứ không theo cửa sổ: phóng ra toàn màn hình thì hai bên vẫn có cây
+	var full := Vector2(DisplayServer.screen_get_size())
+	var side := maxf(pad.x, clampf((640.0 * full.x / maxf(1.0, full.y) - 960.0) / 2.0, 0.0, 260.0))
+	var tall := maxf(pad.y, clampf((960.0 * full.y / maxf(1.0, full.x) - 640.0) / 2.0, 0.0, 100.0))
+	return s.x > -55.0 - side and s.x < 1015.0 + side and s.y > -25.0 - tall and s.y < 740.0 + tall
 
 
 func _many(m: Mesh, xs: Array, shadow := true) -> void:
@@ -503,19 +827,30 @@ func _many(m: Mesh, xs: Array, shadow := true) -> void:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.layers = 2
-	if not shadow:
+	if not shadow or _shades.has(m):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	if shadow and _shades.has(m):
+		var sm := mm.duplicate() as MultiMesh
+		sm.mesh = _shades[m]
+		var si := MultiMeshInstance3D.new()
+		si.multimesh = sm
+		si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		si.visible = shadows and shadow_q > 1
+		_tree_shadows.append(si)
+		add_child(si)
 
 
 func _scenery() -> void:
 	var th: int = map.theme
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242 + level
+	var slots_xf := []
 	for s in map.slots:
 		# (bệ đá nằm yên cả khi có tháp ở trên)
-		place(model("slot", Props.slot), s, rng.randf() * TAU)
-	place(model("gate", Props.gate), map.gate[0], PI / 2.0 * map.gate[1], 1.0, 0.0)
+		slots_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at(s)))
+	_many(model("slot", Props.slot), slots_xf)
+	place(model("gate", Houses.gate), map.gate[0], PI / 2.0 * map.gate[1], 1.0, 0.0)
 	for b in map.bridges:
 		var br := place(model("bridge", Props.bridge), b)
 		br.position.y = 0.0
@@ -528,30 +863,31 @@ func _scenery() -> void:
 	var kinds := []
 	match th:
 		0:
-			for i in 3:
-				var c: Color = [Color("#64793f"), Color("#8c8447"), Color("#506a43")][i]
-				kinds.append([model("tree0_%d" % i, func(k): Props.round_tree(k, c, i == 1), 0.012, 11 + i), 1.0])
-			kinds.append([model("bamboo", Props.bamboo, 0.012, 5), 0.8])
-			kinds.append([model("banana", Props.banana, 0.03, 6), 0.95])
+			kinds.append([model("tree0_0", func(k): Plants.tree(k, Color("#5f7d3a"), Plants.BROAD), 0.012, 11), 1.0])
+			kinds.append([model("tree0_1", func(k): Plants.tree(k, Color("#5a7836"), Plants.SMALL, 0.82, 0.86, Color("#f08a2c")), 0.012, 12), 0.95])
+			kinds.append([model("tree0_2", func(k): Plants.tree(k, Color("#78894a"), Plants.SMALL, 1.22, 1.0), 0.012, 13), 1.0])
+			kinds.append([model("bamboo", Plants.bamboo, 0.012, 5), 0.8])
+			kinds.append([model("banana", Plants.banana, 0.03, 6), 0.95])
 		1:
 			for i in 3:
-				kinds.append([model("bamboo%d" % i, Props.bamboo, 0.012, 21 + i), 1.05])
-			kinds.append([model("tree1", func(k): Props.round_tree(k, Color("#4a653f")), 0.012, 31), 1.05])
-			kinds.append([model("banana", Props.banana, 0.03, 6), 0.95])
+				kinds.append([model("bamboo%d" % i, Plants.bamboo, 0.012, 21 + i), 1.05])
+			kinds.append([model("tree1", func(k): Plants.tree(k, Color("#4c6b39"), Plants.BROAD, 1.1, 1.1), 0.012, 31), 1.05])
+			kinds.append([model("banana", Plants.banana, 0.03, 6), 0.95])
 		3:
-			for i in 3:
-				kinds.append([model("mangrove%d" % i, Props.mangrove, 0.008, 51 + i), 1.05])
-			kinds.append([model("dead_swamp", func(k): Props.dead_tree(k, Color("#6b6152")), 0.0, 55), 1.15])
-			kinds.append([model("reed", Props.reed, 0.05, 56), 1.1])
+			for i in 2:
+				kinds.append([model("mangrove%d" % i, Plants.mangrove, 0.008, 51 + i), 1.05])
+			kinds.append([model("nipa", Plants.nipa, 0.03, 6), 1.0])
+			kinds.append([model("dead_swamp", func(k): Plants.dead_tree(k, Color("#6b6152")), 0.0, 55), 1.15])
+			kinds.append([model("reed", Plants.reed, 0.05, 56), 1.1])
 		4:
 			for i in 3:
-				kinds.append([model("dead_ash%d" % i, func(k): Props.dead_tree(k, Color("#332c2d"), i > 0), 0.0, 61 + i), 1.2])
+				kinds.append([model("dead_ash%d" % i, func(k): Plants.dead_tree(k, Color("#332c2d"), i > 0), 0.0, 61 + i), 1.2])
 			for i in 2:
 				kinds.append([model("basalt%d" % i, Props.basalt, 0.0, 65 + i), 1.35])
 		_:
 			for i in 2:
-				kinds.append([model("pine%d" % i, func(k): Props.pine(k, true), 0.006, 41 + i), 1.1])
-			kinds.append([model("pine_g", func(k): Props.pine(k, false), 0.006, 43), 1.0])
+				kinds.append([model("pine%d" % i, func(k): Plants.pine(k, true), 0.006, 41 + i), 1.1])
+			kinds.append([model("pine_g", func(k): Plants.pine(k, false), 0.006, 43), 1.0])
 	var lots := []
 	for i in kinds.size():
 		lots.append([])
@@ -564,7 +900,7 @@ func _scenery() -> void:
 		var p := Vector2(rng.randf_range(-190, 1150), rng.randf_range(-330, 770))
 		var s := rng.randf_range(0.78, 1.18)
 		var inside := p.x > 0 and p.x < 960 and p.y > 0 and p.y < 640
-		if _road_near(p) < 50.0 or _road_near(p - Vector2(0, 45)) < 34.0 or _slot_near(p) < 66.0 or _slot_near(p - Vector2(0, 55)) < 50.0 or _water_near(p) < 30.0:
+		if _slot_near(p) < 66.0 or _slot_near(p - Vector2(0, 55)) < 50.0 or _water_near(p) < 30.0 or _road_near(p) < 50.0 or _road_near(p - Vector2(0, 45)) < 34.0:   # hỏi đường sau cùng vì lâu nhất
 			continue
 		if th == 4 and p.distance_to(PEAK) < 105.0:
 			continue
@@ -598,8 +934,10 @@ func _scenery() -> void:
 	var bits := {"rock": [], "bush": [], "tuft": [], "tuft2": [], "f0": [], "f1": [], "f2": [], "rice": []}
 	for i in 5200:
 		var p := Vector2(rng.randf_range(-120, 1080), rng.randf_range(-160, 700))
+		if _slot_near(p) < 44.0 or _water_near(p) < 9.0:
+			continue
 		var d := _road_near(p)
-		if d < 29.0 or _slot_near(p) < 44.0 or _water_near(p) < 9.0:
+		if d < 29.0:
 			continue
 		var h := ground(p)
 		var steep := maxf(absf(ground(p + Vector2(6, 0)) - h), absf(ground(p + Vector2(0, 6)) - h))
@@ -619,23 +957,36 @@ func _scenery() -> void:
 		bits[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), flat(p, h - 0.005)))
 	var gc: Color = [Color("#8b8d4b"), Color("#667645"), Color("#9a9878"), Color("#6d7a45"), Color("#7a5f4a")][th]
 	_many(model("rock%d" % th, Props.basalt if th == 4 else (func(k): Props.rock(k, th == 2)), 0.0, 3), bits.rock)
-	_many(model("bush%d" % th, func(k): Props.bush(k, [Color("#69763d"), Color("#4b633e"), Color("#dfe9f8"), Color("#4d5f38"), Color("#5a4038")][th]), 0.02, 4), bits.bush)
-	_many(model("tuft%d" % th, func(k): Props.tuft(k, gc), 0.9, 5), bits.tuft, false)
-	_many(model("tuftb%d" % th, func(k): Props.tuft(k, gc.lightened(0.16)), 0.9, 6), bits.tuft2, false)
+	_many(model("bush%d" % th, func(k): Plants.bush(k, [Color("#69803c"), Color("#4b683b"), Color("#dfe9f8"), Color("#4d6338"), Color("#5a4038")][th]), 0.02, 4), bits.bush)
+	_many(model("tuft%d" % th, func(k): Plants.tuft(k, gc), 0.9, 5), bits.tuft, false)
+	_many(model("tuftb%d" % th, func(k): Plants.tuft(k, gc.lightened(0.16)), 0.9, 6), bits.tuft2, false)
 	var fc := [Color("#ffd94a"), Color("#ff8db0"), Color("#fdfaf0")] if th != 4 else [Color("#ff9a3a"), Color("#e0503a"), Color("#ffc46a")]
 	for i in 3:
-		_many(model("fl%d_%d" % [th, i], func(k): Props.tuft(k, gc, fc[i]), 0.5, 7 + i), bits["f%d" % i], false)
-	_many(model("rice", Props.rice, 0.7, 8), bits.rice, false)
+		_many(model("fl%d_%d" % [th, i], func(k): Plants.tuft(k, gc, fc[i]), 0.5, 7 + i), bits["f%d" % i], false)
+	_many(model("rice", Plants.rice, 0.7, 8), bits.rice, false)
+	if not lite:
+		_trim(th, gc)
 
+	if th == 4:
+		place(model("volcano", Props.volcano), PEAK, 0.35, PEAK_S, -0.4)
+	elif th == 3:
+		var rim := []
+		for i in 90:
+			# sậy viền quanh mép nước
+			var w: Array = map.water[i % map.water.size()]
+			var p: Vector2 = w[0].lerp(w[1], rng.randf()) + Vector2.from_angle(rng.randf() * TAU) * (float(w[2]) + rng.randf_range(4.0, 14.0))
+			if _road_near(p) > 32.0 and _slot_near(p) > 48.0 and _water_near(p) > 0.0:
+				rim.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.05)), at(p, -0.02)))
+		_many(model("reed", Plants.reed, 0.05, 56), rim.slice(-60))
 	if map.made < 0:
-		if th != 2:
+		if th != 2 and th != 4:
 			_lotuses(rng)
 		return
 	# điểm nhấn của bản đồ vẽ tay
 	if th == 0:
 		for q in [[330, 95, 0.3], [700, 395, -0.5], [985, 440, -1.1]]:
 			if _clear_at(Vector2(q[0], q[1])):
-				place(model("hut", Props.hut), Vector2(q[0], q[1]), q[2], 1.05)
+				_house(q[0] / 330, Vector2(q[0], q[1]), q[2])
 		for q in [[372, 118], [300, 108], [668, 420], [60, 330], [430, 40], [60, 590]]:
 			if _clear_at(Vector2(q[0], q[1]), 16.0):
 				place(model("hay", Props.haystack), Vector2(q[0], q[1]), rng.randf() * TAU, 0.95)
@@ -646,39 +997,33 @@ func _scenery() -> void:
 			place(model("lotus%s" % q[2], func(k): Props.lotus(k, q[2]), 0.0, 5), Vector2(q[0], q[1]), rng.randf() * TAU, 1.0).position.y = -7.0 * PX
 	elif th == 1:
 		for q in [[330, 60, 0.4], [900, 480, -0.8]]:
-			place(model("hut", Props.hut), Vector2(q[0], q[1]), q[2], 1.05)
+			_house(0, Vector2(q[0], q[1]), q[2])
 		for q in [[400, 300, true], [412, 90, false], [408, 440, true], [396, 350, false]]:
 			place(model("lotus%s" % q[2], func(k): Props.lotus(k, q[2]), 0.0, 5), Vector2(q[0], q[1]), rng.randf() * TAU, 1.0).position.y = -7.0 * PX
 	elif th == 3:
 		for q in [[395, 212, true], [440, 205, false], [420, 390, true], [385, 402, false], [450, 398, true], [105, 336, true], [925, 535, true], [900, 45, false]]:
 			_lotus.append(place(model("lotus%s" % q[2], func(k): Props.lotus(k, q[2]), 0.0, 5), Vector2(q[0], q[1]), rng.randf() * TAU, 1.0))
-		for i in 90:
-			# sậy viền quanh mép nước
-			var w: Array = map.water[i % map.water.size()]
-			var p: Vector2 = w[0].lerp(w[1], rng.randf()) + Vector2.from_angle(rng.randf() * TAU) * (float(w[2]) + rng.randf_range(4.0, 14.0))
-			if _road_near(p) > 32.0 and _slot_near(p) > 48.0 and _water_near(p) > 0.0:
-				bits.f0.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.05)), at(p, -0.02)))
-		_many(model("reed", Props.reed, 0.05, 56), bits.f0.slice(-60))
 		if _clear_at(Vector2(840, 150)):
-			place(model("hut", Props.hut), Vector2(840, 150), -0.7, 1.0)
-	elif th == 4:
-		place(model("volcano", Props.volcano), PEAK, 0.35, PEAK_S, -0.4)
+			_house(0, Vector2(840, 150), -0.7)
+			_yard(Vector2(840, 150), -0.7, rng)
 
 
 ## Nhà, trâu, đống rơm cho màn sinh sẵn: tự tìm chỗ trống. Chỗ đã đặt ghi vào used để cây né ra.
 func _landmarks(th: int, rng: RandomNumberGenerator, used: Array) -> void:
-	var want := [["hut", 2, 40.0], ["hay", 4, 18.0], ["buffalo", 3, 20.0]]
-	if th == 1:
-		want = [["hut", 2, 40.0]]
-	elif th == 2:
-		want = []
+	var want: Array = [
+		[["hut", 2, 40.0], ["hay", 4, 18.0], ["buffalo", 3, 20.0]],
+		[["hut", 2, 40.0]],
+		[["hut", 2, 40.0]],
+		[["hut", 2, 40.0], ["buffalo", 2, 20.0]],
+		[["hut", 2, 34.0]],
+	][th]
 	for w in want:
 		var left: int = w[1]
 		for i in 400:
 			if left == 0:
 				break
 			var p := Vector2(rng.randf_range(50, 910), rng.randf_range(60, 600))
-			if not _clear_at(p, w[2]) or _water_near(p) < 46.0 or p.distance_to(map.gate[0]) < 150.0 or used.any(func(q): return q.distance_to(p) < 74.0):
+			if not _clear_at(p, w[2]) or _water_near(p) < 46.0 or (w[0] == "hut" and _hides(p, 90.0 if th == 4 else 50.0)) or p.distance_to(map.gate[0]) < 150.0 or used.any(func(q): return q.distance_to(p) < 74.0):
 				continue
 			var h := ground(p)
 			var tilt := 0.0
@@ -689,13 +1034,16 @@ func _landmarks(th: int, rng: RandomNumberGenerator, used: Array) -> void:
 			left -= 1
 			used.append(p)
 			if w[0] == "hut":
-				for o in [Vector2(30, 0), Vector2(-30, 0), Vector2(0, 34)]:
+				for o in [Vector2(36, 0), Vector2(-36, 0), Vector2(0, 36), Vector2(56, 20), Vector2(-50, -8)]:
 					used.append(p + o)
+				var yaw := rng.randf_range(-0.6, 0.6)
+				_house(left, p, yaw)
+				_yard(p, yaw, rng)
+				continue
 			if w[0] == "buffalo":
 				add_child(Buffalo.new(self, p, rng.randf() * TAU, 0.95))
 				continue
-			var fn: Callable = {"hut": Props.hut, "hay": Props.haystack}[w[0]]
-			place(model(w[0], fn), p, rng.randf_range(-0.9, 0.9) if w[0] == "hut" else rng.randf() * TAU, 1.05 if w[0] == "hut" else 0.95)
+			place(model("hay", Props.haystack), p, rng.randf() * TAU, 0.95)
 
 
 ## Sen nổi trên ao và khúc sông trong khung hình, chừa gầm cầu.
@@ -706,4 +1054,7 @@ func _lotuses(rng: RandomNumberGenerator) -> void:
 			if p.y < 20.0 or p.y > 630.0 or map.bridges.any(func(b): return absf(b.y - p.y) < 58.0):
 				continue
 			var bloom := i < 2
-			place(model("lotus%s" % bloom, func(k): Props.lotus(k, bloom), 0.0, 5), p, rng.randf() * TAU, 1.0).position.y = -7.0 * PX
+			var mi := place(model("lotus%s" % bloom, func(k): Props.lotus(k, bloom), 0.0, 5), p, rng.randf() * TAU, 1.0)
+			mi.position.y = -7.0 * PX
+			if map.has("ford"):
+				_lotus.append(mi)

@@ -1,9 +1,12 @@
 extends Node3D
 ## Một nhân vật trên cảnh 3D: xoay người mượt, chuyển động tác hoà nhau, chớp trắng và giật khi trúng đòn, ngã theo nguyên nhân rồi chìm dần.
-## Người dùng khung xương KayKit (models/cast/rig.scn); sói, dơi, thuồng luồng dùng beast.gd.
+## Người dùng khung xương KayKit (models/cast/rig.scn); thú có xương riêng: sói wolf.gd, dơi bat.gd, thuồng luồng serpent.gd.
 
 const Cast = preload("res://scripts/view/cast.gd")
 const Beast = preload("res://scripts/view/beast.gd")
+const Serpent = preload("res://scripts/view/serpent.gd")
+const Wolf = preload("res://scripts/view/wolf.gd")
+const Bat = preload("res://scripts/view/bat.gd")
 const V = preload("res://scripts/view/view3d.gd")
 const Moves = preload("res://scripts/view/moves.gd")
 const MOVES = Moves.MOVES
@@ -11,7 +14,16 @@ const MOVES = Moves.MOVES
 ## Cỡ chung của mọi nhân vật ngoài trận.
 const SIZE := 0.72
 ## To xác: đòn thường không xô nổi, vụ nổ chỉ hất nhẹ.
-const BIG := ["king", "ogre", "golem"]
+const BIG := ["king", "ogre", "chief", "golem"]
+const BIG_FALLS := {"king": ["fall_apart", "fall_apart2", "fall_knees", "fall_knees2", "death_s"],
+	"ogre": ["fall_timber", "fall_timber2", "fall_sit", "fall_sit2", "fall_stagger"],
+	"chief": ["fall_timber", "fall_timber2", "fall_sit", "fall_sit2", "fall_stagger"],
+	"golem": ["fall_timber", "fall_timber2", "fall_knees", "fall_drop", "fall_drop2"]}
+## Tướng ngất: ngã kiểu nào cũng phải nằm ngửa hoặc nghiêng để còn chống tay ngồi dậy được.
+const FAINTS := {"hero": ["fall_stagger", "fall_back", "fall_twist"], "hero_nguyet": ["fall_twist2", "fall_drop", "fall_stagger2"],
+	"hero_son": ["fall_sit", "fall_stagger", "fall_thrown"], "hero_van": ["fall_sit2", "fall_drop2", "fall_back"], "hero_hac": ["fall_thrown2", "fall_twist", "fall_back2"]}
+## Giây trong động tác đứng dậy: bỏ đoạn nằm im đầu.
+const GETUP_FROM := 0.12
 ## Tay cầm khiên thì đỡ đòn thay vì giật người.
 const SHIELD := ["orc", "shield", "soldier_1", "soldier_2", "soldier_3", "hero_son"]
 ## Phần của một vòng chân lúc bàn chân trái đặt hẳn xuống đất; chân phải lệch đúng nửa vòng.
@@ -29,8 +41,8 @@ const RISE_END := 1.95
 ## Nhảy xuống: rơi từ độ cao này trong ngần này giây.
 const DROP := 1.5
 const FALL := 0.32
-## Thú gục xong hẳn sau ngần này giây (beast.gd), từ đó chỉ còn chìm xuống đất.
-const BEAST_STILL := 1.4
+## Thú gục xong hẳn sau ngần này giây, từ đó chỉ còn chìm xuống đất.
+const BEAST_STILL := 2.1
 ## Đầu vũ khí luôn cách mặt đất ít nhất từng này mét.
 const CLEAR := 0.03
 ## Cầm nỏ chạy thì mũi nỏ phải chúc lên hẳn, sát đất quá trông như kéo lê.
@@ -42,6 +54,7 @@ static var _rig: PackedScene
 ## Ngẫu nhiên riêng của phần hình, không đụng tới bộ chung của luật chơi.
 static var rng := RandomNumberGenerator.new()
 static var _last_death := ""
+var _last_faint := ""
 static var _head_i := -1
 static var _spine_i := -1
 static var _slots: Array[int] = []
@@ -106,6 +119,8 @@ var _anchor := Vector3.ZERO
 # gục
 var _cause := ""
 var _sink := 1.2
+## Giây từ lúc gục tới lúc thân chạm đất (stage.gd cho bụi bốc đúng lúc đó).
+var thud := 0.5
 var _dir := Vector3.ZERO
 var _turn := Vector2.ZERO  # xoay từ hướng x tới hướng y
 var _fly := {}
@@ -113,6 +128,12 @@ var _ice := false
 ## Hai tay đang bê đồ trước ngực, và đang quay tời (góc quay, < 0 là không): chỉ người trong tháp dùng, xem crew.gd.
 var carry := false
 var crank := -1.0
+## Đánh trống: đầu dùi tay phải (x) và tay trái (y) đang cao bao nhiêu, 0 = chạm mặt trống, 1 = giơ hết tay, < 0 là buông tay.
+var beat := Vector2(-1, -1)
+## Giã chày: hai tay nắm cây sào dọc, 0 = chạm, 1 = nhấc hết cỡ, < 0 là thôi.
+var pound := -1.0
+## Món đồ tay nào (0 phải, 1 trái) phải dựng thẳng đứng trong lúc hai tay bận: chày, muôi khuấy. -1 là không.
+var upright := -1
 var _hold := 0.0
 static var _arms := {}     # xương tay → góc lúc bê đồ
 ## Vải, tóc (toon.gdshader, uniform sway): x = góc văng khi quay, y = dạt ra sau, mỗi trục một lò xo.
@@ -125,13 +146,15 @@ var _sw_yaw := NAN
 
 func setup(k: String, at: Vector3, face: float) -> void:
 	key = k
+	if not V.fine:
+		add_to_group("nguoi")
 	position = at
 	yaw = face
 	rotation.y = yaw
 	_big = BIG.has(k)
 	_hero = k.begins_with("hero")
 	if Beast.KINDS.has(k):
-		beast = Beast.new()
+		beast = Wolf.new() if k.begins_with("wolf") else (Bat.new() if k == "bat" else Serpent.new())
 		add_child(beast)
 		beast.setup(k)
 		body = beast.body
@@ -143,7 +166,7 @@ func setup(k: String, at: Vector3, face: float) -> void:
 		add_child(r)
 		body = r.get_node("Rig/Skeleton3D/Body")
 		body.mesh = _mesh(k)
-		body.material_override = V.toon()
+		body.material_override = V.living()
 		anim = r.get_node("Anim")
 		_sk = body.get_parent()
 		if _head_i < 0:
@@ -172,9 +195,10 @@ func _wear(k: String) -> void:
 
 static var _meshes := {}
 static func _mesh(k: String) -> Mesh:
-	if not _meshes.has(k):
-		_meshes[k] = load("res://models/cast/%s.res" % k)
-	return _meshes[k]
+	var at := ("nhe/" if V.thin and not V.fine else "") + k
+	if not _meshes.has(at):
+		_meshes[at] = load("res://models/cast/%s.res" % at)
+	return _meshes[at]
 
 
 ## Các điểm nhô ra nhất của món đồ cầm trên mỗi tay, theo trục của xương tay cầm.
@@ -212,6 +236,12 @@ func _find_tips(m: Mesh) -> Array:
 						far = maxf(far, best.length())
 		out.append([slot, tips, far])
 	return out
+
+
+## Người chơi vừa bật tắt "nhân vật chi tiết".
+func remesh() -> void:
+	if beast == null:
+		body.mesh = _mesh(key)
 
 
 ## Đổi ngoại hình khi lính lên cấp.
@@ -325,6 +355,11 @@ func tick(dt: float, at: Vector3, speed: float, face: float) -> void:
 	_guard -= g
 	_skill -= g
 	_busy = maxf(0.0, _busy - g)
+	_lag += g
+	_odd = not _odd
+	if (thrift and _odd) or _lag <= 0.0:
+		return
+	var step_g := _lag
 	if _busy <= 0.0:
 		_flinch = false
 		if _walk > 0.08:
@@ -343,15 +378,11 @@ func tick(dt: float, at: Vector3, speed: float, face: float) -> void:
 				_count_steps()
 		else:
 			_foot = -1
-			_stand(g)
+			_stand(step_g)
 	elif _come == "land" and _come_t < FALL:
-		g = 0.0   # còn trên không: giữ dáng co chân
-	_lag += g
-	_odd = not _odd
-	if (thrift and _odd) or _lag <= 0.0:
-		return
-	_sway(_lag)
-	_pose(_lag)
+		step_g = 0.0   # còn trên không: giữ dáng co chân
+	_sway(step_g)
+	_pose(step_g)
 	_lag = 0.0
 
 
@@ -455,9 +486,14 @@ func _pose(d: float) -> void:
 			want = sin(_glance * TAU) * 0.75
 	# đang đi hoặc đang vung mà trúng đòn: chỉ giật thân trên, chân vẫn theo động tác
 	var lean := (_push.rotated(yaw) * 6.5).limit_length(0.6) if not plain and not _flinch else Vector2.ZERO
-	if carry or crank >= 0.0 or _hold > 0.0:
-		_hold = move_toward(_hold, 1.0 if carry or crank >= 0.0 else 0.0, d * 7.0)
+	var held := carry or crank >= 0.0 or beat.x >= 0.0 or pound >= 0.0
+	if held or _hold > 0.0:
+		_hold = move_toward(_hold, 1.0 if held else 0.0, d * 7.0)
 		_hold_arms()
+		if beat.x >= 0.0:
+			lean = Vector2((beat.y - beat.x) * 0.10, 0.16 - 0.24 * minf(beat.x, beat.y))
+		elif pound >= 0.0:
+			lean = Vector2(0, 0.20 - 0.26 * pound)
 		if crank >= 0.0:
 			lean = Vector2(0, 0.22 + 0.20 * sin(crank))
 	_bend(d, want, lean)
@@ -469,12 +505,19 @@ func _hold_arms() -> void:
 		for side in [["l", 1.0], ["r", -1.0]]:
 			var up := _sk.find_bone("upperarm." + side[0])
 			var low := _sk.find_bone("lowerarm." + side[0])
-			_arms[up] = [Vector3(0.30 * side[1], -0.62, 0.72), low]
-			_arms[low] = [Vector3(-0.42 * side[1], 0.12, 0.90), _sk.find_bone("hand." + side[0])]
+			_arms[up] = [Vector3(0.30 * side[1], -0.62, 0.72), low, side[1], true]
+			_arms[low] = [Vector3(-0.42 * side[1], 0.12, 0.90), _sk.find_bone("hand." + side[0]), side[1], false]
 	var chest := _bone_at(_sk.find_bone("chest")).basis.orthonormalized()
 	for b in _arms:
 		# quay xương sao cho đoạn tay chỉ đúng hướng cần (tính theo trục của ngực)
-		var dir: Vector3 = chest * (_arms[b][0] as Vector3)
+		var s: float = _arms[b][2]
+		var way: Vector3 = _arms[b][0]
+		if beat.x >= 0.0:
+			var h := beat.x if s < 0.0 else beat.y
+			way = Vector3(0.30 * s, -0.80, 0.52).slerp(Vector3(0.62 * s, 0.10, 0.78), h) if _arms[b][3] else Vector3(-0.04 * s, -0.42, 0.90).slerp(Vector3(-0.05 * s, 0.95, 0.25), h)
+		elif pound >= 0.0:
+			way = Vector3(0.22 * s, -0.86, 0.46).slerp(Vector3(0.24 * s, 0.40, 0.88), pound) if _arms[b][3] else Vector3(-0.48 * s, 0.05, 0.86)
+		var dir: Vector3 = chest * way
 		if crank >= 0.0:
 			dir += Vector3(0, 0.45 * cos(crank), 0.25 * sin(crank))
 		var now := _bone_at(b)
@@ -484,6 +527,10 @@ func _hold_arms() -> void:
 		var pa := _bone_at(_sk.get_bone_parent(b)).basis.get_rotation_quaternion()
 		var to := pa.inverse() * q * pa * _sk.get_bone_pose_rotation(b)
 		_sk.set_bone_pose_rotation(b, _sk.get_bone_pose_rotation(b).slerp(to, _hold))
+	if upright >= 0:
+		var b := _slots[upright]
+		var stand := _bone_at(_sk.get_bone_parent(b)).basis.get_rotation_quaternion().inverse()
+		_sk.set_bone_pose_rotation(b, _sk.get_bone_rest(b).basis.get_rotation_quaternion().slerp(stand, _hold))
 
 
 ## Quay đầu, ngả thân trên dần tới góc muốn có; đổi ngay (giữa hai động tác, lúc gục) thì đầu nhảy cóc.
@@ -683,9 +730,9 @@ func die(cause := "", push_yaw := 0.0, heavy := false, frozen := false) -> void:
 		_ice = true
 		body.set_instance_shader_parameter("tint", Color(0.5, 0.85, 1.7))
 		return
-	body.set_instance_shader_parameter("tint", Color(0.8, 0.8, 0.82))
+	body.set_instance_shader_parameter("tint", Color(0.8, 0.8, 0.82) if cause != "poison" else Color(0.62, 0.86, 0.42))
 	body.custom_aabb = AABB(Vector3(-3.2, -3.0, -3.2), Vector3(6.4, 7.0, 6.4))
-	var known := not is_nan(push_yaw) and cause != "" and cause != "burn"
+	var known := not is_nan(push_yaw) and cause != "" and cause != "burn" and cause != "poison"
 	if beast:   # thú tự văng, tự rơi; ở đây chỉ còn đổi màu và chìm xuống đất
 		if beast.get_method_argument_count("die") < 3:
 			beast.die()
@@ -693,6 +740,8 @@ func die(cause := "", push_yaw := 0.0, heavy := false, frozen := false) -> void:
 		if air > 0.0:
 			beast.drop = air
 		beast.die(cause, wrapf(push_yaw - yaw, -PI, PI) if known else 0.0, heavy)
+		_sink = 2.3 if key == "wolfking" or key == "serpent" else 1.7
+		thud = beast.thud if "thud" in beast else 0.6
 		return
 	var back := not known or cos(push_yaw - yaw) < 0.2   # đòn từ trước mặt thì ngửa, từ sau lưng thì sấp
 	if known:
@@ -700,24 +749,29 @@ func die(cause := "", push_yaw := 0.0, heavy := false, frozen := false) -> void:
 	if cause == "blast" and known:
 		_launch(push_yaw, heavy, back)
 		return
-	var how := _death(back)
-	var pace := rng.randf_range(0.92, 1.1)
+	var how := _death(back, heavy)
+	var pace := rng.randf_range(1.0, 1.2)
 	var from := 0.0
-	var lie := 0.0   # giây nằm hẳn xuống
+	var lie := 1.05   # giây nằm hẳn xuống
+	if how.begins_with("fall_front"):
+		back = false
+	elif how.begins_with("fall_"):
+		back = true
+	if _big:
+		pace *= 0.8
 	match how:
 		"death_a":
-			pace *= 1.2 if not _big else 0.85
 			lie = 0.53
 		"death_s":
-			pace *= 1.35 if not _big else 1.0
 			lie = 0.85
-		_:   # lảo đảo rồi đổ sấp: động tác gốc dài, bỏ bớt đoạn đầu
+		"death_b":   # lảo đảo rồi đổ sấp: động tác gốc dài, bỏ bớt đoạn đầu
 			from = 0.25 if cause == "burn" else 0.75
-			pace *= 1.6 if not _big else 1.2
+			pace *= 1.5
 			lie = 1.78
 	anim.play(how, 0.1, pace)
 	anim.seek(from, false)
-	_sink = maxf(1.2, (lie - from) / pace + (0.35 if not _big else 0.7))
+	thud = _thud_of(how, pace, lie * 0.9, from)
+	_sink = maxf(1.4, maxf(thud, (lie - from) / pace) + 0.7)
 	# xoay bớt về phía đòn đánh để ngã đúng chiều, và để cả đám không nằm song song
 	var to := yaw + rng.randf_range(-0.35, 0.35)
 	if known:
@@ -726,14 +780,28 @@ func die(cause := "", push_yaw := 0.0, heavy := false, frozen := false) -> void:
 	_turn = Vector2(yaw, to)
 
 
-func _death(back: bool) -> String:
-	if _big or _hero:
-		return mv.death
-	var pool: Array = ["death_a", "death_b"]
-	if back and _cause != "burn" and str(Cast.CAST[key].base).begins_with("Skeleton"):
-		pool.append("death_s")   # rơi lại một bàn chân: chỉ bộ xương mới diễn được
-	if pool.size() > 2 or rng.randf() < 0.5:
-		pool.erase(_last_death)
+## Chọn kiểu ngã theo loại đòn, không lặp lại kiểu của con vừa gục. Các kiểu fall_* tính bằng vật lý trong tools/falls.gd.
+func _death(back: bool, heavy: bool) -> String:
+	var pool: Array
+	if _big:   # to xác thì đổ chậm và nặng, mỗi trùm một nhóm kiểu riêng
+		pool = BIG_FALLS[key].duplicate()
+	elif _cause == "burn":
+		pool = ["fall_curl", "fall_knees", "fall_drop", "death_b"]
+	elif _cause == "poison":
+		pool = ["fall_curl", "fall_knees", "fall_knees2", "fall_drop2"]
+	elif _cause == "magic" or _cause == "shock":
+		pool = ["fall_plank", "fall_drop", "fall_drop2", "fall_knees2"]
+	elif heavy:
+		pool = ["fall_thrown", "fall_thrown2"] if back else ["fall_front", "fall_front2"]
+	elif not back:
+		pool = ["fall_front", "fall_front2", "fall_knees", "fall_knees2"]
+	elif _cause == "arrow":
+		pool = ["fall_back", "fall_back2", "fall_knees", "fall_knees2", "fall_drop", "fall_drop2"]
+	else:
+		pool = ["fall_twist", "fall_twist2", "fall_back", "fall_back2", "fall_knees", "fall_drop", "fall_stagger", "fall_stagger2", "fall_sit"]
+	if not _big and _cause != "burn" and _cause != "poison" and str(Cast.CAST[key].base).begins_with("Skeleton") and rng.randf() < 0.4:
+		pool = ["fall_apart", "fall_apart2"]   # rã xương: chỉ bộ xương mới diễn được
+	pool.erase(_last_death)
 	_last_death = pool[rng.randi() % pool.size()]
 	return _last_death
 
@@ -749,12 +817,33 @@ func _launch(push_yaw: float, heavy: bool, back: bool) -> void:
 	_fly = {"T": T, "far": far, "up": 0.22 if _big else rng.randf_range(0.8, 1.05) * (1.2 if heavy else 1.0), "y0": position.y, "y1": y1, "at": position,
 		"spin": (0.12 if _big else (TAU if rng.randf() < 0.5 else rng.randf_range(0.7, 1.1))) * (-1.0 if back else 1.0), "mid": -0.6 if back else 0.45}
 	_turn = Vector2(yaw, yaw + wrapf(push_yaw + (PI if back else 0.0) - yaw, -PI, PI) + (0.0 if _big else rng.randf_range(-0.6, 0.6)))
-	if back:
-		anim.play("death_a", 0.08, 0.53 / T if not _big else 0.8)
+	if not _big:   # đường bay, cú lộn, cú nảy đều nằm sẵn trong động tác; ở đây chỉ còn đổi độ cao mặt đất
+		_fly.merge({"far": 0.0, "up": 0.0, "spin": 0.0, "hop": 0.0}, true)
+		var pool := ["fall_blast", "fall_blast2", "fall_blast4"] if back else ["fall_blast3"]
+		if pool.size() > 1:
+			pool.erase(_last_death)
+		_last_death = pool[rng.randi() % pool.size()]
+		anim.play(_last_death, 0.06, rng.randf_range(1.0, 1.15) if heavy else rng.randf_range(1.12, 1.25))
+		thud = _thud_of(_last_death, anim.get_playing_speed(), 0.7)
+		_sink = 1.75
+		return
+	if back:   # cú nhấc khỏi đất nằm sẵn trong động tác
+		_fly.merge({"up": 0.0, "spin": 0.0, "hop": 0.0}, true)
+		var pool := ["fall_hop", "fall_hop2", "fall_sit", "fall_stagger", "fall_stagger2"]
+		pool.erase(_last_death)
+		_last_death = pool[rng.randi() % pool.size()]
+		anim.play(_last_death, 0.08, 0.85)
 	else:
-		anim.play("death_b", 0.08, 0.50 / T if not _big else 0.9)
-		anim.seek(1.30, false)
-	_sink = T + (0.75 if not _big else 1.2)
+		_fly.merge({"up": 0.05, "spin": 0.0, "hop": 0.0}, true)
+		_last_death = "fall_front" if _last_death != "fall_front" else "fall_front2"
+		anim.play(_last_death, 0.08, 0.85)
+	thud = _thud_of(_last_death, 0.85, 0.6)
+	_sink = 2.1
+
+
+## Động tác gốc của KayKit không ghi sẵn giờ chạm đất thì dùng số other.
+func _thud_of(how: String, pace: float, other: float, from := 0.0) -> float:
+	return maxf(0.0, float(anim.get_animation(how).get_meta("thud", other)) - from) / pace
 
 
 ## Tướng ngất: ngã xuống rồi nằm yên tại chỗ.
@@ -771,10 +860,10 @@ func tick_fainted(dt: float) -> void:
 		transform = Transform3D(Basis(Vector3.UP, yaw).scaled_local(Vector3.ONE * scl), position)
 		body.set_instance_shader_parameter("flash", 0.0)
 		body.set_instance_shader_parameter("tint", Color(0.72, 0.72, 0.78))
-		anim.play(mv.death, 0.1, 1.2)
-		if mv.death == "death_b":   # đoạn lảo đảo dài cả giây, sao đã quay mà người còn đứng
-			anim.play("death_b", 0.1, 1.5)
-			anim.seek(0.75, false)
+		var pool: Array = FAINTS.get(key, ["fall_stagger", "fall_twist", "fall_back"]).duplicate()
+		pool.erase(_last_faint)
+		_last_faint = pool[rng.randi() % pool.size()]
+		anim.play(_last_faint, 0.1, 1.15)
 	_walk = 0.0
 	_sway(dt)
 	anim.advance(dt)
@@ -797,18 +886,14 @@ func slot_at(p: Vector3) -> Vector3:
 	return _sk.global_transform * (_bone_at(_slots[0]) * p)
 
 
-## Tỉnh lại: chiếu ngược động tác ngã để chống tay đứng lên.
+## Tỉnh lại: chống tay ngồi dậy rồi đứng lên.
 func wake() -> void:
 	fainted = false
 	_walk = 0.0
 	body.set_instance_shader_parameter("tint", Color.WHITE)
-	if mv.death == "death_b":   # bỏ lúc nằm im cuối và đoạn lảo đảo đầu, chiếu ngược trông như say rượu
-		anim.play("death_b", 0.0, -1.9, true)
-		anim.seek(1.9, false)
-		_busy = (1.9 - 0.55) / 1.9
-	else:
-		anim.play(mv.death, 0.0, -1.5, true)
-		_busy = anim.get_animation(mv.death).length / 1.5
+	anim.play("getup", 0.28, 1.9)
+	anim.seek(GETUP_FROM, false)
+	_busy = (anim.get_animation("getup").length - GETUP_FROM) / 1.9 - 0.1
 	_guard = _busy
 
 
@@ -859,7 +944,7 @@ func _tumble() -> void:
 	var T: float = _fly.T
 	var u := minf(dying / T, 1.0)
 	var hop := clampf((dying - T) / 0.2, 0.0, 1.0)   # chạm đất nảy nhẹ một cái
-	var y := lerpf(_fly.y0, _fly.y1, u) + 4.0 * float(_fly.up) * u * (1.0 - u) + (0.03 if _big else 0.09) * 4.0 * hop * (1.0 - hop)
+	var y := lerpf(_fly.y0, _fly.y1, u) + 4.0 * float(_fly.up) * u * (1.0 - u) + float(_fly.get("hop", 0.03)) * 4.0 * hop * (1.0 - hop)
 	var spin: float = _fly.spin
 	# lộn trọn vòng thì quay đều; không thì ngả quá đà rồi trở lại, lúc chạm đất luôn khớp dáng nằm
 	spin *= u if absf(spin) > 6.0 else sin(u * PI)

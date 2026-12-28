@@ -9,23 +9,14 @@ const DT := 1.0 / 60.0
 const TOO_LONG := 100000   # quá ngần này khung hình là có chỗ treo
 
 
-## Lỗi script không làm Godot thoát, nên phải tự đếm.
-class Errors extends Logger:
-	var n := 0
-	func _log_error(_fn: String, file: String, line: int, code: String, why: String, _ed: bool, type: int, _bt: Array[ScriptBacktrace]) -> void:
-		if type != Logger.ERROR_TYPE_WARNING:
-			n += 1
-			if n <= 8:
-				print("HỎNG: lỗi %s:%d %s %s" % [file, line, code, why])
-	func _log_message(_m: String, _e: bool) -> void:
-		pass
+const ErrorCount = preload("res://tests/error_count.gd")
 
 var game
 var fails := 0
 var frame := 0
 var lv := 0
 var soak := 20.0
-var errors := Errors.new()
+var errors := ErrorCount.new()
 
 
 func _initialize() -> void:
@@ -34,6 +25,7 @@ func _initialize() -> void:
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 	DisplayServer.window_set_size(Vector2i(480, 320))   # không ai nhìn, vẽ nhỏ cho nhanh
 	load("res://scripts/save.gd").enabled = false
+	load("res://scripts/lang.gd").machine = "vi"
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0: lv = int(a[0])
 	if a.size() > 1: soak = float(a[1])
@@ -72,7 +64,9 @@ func _run() -> void:
 			game.save.stars["__thu%d" % s] = 999
 		game.start_level(lv)
 		await _ready_level()
-		for part in ["_linger", "_hero", "_stomp", "_crowd", "_sell", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_dice", "_soak"]:
+		game.save.gfx = 3   # máy chạy test chậm thì Tự động sẽ đổi mức giữa chừng
+		game.use_gfx()
+		for part in ["_sharp", "_levels", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_aid", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_resume", "_dice", "_soak"]:
 			var t0 := Time.get_ticks_msec()
 			var e0 := errors.n
 			await call(part)
@@ -125,6 +119,79 @@ func _shown() -> int:
 
 
 # ---------------------------------------------------------------- từng tình huống
+
+## Nhân vật không có viền.
+func _sharp() -> void:
+	_board()
+	for k in game.Data.ENEMIES:
+		var a = _rec(await _born(k)).a
+		var mesh: Mesh = a.body.mesh
+		var mat: Material = a.body.material_override if a.body.material_override != null else mesh.surface_get_material(0)
+		_check(mat.next_pass == null, "%s: vẫn còn viền" % k)
+
+
+## Bốn mức đồ hoạ: khung 3D đúng cỡ; mức nào vẽ sẵn nền thì nền phải chụp được, phóng to thì bỏ, đứng yên thì chụp lại,
+## và nhìn phải giống hệt lúc vẽ thẳng.
+func _levels() -> void:
+	_board()
+	game.view.settle()
+	for i in 4:
+		var q: Dictionary = game.Gfx.DESK[i]
+		game.save.gfx = i
+		game.use_gfx()
+		await _frames(12)
+		_check(is_equal_approx(root.scaling_3d_scale, q.res / 100.0) and root.msaa_3d == q.aa, "mức %d: khung 3D sai cỡ" % i)
+		_check(game.view.still.on != q.sway, "mức %d: nền vẽ sẵn đang %s" % [i, game.view.still.on])
+	game.save.gfx = 1
+	game.use_gfx()
+	await _frames(12)
+	game.stage.visible = false
+	await _frames(3)
+	var a := _tone()
+	game.View3D.keep_still = false
+	await _frames(3)
+	_check(not game.view.still.on, "tắt nền vẽ sẵn mà vẫn dùng")
+	var b := _tone()
+	game.View3D.keep_still = true
+	game.stage.visible = true
+	for k in a.size():
+		var d := absf(a[k].r - b[k].r) + absf(a[k].g - b[k].g) + absf(a[k].b - b[k].b)
+		_check(d < 0.06, "góc %d: nền vẽ sẵn lệch màu %.3f, %s thay vì %s" % [k, d, a[k], b[k]])
+	await _frames(12)
+	var had: int = game.view.still.shots
+	game.view.set_zoom(1.8)
+	await _frames(3)
+	_check(not game.view.still.on, "đang phóng bản đồ mà vẫn dùng nền cũ")
+	for t in 200:
+		if game.view.still.on:
+			break
+		await _frames(1)
+	_check(game.view.still.on and game.view.still.shots > had, "phóng xong không chụp lại nền")
+	game.view.set_zoom(1.0)
+	game.view.settle()
+	game.save.gfx = 3
+	game.use_gfx()
+	await _frames(3)
+
+
+## Màu trung bình của 4×3 mảng trên màn hình.
+func _tone() -> Array:
+	var im := root.get_texture().get_image()
+	while im.get_width() >= 8 and im.get_height() >= 6:   # thu đôi từng bước mới ra trung bình thật
+		im.resize(im.get_width() / 2, im.get_height() / 2, Image.INTERPOLATE_BILINEAR)
+	im.resize(4, 3, Image.INTERPOLATE_BILINEAR)
+	var out := []
+	for y in 3:
+		for x in 4:
+			out.append(im.get_pixel(x, y))
+	return out
+
+
+func _born(kind: String):
+	var e = _foe(kind)
+	await _frames(2)
+	return e
+
 
 ## Hết máu nhưng lưỡi chưa chạm: đứng nguyên chỗ tới đúng lúc chạm rồi mới gục, sau đó dọn sạch.
 func _linger() -> void:
@@ -206,7 +273,7 @@ func _hero() -> void:
 			await process_frame
 		await _frames(2)
 		_check(_rec(h) == r and not r.a.fainted, "%s: hết giờ thì tỉnh lại" % id)
-		_check(r.a.anim.current_animation == r.a.mv.death, "%s: vừa tỉnh phải chống tay đứng dậy, không diễn lại chiêu cũ (%s)" % [id, r.a.anim.current_animation])
+		_check(r.a.anim.current_animation == "getup", "%s: vừa tỉnh phải chống tay đứng dậy, không diễn lại chiêu cũ (%s)" % [id, r.a.anim.current_animation])
 		_check(not game.stage.heads.has(h.get_instance_id()), "%s: tỉnh rồi thì bỏ chỗ vẽ sao" % id)
 		await _frames(30)
 	game.save.heroes = ["phong", "nguyet"]
@@ -293,7 +360,60 @@ func _sell() -> void:
 	_check(not u.dead and _rec(u) != null and _rec(u).wait.is_empty(), "lính hồi sinh phải có hình mới, không mang đòn cũ")
 
 
-## Quái thoát vào cổng thì biến luôn, kể cả khi vừa dính đòn chưa chạm. Tên đang đuổi theo thì cắm đất.
+## Trống Trận và Lò Thuốc Độc: năm dáng đều dựng được, dùi nện đúng lúc trống vang, bình bay từ tay ra, quái dính độc đổi màu, bán đi thì sạch.
+func _aid() -> void:
+	for k in ["drum", "poison"]:
+		for look in 5:
+			_board()
+			var slot: Dictionary = game.slots[0]
+			var allow: Array = game.map.towers
+			game.map.towers = [k]
+			game.build(slot, k)
+			game.map.towers = allow
+			var tw = slot.tower
+			for i in mini(look, 2):
+				game.upgrade(tw)
+			if look >= 3:
+				game.upgrade(tw, look - 3)
+			var at: Dictionary = game.near_path(tw.position)
+			var foes := []
+			for i in 3:
+				var e = game.spawn_enemy("orc", 0, at.path)
+				e.d = at.d - i * 14.0
+				e.spd = 0.0
+				e.max_hp = 1e5
+				e.hp = 1e5
+				e._place()
+				foes.append(e)
+			var hit := false
+			var flew := false
+			var beats := 0
+			var was: float = tw.shot_at
+			for i in 200:
+				await process_frame
+				var r = game.stage._towers.get(tw.get_instance_id())
+				if tw.shot_at != was:
+					was = tw.shot_at
+					beats += 1
+					if k == "drum" and beats > 1:
+						var h: float = r.crew[0].pound if look == 4 else r.crew[0].beat.x
+						hit = hit or h < 0.35
+				if k == "poison":
+					flew = flew or game.projectiles.any(func(p): return p.has("lift") and p.has("_pos"))
+			_check(beats > 1, "%s dáng %d phải hoạt động đều" % [k, look])
+			_check(hit if k == "drum" else flew, "%s dáng %d: người trong trụ không làm đúng nhịp" % [k, look])
+			if k == "poison":
+				_check(foes.any(func(e): return e.poison_t > 0.0 and _rec(e).tint.g > 1.1), "quái trúng độc phải đổi màu")
+				foes[0].poison(1e8, 1.0, tw)
+				await _frames(3)
+				_check(foes[0] == null or not is_instance_valid(foes[0]) or foes[0].dead, "độc mạnh phải giết được quái")
+			game.sell(tw)
+			await _frames(3)
+			_check(game.stage._towers.is_empty(), "bán trụ thì hình phải mất")
+	_board()
+
+
+## Quái thoát vào cổng thì đi tiếp ra khỏi màn hình rồi mới biến, kể cả khi vừa dính đòn chưa chạm. Tên đang đuổi theo thì cắm đất.
 func _escape() -> void:
 	_board()
 	game.lives = 100
@@ -307,9 +427,19 @@ func _escape() -> void:
 		await process_frame
 	await _frames(2)
 	_check(game.lives < 100 and game.stage.lingering.is_empty() and game.stage._dying.is_empty(), "vào cổng thì không diễn cảnh gục")
-	_check(_shown() == game.heroes.size() + 1, "chỉ còn tướng và mũi tên")
+	_check(_shown() == game.heroes.size() + 2 and game.stage._leaving.size() == 1, "chỉ còn tướng, mũi tên và con đang đi khuất")
+	var from: Vector2 = game.stage._leaving[0].last
+	await _frames(5)
+	_check(game.stage._leaving.size() == 1 and game.stage._leaving[0].last.distance_to(from) > 1.0, "qua cổng rồi quái phải đi tiếp")
 	await _frames(120)
-	_check(game.projectiles.is_empty() and game.stage._lost.is_empty() and game.fx._stuck.size() == 1, "tên mất đích phải cắm xuống đất")
+	_check(game.projectiles.is_empty() and game.stage.lost_count() == 0 and game.fx._stuck.size() == 1, "tên mất đích phải cắm xuống đất")
+	for i in 600:
+		if game.stage._leaving.is_empty():
+			break
+		await process_frame
+	await _frames(2)
+	var left: Array = game.stage.get_children().filter(func(n): return n.is_in_group("nguoi") and not n.is_queued_for_deletion())
+	_check(game.stage._leaving.is_empty() and left.size() == game.heroes.size(), "đi khuất rồi thì hình phải được dọn, còn %d người" % left.size())
 
 
 ## Tạm dừng: không gì thuộc ván được nhúc nhích. Chơi tiếp thì việc đang hoãn chạy nốt.
@@ -334,7 +464,15 @@ func _pause() -> void:
 	_check(not game.fx._later.is_empty(), "việc đang hoãn phải còn nguyên")
 	game.toggle_pause()
 	await _frames(40)
-	_check(game.fx._later.is_empty() and game.stage.lingering.is_empty(), "chơi tiếp thì đòn phải chạm")
+	_check(game.stage.lingering.is_empty() and game.stage._dying.size() == 1, "chơi tiếp thì đòn phải chạm")
+	var body = game.stage._dying[0].a if game.stage._dying.size() > 0 else null
+	var late := 0
+	while late < 60 and not game.fx._later.is_empty():   # còn đúng một việc: bụi lúc thân chạm đất
+		_check(game.fx._later.size() == 1, "ngoài bụi chạm đất không được còn việc nào chờ")
+		late += 1
+		await process_frame
+	_check(body != null and late <= ceili(body.thud * 60.0), "bụi phải bốc đúng lúc thân chạm đất (%d khung)" % late)
+	_check(game.fx._later.is_empty(), "chơi tiếp thì việc đang hoãn phải chạy hết")
 
 
 ## Thắng, thua đúng lúc còn đòn đang hoãn.
@@ -404,11 +542,11 @@ func _menus() -> void:
 	_board()
 	_foe("orc").hurt(1e6, "true", 0.0, _blow(Vector2.ZERO, 0.5))
 	await _frames(2)
-	for name in ["menu", "levels", "heroes", "menu"]:
+	for name in ["menu", "levels", "heroes", "foes", "settings", "menu"]:
 		game.go_screen(name)
 		await _frames(40)
 		_check(game.stage.lingering.is_empty() and _shown() == 2, "màn %s: cảnh nền chỉ có hai tướng" % name)
-	game.menus._pick_heroes(lv)
+	game.go_screen("heroes")
 	await _frames(5)
 	for id in ["phong", "nguyet", "son", "van"]:
 		game.menus._toggle_hero(id)
@@ -437,6 +575,45 @@ func _travel() -> void:
 		await _ready_level()
 		_check(game.level == to and _shown() == game.heroes.size() and game.stage.is_inside_tree(), "màn mới chỉ có hai tướng")
 		await _frames(30)
+
+
+## Mở lại ván đánh dở: ai đứng đâu vẫn ở đó, không trồi lên hay chạy ra lại, tướng ngất thì đang nằm, trùm không gầm lại.
+func _resume() -> void:
+	_board()
+	for i in 3:
+		game.build(game.slots[i], ["archer", "barracks", "archer"][i])
+	var foes := []
+	for k in ["orc", "wolf", "bat", "chief", "goblin"]:
+		foes.append(_foe(k, 120.0 + foes.size() * 45.0))
+	foes[3].hp = foes[3].max_hp * 0.4
+	foes[3].hurt(1.0, "true")
+	game.slots[0].tower.freeze(8.0, "ice")
+	await _frames(40)
+	game.heroes[1].hurt(1e6)
+	await _frames(40)
+	var n: int = game.enemies.size()
+	_check(game.heroes[1].dead and n >= 4, "phải còn quái và có tướng ngất để thử, đang có %d quái" % n)
+	game.toggle_pause()
+	game.go_screen("menu")
+	await _frames(3)
+	_check(_shown() == game.heroes.size(), "về trang chính thì chỉ còn hai tướng")
+	game.resume_level()
+	await _frames(2)
+	_check(game.screen == "play" and game._ready_t > 0.0 and game.enemies.size() == n, "mở lại phải đủ quái")
+	for e in game.enemies:
+		_check(_rec(e) != null and _rec(e).a._come == "", "%s phải đứng sẵn đó" % e.kind)
+		_check(e.rage == null or _rec(e).rage == e.rage.n, "trùm không được gầm lại")
+	_check(_rec(game.heroes[1]) != null and _rec(game.heroes[1]).a.fainted, "tướng ngất thì phải đang nằm")
+	for tw in game.towers:
+		_check(game.stage._towers[tw.get_instance_id()].born == 1.0, "trụ phải xây xong rồi")
+	_check(game.stage._shells.size() == 1 and game.stage._shells.values()[0].scale.y == 1.0, "trụ đang đóng băng thì phải còn nguyên khối băng")
+	var at: Array = game.enemies.map(func(e): return e.position)
+	await _frames(60)
+	_check(at == game.enemies.map(func(e): return e.position), "mấy giây đầu quái phải đứng yên")
+	game.heroes[1].respawn = 0.5
+	await _frames(200)
+	_check(not game.heroes[1].dead and not _rec(game.heroes[1]).a.fainted, "tướng phải tỉnh lại được")
+	game.save.drop_battle()
 
 
 ## Có vẽ hay không vẽ thì diễn biến ván chơi cũng phải y hệt: phần hình không được xin số ngẫu nhiên chung.
@@ -469,7 +646,7 @@ func _soak() -> void:
 	var before := _census()
 	var peak := {}
 	var kinds: Array = g.map.towers
-	var types := ["goblin", "orc", "wolf", "shield", "shaman", "assassin", "bat", "necro", "imp", "drowned", "ogre", "chief", "wolfking", "king", "serpent", "golem"]
+	var types := ["goblin", "orc", "wolf", "shield", "shaman", "assassin", "bat", "necro", "imp", "drowned", "ogre", "chief", "wolfking", "king", "serpent", "golem", "digger", "witch", "warder", "yeti"]
 	g.gold = 1e9
 	g.lives = 1e9
 	var steps := int(soak * 30.0)
@@ -523,4 +700,4 @@ func _census() -> Dictionary:
 	return {"nút": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "mồ côi": Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),
 		"vật thể": Performance.get_monitor(Performance.OBJECT_COUNT), "MB": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 		"hoãn": f._later.size(), "gục": s._dying.size() + s.lingering.size(), "vòng": f.rings.size(), "chữ": f.texts.size(), "vệt": f._bolts.size() + f._slashes.size() + f._dashes.size(),
-		"đạn": s._shots.size(), "mất đích": s._lost.size(), "nhân vật": s._actors.size()}
+		"đạn": s.shot_count(), "mất đích": s.lost_count(), "nhân vật": s._actors.size()}

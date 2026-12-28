@@ -1,6 +1,6 @@
 extends SceneTree
 ## Đo thời gian mỗi khung hình lúc quái đông nhất (mở cửa sổ, tắt đồng bộ màn hình):
-##   godot --path . --fixed-fps 60 --script res://tests/bench.gd -- [màn 0–31] [số quái=70] [số khung=600] [song|chet] [tệp csv]
+##   godot --path . --fixed-fps 60 --script res://tests/bench.gd -- [màn 0–39] [số quái=70] [số khung=600] [song|chet] [tệp csv]
 ## song: quái không chết. chet: quái gục liên tục đủ kiểu, thỉnh thoảng cả đám nổ một lúc; con mới ra bù cho đủ quân số.
 ## Có --fixed-fps thì lượt nào cũng diễn ra y hệt nhau: chạy vài lượt rồi lấy số NHỎ NHẤT của từng khung là lọc được nhiễu của máy.
 ## Tệp csv: mỗi khung một dòng (ms): cả khung, luật chơi, nhân vật, tháp + đạn + mặt đất, dựng hình phía CPU, GPU.
@@ -23,6 +23,7 @@ var rows: Array[PackedFloat32Array] = []
 
 func _initialize() -> void:
 	load("res://scripts/save.gd").enabled = false
+	load("res://scripts/lang.gd").machine = "vi"
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 	Engine.max_fps = 0
@@ -47,6 +48,8 @@ func _process(delta: float) -> bool:
 	var vp := root.get_viewport_rid()
 	if frame > WARM:   # số của khung vừa xong
 		rows.append(PackedFloat32Array([took, part[0] / 1000.0, part[1] / 1000.0, part[2] / 1000.0, RenderingServer.viewport_get_measured_render_time_cpu(vp), RenderingServer.viewport_get_measured_render_time_gpu(vp)]))
+		if rows.size() % 150 == 0 and rows.size() < total:   # trên máy test thuê, phiên có thể bị cắt trước khi đo xong
+			print("BENCH_TAM %d khung:%s" % [rows.size(), _summary()])
 	if frame >= WARM + total:
 		_report()
 		return true
@@ -71,6 +74,7 @@ func _process(delta: float) -> bool:
 		g.spawn_queue.append({"t": 1e9, "type": "goblin", "wave": 0, "path": 0})
 		RenderingServer.viewport_set_measure_render_time(vp, true)
 		g.set_process(false)   # từ đây tự gọi từng phần để đo riêng
+		print("BENCH_VAO_TRAN sau %.1f giây, mức đồ hoạ %d, chip %s" % [Time.get_ticks_msec() / 1000.0, g.gfx, RenderingServer.get_video_adapter_name()])
 	if frame > 6:
 		for e in g.enemies:   # giữ quân số không đổi suốt lúc đo
 			if e.left() < 120.0:
@@ -129,6 +133,11 @@ func _report() -> void:
 		var f := FileAccess.open(csv, FileAccess.WRITE)
 		for r in rows:
 			f.store_line(",".join(Array(r).map(func(x): return "%.3f" % x)))
+	print("BENCH màn=%d quái=%d %s (giữa/p95/chậm nhất, ms)%s  lệnh vẽ=%d" % [lv, game.enemies.size(), "chết" if dying else "sống", _summary(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
+	quit(0)
+
+
+func _summary() -> String:
 	var out := ""
 	var names := ["khung", "luật", "nhân vật", "tháp", "vẽ cpu", "gpu"]
 	for c in names.size():
@@ -139,5 +148,4 @@ func _report() -> void:
 		out += "  %s %.2f/%.2f" % [names[c], v[v.size() / 2], v[int(v.size() * 0.95)]]
 		if c == 0:
 			out += "/%.2f" % v[-1]
-	print("BENCH màn=%d quái=%d %s (giữa/p95/chậm nhất, ms)%s  lệnh vẽ=%d" % [lv, game.enemies.size(), "chết" if dying else "sống", out, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
-	quit(0)
+	return out

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Tìm chỗ khựng lần đầu (nạp lưới, dựng mô hình, biên dịch shader) trong ván:
-##   godot --path . --fixed-fps 60 --script res://tests/hitch.gd -- [màn 0–31]
+##   godot --path . --fixed-fps 60 --script res://tests/hitch.gd -- [màn 0–39]
 ## Cứ 12 khung lại gây một việc mới, in khung chậm nhất trong 6 khung sau đó, làm hai vòng: vòng 1 trừ vòng 2 là phần khựng do lần đầu.
 ## Muốn thấy cả lúc biên dịch shader thật (máy chưa chơi lần nào) thì đổi application/config/name trong một bản sao để bộ đệm shader trống.
 
@@ -18,6 +18,7 @@ var found := {}        # tên → [vòng 1, vòng 2]
 
 func _initialize() -> void:
 	load("res://scripts/save.gd").enabled = false
+	load("res://scripts/lang.gd").machine = "vi"
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 	Engine.max_fps = 0

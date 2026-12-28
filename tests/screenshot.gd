@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dựng một cảnh đang đánh nhau rồi chụp màn hình:
-##   godot --path . --script res://tests/screenshot.gd -- <đường_dẫn_png> [màn 0–31]
+##   godot --path . --script res://tests/screenshot.gd -- <đường_dẫn_png> [màn 0–39]
 
 var game
 var frame := 0
@@ -10,6 +10,7 @@ var lv := 0
 
 func _initialize() -> void:
 	load("res://scripts/save.gd").enabled = false
+	load("res://scripts/lang.gd").machine = "vi"
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		out_path = args[0]

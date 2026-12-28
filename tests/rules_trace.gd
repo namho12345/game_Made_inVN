@@ -11,6 +11,7 @@ var frame := 0
 
 func _initialize() -> void:
 	load("res://scripts/save.gd").enabled = false
+	load("res://scripts/lang.gd").machine = "vi"
 	for a in OS.get_cmdline_user_args():
 		todo.append(int(a))
 	game = load("res://scenes/main.tscn").instantiate()
@@ -72,7 +73,7 @@ func _play(lv: int, sd: int) -> void:
 		for e in g.enemies:
 			row.append_array([e.hp, e.d, e.position.x, e.position.y, e.atk_cd, e.stun_t, e.slow_t, e.burn_t, e.atk_n, e.hit_n, e.skill_n])
 		for u in g.units:
-			row.append_array([u.hp, u.position.x, u.position.y, u.atk_cd, u.atk_n, u.hit_n, u.respawn, u.xp])
+			row.append_array([u.hp, u.position.x, u.position.y, u.atk_cd, u.atk_n, u.hit_n, u.respawn, u.level])
 		ctx.update(row.to_byte_array())
 		seen = maxi(seen, g.enemies.size())
 	print("TRACE man=%d hat=%d %s buoc=%d vang=%d mang=%d dot=%d thang=%s dong_nhat=%d" % [lv, sd, ctx.finish().hex_encode(), n, g.gold, g.lives, g.wave, g.win, seen])

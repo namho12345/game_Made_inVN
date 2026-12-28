@@ -68,6 +68,28 @@ Thời gian hoãn = (mốc chạm − giây bắt đầu) ÷ tốc độ.
 - [x] **4.2 Động tác theo dáng mới.** Lúc đúc, đặt lại độ cao hông từng khung để chân luôn chạm đất; lúc nằm thì gập tay chân cho xác sát đất.
 - [x] **4.3 Sải bước.** Nhịp chân tính theo chân mới để không trượt.
 
+## Gói 5: Bộ xương thú và kiểu ngã
+- [x] **5.1 Sói.** 27 xương, da liền co giãn theo khớp; đi, kiệu, phi theo tốc độ, bàn chân bám đất. 20 kiểu ngã.
+- [x] **5.2 Dơi.** 29 xương, màng cánh gập khi đập lên và căng khi đập xuống. 20 kiểu rơi.
+- [x] **5.3 Thuồng luồng.** 27 xương, trườn đúng theo vệt đã đi, đớp có lấy đà, quất đuôi cả thân. 9 kiểu gục tính thẳng lúc chơi.
+- [x] **5.4 Trâu.** 36 xương, bước chân thật, dồn trọng lượng, co một chân nghỉ, con cò giữ thăng bằng.
+- [x] **5.5 Người và quái.** 28 kiểu ngã tính theo vật lý (`tools/ragdoll.gd`, `tools/falls.gd`), chọn theo đòn kết liễu, hai con liền nhau không trùng kiểu. Quái xương có lúc rã từng khúc.
+- [x] **5.6 Trùm và tướng.** Mỗi trùm một nhóm kiểu ngã riêng. Mỗi tướng ba kiểu ngất, tỉnh lại thì chống tay ngồi dậy.
+- [x] **5.7 Khói bụi lúc gục.** Bỏ cục khói che mất cú ngã; chỉ còn bụi mỏng bốc đúng lúc thân chạm đất.
+
+## Gói 6: Hình nét, nhân vật rõ
+- [x] **6.1 Khung hình nét.** Vẽ 3D lớn gấp rưỡi rồi thu lại, khử răng cưa 4x, thêm lớp làm nét, bóng đổ gọn mép. Tắt được trong Cài đặt.
+- [x] **6.2 Màu nhân vật.** Người, quái, thú sáng hơn cảnh vật một chút. Viền mực đã làm rồi bỏ.
+- [x] **6.3 Khe tối.** Lúc đúc, tính chỗ bị che rồi tô sẫm vào màu đỉnh; lúc chơi không tốn máy.
+- [x] **6.4 Trang phục.** Giáp vai, bao tay, giáp váy, hộ tâm kính, vân kiên, ống tên cho năm tướng; sửa màu da, tóc bị nhuộm nhầm; quái xương mắt phát sáng.
+
+## Gói 7: Hoàn thiện game
+- [x] **7.1 Độ khó.** Chỉnh lại máu quái các màn 5–9 của vùng 2, 3 và năm màn trùm để không màn nào dễ hoặc khó đột ngột.
+- [x] **7.2 Tiện lợi.** Hỏi lại trước khi bỏ ván, Esc lùi từng trang, tự dừng khi chuyển cửa sổ, toàn màn hình (F11).
+- [x] **7.3 Chơi lâu hơn.** Mức Khó, chế độ Vô tận có kỷ lục, chọn mục tiêu cho tháp, hướng dẫn ở màn 1, sổ tay quái.
+- [x] **7.4 Test.** Có lỗi script là báo hỏng; thiếu tài nguyên thì dừng sớm thay vì treo.
+- [ ] **7.5 Tự phát hành.** GitHub chạy test mỗi lần đẩy code, vào `main` thì đóng gói bản Windows. Đóng gói đã thử trên máy; bản trên GitHub chờ lần gộp đầu tiên.
+
 ## Cách làm
 1. Tạo nhánh mới từ `main`, làm lần lượt Gói 1 → 2 → 3.
 2. Xong mỗi gói thì mở game lên xem, chỉnh rồi mới qua gói sau.

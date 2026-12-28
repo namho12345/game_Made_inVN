@@ -63,7 +63,7 @@ vec4 land(vec2 p) {
 	float north = smoothstep(70.0, -330.0, p.y);
 	raw += pow(north, 1.25) * (theme == 2 ? 460.0 : (theme == 3 ? 150.0 : (theme == 4 ? 420.0 : 300.0))) * (0.45 + fbm(p * 0.006 + 30.0)) * smoothstep(20.0, 120.0, d) * smoothstep(8.0, 120.0, wd);
 	float side = max(smoothstep(-20.0, -240.0, p.x), smoothstep(985.0, 1200.0, p.x));
-	raw += side * 130.0 * (0.4 + n) * smoothstep(30.0, 140.0, d);
+	raw += side * 130.0 * (0.4 + n) * smoothstep(60.0, 300.0, d);   // thoai xa đường, kẻo đồi che mất khúc đường ra vào trên màn hình dài
 	float south = smoothstep(650.0, 800.0, p.y);
 	raw = mix(raw, raw * 0.35, south);
 	float sh = theme == 2 || theme == 4 ? 30.0 : (theme == 1 ? 21.0 : 15.0);

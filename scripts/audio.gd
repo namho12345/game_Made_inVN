@@ -4,9 +4,14 @@ extends Node
 ## - Muốn đổi tiếng nào chỉ cần thay file cùng tên. Nguồn và giấy phép ghi ở audio/NGUON.md.
 
 const Data = preload("res://scripts/data.gd")
+const Lang = preload("res://scripts/lang.gd")
 
 const SFX_DIR := "res://audio/sfx/"
-const MUSIC := {"menu": "res://audio/music/menu.ogg", "battle": "res://audio/music/battle.ogg"}
+## r1..r4: nhạc riêng của vùng (số thứ tự từ 0). Vùng đầu dùng "battle".
+const MUSIC := {
+	"menu": "res://audio/music/menu.ogg", "battle": "res://audio/music/battle.ogg", "boss": "res://audio/music/boss.ogg",
+	"r1": "res://audio/music/r1.ogg", "r2": "res://audio/music/r2.ogg", "r3": "res://audio/music/r3.ogg", "r4": "res://audio/music/r4.ogg",
+}
 const MUSIC_DB := -17.0
 const DUCK_DB := -28.0
 const OFF_DB := -60.0
@@ -44,7 +49,7 @@ func _ready() -> void:
 	voice_player.volume_db = 2.0
 	add_child(voice_player)
 	_load_sfx()
-	_load_voices()
+	load_voices()
 
 
 func _load_sfx() -> void:
@@ -79,6 +84,11 @@ func set_volumes(sfx_v: float, music_v: float) -> void:
 		music_players[name].bus = "Music"
 
 
+## Tắt hoặc mở toàn bộ âm thanh, không đụng tới âm lượng đã chỉnh.
+func set_mute(on: bool) -> void:
+	AudioServer.set_bus_mute(0, on)
+
+
 ## gap: khoảng cách tối thiểu (giây) giữa hai lần phát cùng âm, tránh ồn khi dồn dập.
 func play(name: String, gap := 0.04, pitch_var := 0.06, vol_db := 0.0) -> void:
 	if not sounds.has(name):
@@ -102,8 +112,10 @@ func play(name: String, gap := 0.04, pitch_var := 0.06, vol_db := 0.0) -> void:
 		_duck_t = p.stream.get_length()
 
 
-## Chuyển bài nhạc nền ("menu" / "battle"); đang phát đúng bài đó thì thôi.
+## Chuyển bài nhạc nền (xem MUSIC); đang phát đúng bài đó thì thôi, chưa có bài đó thì phát bài đánh chung.
 func play_music(name: String) -> void:
+	if not music_players.has(name):
+		name = "battle"
 	if name == _track:
 		return
 	_track = name
@@ -121,14 +133,16 @@ func speak(key: String, idx: int) -> float:
 	return arr[idx].get_length()
 
 
-func _load_voices() -> void:
+## Nạp giọng của ngôn ngữ đang dùng; gọi lại khi đổi ngôn ngữ.
+func load_voices() -> void:
+	voices = {}
 	var lines := Data.voice_lines()
 	for key in lines:
 		var arr := []
 		for i in lines[key].size():
 			var st: AudioStream = null
 			for ext in ["wav", "ogg", "mp3"]:
-				var path := "res://audio/voice/%s/%s_%d.%s" % [Data.VOICE_LANG, key, i, ext]
+				var path := "res://audio/voice/%s/%s_%d.%s" % [Lang.now, key, i, ext]
 				if ResourceLoader.exists(path):
 					st = load(path)
 					break

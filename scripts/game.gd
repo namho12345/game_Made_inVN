@@ -3,6 +3,7 @@ extends Node2D
 ## Luật chơi chạy trên mặt phẳng logic 960×640 qua step(dt); phần nhìn 3D (view/) chỉ đọc trạng thái.
 ## Nhờ vậy tốc độ x2, tạm dừng và test tự động rất đơn giản.
 
+const Lang = preload("res://scripts/lang.gd")
 const Data = preload("res://scripts/data.gd")
 const Waves = preload("res://scripts/waves.gd")
 const Levels = preload("res://scripts/levels.gd")
@@ -14,21 +15,46 @@ const Unit = preload("res://scripts/unit.gd")
 const View3D = preload("res://scripts/view/view3d.gd")
 const Stage = preload("res://scripts/view/stage.gd")
 const FX = preload("res://scripts/view/fx.gd")
+const Ink = preload("res://scripts/ink.gd")
 const HUD = preload("res://scripts/hud.gd")
 const Menus = preload("res://scripts/menus.gd")
 const Icons = preload("res://scripts/view/icons.gd")
 const Audio = preload("res://scripts/audio.gd")
 const Save = preload("res://scripts/save.gd")
 const Sprites = preload("res://scripts/sprites.gd")
+const Guide = preload("res://scripts/guide.gd")
+const Stats = preload("res://scripts/stats.gd")
+const Feats = preload("res://scripts/feats.gd")
+const Toast = preload("res://scripts/toast.gd")
+const Rage = preload("res://scripts/rage.gd")
+const Keep = preload("res://scripts/keep.gd")
+const Gfx = preload("res://scripts/gfx.gd")
+const Road = preload("res://scripts/road.gd")
+const Showcase = preload("res://scripts/showcase.gd")
+
+## Cách chơi một màn: thường, Khó (quái trâu hơn, ít vàng hơn, có tinh nhuệ, trùm nổi giận sớm), Vô tận (giữ được bao nhiêu đợt thì giữ).
+const HARD_HP := 1.1
+const HARD_GOLD := 0.9
+## Vô tận: sau các đợt có sẵn, mỗi đợt thêm quái trâu lên bấy nhiêu lần.
+const ENDLESS_HP := 1.08
+## Mở lại ván đang đánh dở thì cho nhìn lại thế trận từng này giây rồi quái mới đi tiếp.
+const READY := 3.0
 
 ## "menu" | "levels" | "heroes" | "play"
 var screen := "menu"
 var loading := true
 var level := -1
+## "" | "hard" | "endless"
+var mode := ""
+## Kỷ lục Vô tận trước ván này.
+var old_best := 0
+var guide
 var map: Dictionary
 var paths: Array = []
 var slots: Array = []
 var font: Font
+## Chữ tiêu đề của các trang ngoài trận.
+var big: Font
 var entities: Node2D
 var view
 var stage
@@ -46,6 +72,8 @@ var towers: Array = []
 var enemies: Array = []
 var units: Array = []
 var projectiles: Array = []
+## Đám khói độc trên đường: {p, R, t (còn mấy giây), T, dps, sec, by}
+var clouds: Array = []
 var spawn_queue: Array = []
 var _summoned: Array = []
 var t := 0.0
@@ -54,6 +82,8 @@ var countdown := -1.0
 var menu: Dictionary = {}
 ## Tướng đang được chọn để ra lệnh đi (null = không).
 var hero_sel = null
+## Mạng đường cho tướng đi (road.gd).
+var road
 ## "" | "meteor" | "reinf" | "skill" (chiêu của `caster`, đang chờ bấm chỗ thả)
 var ability := ""
 var caster = null
@@ -63,11 +93,20 @@ var speed := 1
 var paused := false
 var over := false
 var win := false
-## Điểm kỹ năng vừa nhận khi thắng.
+## Điểm nâng cấp vừa nhận khi thắng.
 var gained := 0
+## Thống kê của ván này.
+var stats = Stats.new()
+## Thông báo thành tựu.
+var toast
+var _feat_t := 0.0
 var shake := 0.0
 ## Thông báo lớn giữa màn hình: {"text", "life"}
 var notice := {}
+## Tên trùm vừa vào sân: {"text", "life", "T", "big"}
+var banner := {}
+## Vũng độc trên đất: {p, R, life, dps, tick}
+var pools: Array = []
 ## Số giây tới lần núi lửa phun kế tiếp.
 var erupt_t := 0.0
 ## Hai tướng của ván này.
@@ -82,18 +121,67 @@ var _hover_key = null
 var _press := Vector2.INF
 var _dragging := false
 var _end_t := 0.0
+var _ready_t := 0.0
+## Chạy trên điện thoại, tablet. touch: đang chơi bằng ngón tay (PC có màn cảm ứng cũng tính), khi đó không có chuyện rê chuột.
+var phone := OS.has_feature("mobile")
+var touch := phone
+## Màn hình không đúng tỉ lệ 3:2 thì thừa ra mỗi bên từng này; khung 960×640 luôn nằm giữa, cảnh 3D và nền giấy tràn ra hết.
+var pad := Vector2.ZERO
+## Phần nhìn thấy và bấm được, đã trừ tai thỏ: các nút trong trận bám theo mép này.
+var edge := Rect2(0, 0, Data.W, Data.H)
+## Nút và chữ trong trận to gấp mấy lần: 1 trên máy bàn và tablet, tới UI_MAX trên điện thoại nhỏ (xem ui_for).
+var ui := 1.0
+const UI_MAX := 1.4
+var _glass: ColorRect
+## Mức đồ hoạ đang dùng thật, các mục của mức đó (xem gfx.gd), và bộ đo để tự chọn mức.
+var gfx := 0
+var look := {}
+var _gauge := Gfx.new()
+## Màn hình điện thoại quét nhanh nhất mấy lần mỗi giây (tính tới 120), và bao lâu nữa thì xin lại số lần quét.
+var fastest := 120
+var _ask := 0.0
+var _layer: CanvasLayer
+var _fingers := {}
+## Nút vừa chạm lần đầu để xem thông tin, chạm lần nữa mới làm. _calm: vừa làm xong, coi như không còn trỏ vào đâu.
+var _armed := Vector2.INF
+var _calm := false
 
 
 func _ready() -> void:
 	randomize()
+	if phone:
+		View3D.lite = true
+		get_viewport().mesh_lod_threshold = 11.0   # nhân vật có sẵn bản ít tam giác, trên màn nhỏ dùng nó sớm hơn
+		Engine.physics_ticks_per_second = 10   # game không dùng vật lý của Godot
+		fastest = Gfx.top_rate()
 	save = Save.new()
+	Lang.use(save.lang)
+	Feats.catch_up(save)
 	sfx = Audio.new()
 	add_child(sfx)
 	sfx.set_volumes(save.sfx_vol, save.music_vol)
-	var sf := SystemFont.new()
-	sf.font_names = PackedStringArray(["Segoe UI", "Arial", "Noto Sans", "DejaVu Sans"])
-	sf.font_weight = 600
-	font = sf
+	sfx.set_mute(save.mute)
+	# chữ thường dùng Alegreya Sans, số để kiểu cao bằng nhau cho dễ đọc; tiêu đề dùng Protest Riot nét cọ
+	var ts := TextServerManager.get_primary_interface()
+	font = FontVariation.new()
+	font.base_font = load("res://fonts/AlegreyaSans-Bold.ttf")
+	font.opentype_features = {ts.name_to_tag("lnum"): 1}
+	big = load("res://fonts/ProtestRiot-Regular.ttf")
+	# lớp làm nét nằm trên cảnh 3D, dưới mọi hình 2D và chữ
+	var lens := CanvasLayer.new()
+	lens.layer = -1
+	add_child(lens)
+	var glass := ColorRect.new()
+	glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glass.material = ShaderMaterial.new()
+	glass.material.shader = load("res://shaders/sharpen.gdshader")
+	lens.add_child(glass)
+	_glass = glass
+	use_gfx()
+	if save.full:
+		set_full(true)
+	guide = Guide.new()
+	guide.game = self
 	entities = Node2D.new()
 	add_child(entities)
 	fx = FX.new()
@@ -103,12 +191,18 @@ func _ready() -> void:
 	add_child(icons)
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	_layer = layer
 	hud = HUD.new()
 	hud.game = self
 	layer.add_child(hud)
 	menus = Menus.new()
 	menus.game = self
 	layer.add_child(menus)
+	toast = Toast.new()
+	toast.game = self
+	layer.add_child(toast)
+	fit()
+	get_viewport().size_changed.connect(fit)
 	await load_level(clampi(save.last_level, 0, Levels.count() - 1))
 	var ui := Sprites.new()
 	add_child(ui)
@@ -120,6 +214,172 @@ func _ready() -> void:
 		return
 	sfx.play_music("menu")
 	menus.show_screen("menu")
+
+
+## Vẽ theo mức đồ hoạ đang chọn trong Cài đặt; Tự động thì lấy mức đã dò được cho máy này.
+func use_gfx() -> void:
+	if save.gfx_auto < 0:
+		save.gfx_auto = Gfx.guess(phone, RenderingServer.get_video_adapter_name())
+	gfx = save.gfx if save.gfx >= 0 else save.gfx_auto
+	if gfx == Gfx.OWN:
+		look = Gfx.own(phone, save.gfx_auto, save.gfx_own)
+	else:
+		look = Gfx.table(phone)[gfx]
+	var vp := get_viewport()
+	vp.scaling_3d_scale = Gfx.scale(phone, look.res, minf(get_window().size.x, get_window().size.y))
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][look.aa]
+	_glass.visible = look.crisp
+	RenderingServer.directional_shadow_atlas_set_size(1024 if look.shadow <= 1 else (2048 if phone else 4096), true)
+	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), save.gfx < 0)
+	Showcase.thrifty = phone and not look.full
+	View3D.shadows = look.shadow > 0
+	View3D.shadow_q = look.shadow
+	View3D.glow = look.glow
+	View3D.rich = look.rich
+	_glass.material.set_shader_parameter("grade", 1.0 if look.rich else 0.0)
+	View3D.keep_still = not look.sway
+	View3D.thin = not look.full
+	if view != null:
+		view.refresh()
+	get_tree().call_group("nguoi", "remesh")
+
+
+## Người chơi đổi một mục trong trang Đồ hoạ: các mục khác giữ như đang dùng.
+func tune(key: String, value) -> void:
+	save.gfx_own = look.duplicate()
+	save.gfx_own[key] = value
+	save.gfx = Gfx.OWN
+	use_gfx()
+
+
+## Số hình mỗi giây. Vẽ ít hình là cách giảm nóng máy, đỡ tốn pin chắc ăn nhất, nên điện thoại mặc định 30, muốn 60 hay 120 thì chọn trong Cài đặt.
+func pace() -> int:
+	if loading:   # nạp màn có chỗ chờ từng khung hình, vẽ thưa thì nạp lâu hơn
+		return 60
+	if screen == "play" and paused:
+		return 20
+	return pace_picked()
+
+
+## Số hình người chơi chọn; màn quét chậm hơn thì theo màn.
+func pace_picked() -> int:
+	return mini(save.fps, fastest)
+
+
+## Để Tự động thì vừa đánh vừa đo: giật thì hạ một mức, dư sức lâu thì lên một mức. Mức nào từng giật thì không lên lại nữa.
+func _ease(delta: float) -> void:
+	if save.gfx >= 0 or screen != "play" or paused or view.unsettled():
+		_gauge.rest()
+		return
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	var goal := float(pace()) if phone else 60.0
+	var rate := DisplayServer.screen_get_refresh_rate()
+	if goal > 60.0 and rate > 0.0:
+		goal = minf(goal, rate)   # máy đang tiết kiệm pin thì màn chỉ quét 60, đừng tưởng là giật mà hạ đồ hoạ
+	var step := _gauge.judge(delta, Engine.get_frames_per_second(), goal, gpu)
+	if step == 0 or (step < 0 and gfx == 0):
+		return
+	if step < 0:
+		save.gfx_top = gfx - 1
+	elif gfx >= mini(save.gfx_top, Gfx.TOP_PHONE if phone else Gfx.TOP_DESK):
+		return
+	save.gfx_auto = gfx + step
+	save.store()
+	use_gfx()
+
+
+## Bày lại theo cỡ màn hình: khung 960×640 vào giữa, phần thừa chia đều hai bên.
+func fit() -> void:
+	var view_size := get_viewport().get_visible_rect().size
+	var was := Rect2(-pad, Vector2(Data.W, Data.H) + pad * 2.0)
+	pad = ((view_size - Vector2(Data.W, Data.H)) / 2.0).max(Vector2.ZERO)
+	var room := Rect2(-pad, Vector2(Data.W, Data.H) + pad * 2.0)
+	edge = room
+	if phone:
+		var safe := Rect2(DisplayServer.get_display_safe_area())
+		if safe.has_area():
+			edge = room.intersection(get_viewport().get_final_transform().affine_inverse() * safe * Transform2D(0.0, pad))
+	get_viewport().canvas_transform = Transform2D(0.0, pad)
+	_layer.offset = pad
+	_glass.size = view_size
+	View3D.pad = pad
+	Ink.room = room
+	if phone:
+		ui = ui_for(get_viewport().get_final_transform().get_scale().x, DisplayServer.screen_get_dpi())
+		use_gfx()
+	if room != was:
+		menus.refit()
+
+
+## Một đơn vị của khung 960×640 phải dài ít nhất 0,15 mm thì nút mới vừa ngón tay. px: một đơn vị bằng mấy điểm ảnh.
+static func ui_for(px: float, dpi: float) -> float:
+	return clampf(0.15 / maxf(px * 25.4 / maxf(dpi, 1.0), 0.01), 1.0, UI_MAX)
+
+
+## Đổi ngôn ngữ, cả chữ lẫn giọng hô.
+func set_lang(want: String) -> void:
+	save.lang = want
+	save.store()
+	Lang.use(want)
+	sfx.load_voices()
+	speech = []
+
+
+## Chỗ thật của ba nút góc phải trên.
+func spot(b: Vector2) -> Vector2:
+	return Vector2(edge.end.x, edge.position.y) + (b - Vector2(Data.W, 0)) * ui
+
+
+## Chỗ thật của điểm b (theo khung 960×640) bám góc trái dưới.
+func low(b: Vector2) -> Vector2:
+	return Vector2(edge.position.x, edge.end.y) + (b - Vector2(0, Data.H)) * ui
+
+
+## Khoảng trống ở dải trên cùng, giữa bảng mạng vàng và ba nút góc phải: x là đầu trái, y là đầu phải.
+func top_room() -> Vector2:
+	return Vector2(edge.position.x + 318.0 * ui, edge.end.x - 150.0 * ui)
+
+
+## Toàn màn hình hoặc cửa sổ. Test tự động thì không đụng tới màn hình thật.
+func set_full(on: bool) -> void:
+	save.full = on
+	if Save.enabled:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+func _notification(what: int) -> void:
+	if not Save.enabled or save == null:
+		return
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		lost_focus()
+	elif what == NOTIFICATION_APPLICATION_PAUSED:   # điện thoại chuyển app: có thể bị tắt luôn nên lưu ngay
+		lost_focus()
+		save.store()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		go_back()
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		keep()
+		save.store()
+
+
+## Nút Back của Android: lùi một bước, trong trận thì bỏ chọn rồi tạm dừng, ở trang chính thì thoát.
+func go_back() -> void:
+	if loading or menus.back():
+		return
+	if screen == "play":
+		if menu.is_empty() and ability == "" and hero_sel == null and rally_tower == null:
+			toggle_pause()
+		else:
+			cancel_modes()
+	elif screen == "menu" and Save.enabled:
+		save.store()
+		get_tree().quit()
+
+
+## Người chơi chuyển sang cửa sổ khác: đang đánh thì tự tạm dừng.
+func lost_focus() -> void:
+	if screen == "play" and not loading and not paused:
+		toggle_pause()
 
 
 # ---------------------------------------------------------------- màn hình và bản đồ
@@ -136,6 +396,7 @@ func load_level(idx: int) -> void:
 			await get_tree().process_frame
 			view.queue_free()
 		paths = map.paths.map(func(p): return GamePath.new(p))
+		road = Road.new(paths)
 		slots = map.slots.map(func(p): return {"p": p, "tower": null})
 		view = View3D.new()
 		add_child(view)
@@ -148,24 +409,71 @@ func load_level(idx: int) -> void:
 
 
 func start_level(idx: int) -> void:
+	save.drop_battle()
 	save.last_level = idx
 	save.store()
 	screen = "play"
 	await load_level(idx)
-	sfx.play_music("battle")
+	menus.show_screen("play")
+
+
+## Giữ lại ván đang đánh để lần sau chơi tiếp. Gọi lúc vào đợt mới, tạm dừng, rời trận và tắt game.
+func keep() -> void:
+	if screen != "play" or loading or over or win:
+		return
+	if wave == 0 and towers.is_empty():   # chưa làm gì thì không có gì để giữ
+		save.drop_battle()
+	else:
+		save.keep_battle(Keep.pack(self))
+
+
+## Đánh tiếp ván đang dở, đúng như lúc rời đi.
+func resume_level() -> void:
+	var q: Dictionary = save.battle
+	var idx: int = save.battle_level()
+	save.last_level = idx
+	save.store()
+	mode = q.mode
+	screen = "play"
+	await load_level(idx)
+	Keep.unpack(self, q)
+	stage.restore()
+	hud._shown_gold = gold   # khỏi chạy số từ đầu
+	if not enemies.is_empty() or not spawn_queue.is_empty():
+		_ready_t = READY
 	menus.show_screen("play")
 
 
 func go_screen(name: String) -> void:
+	keep()
 	screen = name
-	sfx.play_music("battle" if name == "play" else "menu")
 	if name != "play":
+		save.store()
 		new_game()
 	menus.show_screen(name)
 
 
+## Bài nhạc hợp lúc này: menu, nhạc trùm khi còn trùm trên sân, còn lại mỗi vùng một bài.
+func music() -> String:
+	if screen != "play":
+		return "menu"
+	if enemies.any(func(e): return e.boss and not e.dead):
+		return "boss"
+	return "r%d" % map.region
+
+
+## Vô tận thì không có đợt cuối, nên không bao giờ thắng.
 func total_waves() -> int:
-	return map.waves.size()
+	return map.waves.size() if mode != "endless" else 1 << 30
+
+
+## Vô tận: luôn soạn sẵn vài đợt phía trước để xem trước được.
+func _extend_waves() -> void:
+	if mode != "endless":
+		return
+	var base: Array = Levels.get_level(level).waves
+	while map.waves.size() < wave + 3:
+		map.waves.append(Waves.more(base, map.waves.size() - base.size()))
 
 
 func _clear_entities() -> void:
@@ -176,6 +484,8 @@ func _clear_entities() -> void:
 	enemies.clear()
 	units.clear()
 	projectiles.clear()
+	pools.clear()
+	clouds.clear()
 	spawn_queue.clear()
 	_summoned.clear()
 	speech.clear()
@@ -187,9 +497,15 @@ func new_game() -> void:
 	_clear_entities()
 	for s in slots:
 		s.tower = null
-	gold = map.gold if not save.rich else 9999
+	map = Levels.get_level(level)
+	if mode == "endless":   # bản riêng để thêm đợt, không đụng vào dữ liệu gốc của màn
+		map = map.duplicate()
+		map.waves = map.waves.duplicate()
+	old_best = save.best_of(level)
+	gold = int(map.gold * (HARD_GOLD if mode == "hard" else 1.0)) if not save.rich else 9999
 	lives = map.lives
 	wave = 0
+	_extend_waves()
 	t = 0.0
 	countdown = -1.0
 	menu = {}
@@ -202,11 +518,14 @@ func new_game() -> void:
 	over = false
 	win = false
 	gained = 0
+	stats = Stats.new()
 	shake = 0.0
 	notice = {}
+	banner = {}
 	erupt_t = map.erupt.every * 0.6 if map.has("erupt") else 0.0
 	view.flood = false
 	_end_t = 0.0
+	_ready_t = 0.0
 	view.set_zoom(1.0)
 	fx.clear()
 	heroes = []
@@ -214,9 +533,10 @@ func new_game() -> void:
 	for i in ids.size():
 		var h = Unit.new()
 		var along: Vector2 = paths[0].dir_at(near_path(map.hero).d)
-		h.setup_hero(self, ids[i], map.hero + along * (20.0 if i == 0 else -20.0))
+		h.setup_hero(self, ids[i], road.snap(map.hero + along * (20.0 if i == 0 else -20.0)))
 		heroes.append(h)
 		add_unit(h)
+	guide.reset()
 
 
 static func alive(o) -> bool:
@@ -275,11 +595,12 @@ func start_wave() -> void:
 	if wave >= total_waves():
 		return
 	var at: Vector2 = paths[0].pos_at(70.0)
-	var early := ceili(countdown) if countdown > 0.0 else 0
+	var early := Waves.early(countdown, wave)
+	_skip_time(maxf(countdown, 0.0))
 	var bonus: int = early + (Waves.BONUS[0] + Waves.BONUS[1] * wave if wave > 0 else 0)
 	if bonus > 0:
 		gold += bonus
-		fx.text(at, "+%d vàng" % bonus, Color("#ffd84a"), 1.2)
+		fx.text(at, Lang.t("+%d vàng") % bonus, Color("#ffd84a"), 1.2)
 	_set_tide()
 	var turn := detour(wave)
 	for g in map.waves[wave]:
@@ -288,11 +609,37 @@ func start_wave() -> void:
 			var lane: int = lanes[k % lanes.size()]
 			spawn_queue.append({"t": t + g.d + k * g.i, "type": g.t, "wave": wave, "path": turn.get(lane, lane)})
 	spawn_queue.sort_custom(func(a, b): return a.t < b.t)
+	_pick_elites()
 	wave += 1
+	if mode == "endless":
+		_extend_waves()
+		save.add_best(level, wave)
 	countdown = -2.0
 	sfx.play("horn", 0.5, 0.0)
 	if wave == 1:
 		say("wave", heroes[0])
+	keep()
+
+
+## Gọi sớm thì chiêu, tướng và lính đang chờ cũng được hồi luôn số giây vừa bỏ qua.
+func _skip_time(sec: float) -> void:
+	for k in cd:
+		cd[k] = maxf(0.0, cd[k] - sec)
+	for h in heroes:
+		h.skill_cd = maxf(0.0, h.skill_cd - sec)
+	for u in units:
+		if u.dead and u.kind != "reinf":
+			u.respawn = maxf(0.0, u.respawn - sec)
+
+
+## Mức Khó: chọn mấy con tinh nhuệ cho đợt sắp ra, nằm rải đều trong đám cùng loại.
+func _pick_elites() -> void:
+	var q: Array = Waves.elites(map.waves, wave) if mode == "hard" else []
+	if q.is_empty():
+		return
+	var same := spawn_queue.filter(func(s): return s.wave == wave and s.type == q[0])
+	for i in mini(q[1], same.size()):
+		same[i * same.size() / q[1]].elite = true
 
 
 ## Đợt idx (tính từ 0) có ngập không; trả về {ngả ngập: ngả đi thay}, rỗng nếu khô.
@@ -308,7 +655,7 @@ func _set_tide() -> void:
 	if up == view.flood:
 		return
 	view.flood = up
-	notice = {"text": "Nước dâng! %s bị ngập, quái đi vòng %s" % [map.flood.name.capitalize().substr(0, 1) + map.flood.name.substr(1), map.flood.alt] if up else "Nước rút! Quái lại đi qua %s" % map.flood.name, "life": 4.0}
+	notice = {"text": Lang.t("Nước ngập %s, quái đi %s") % [Lang.t(map.flood.name), Lang.t(map.flood.alt)] if up else Lang.t("Nước rút, quái đi lại %s") % Lang.t(map.flood.name), "life": 4.0}
 	sfx.play("summon", 0.0, 0.0)
 
 
@@ -331,7 +678,7 @@ func _volcano(dt: float) -> void:
 		var at: Vector2 = pt.pos_at(randf_range(130.0, pt.total - 150.0)) + Vector2(randf_range(-14, 14), randf_range(-14, 14))
 		at = at.clamp(Vector2(60, 70), Vector2(900, 590))
 		projectiles.append({"k": "lava", "to": at, "t": -q.warn - i * 0.3, "T": 0.8, "dmg": q.dmg[0] + wave * q.dmg[1], "R": q.r, "dtype": "true"})
-	notice = {"text": "Núi lửa phun! Tránh xa các vòng đỏ", "life": 3.5}
+	notice = {"text": Lang.t("Núi lửa phun, tránh vòng đỏ"), "life": 3.5}
 	shake = maxf(shake, 8.0)
 	sfx.play("meteor_boom", 0.0, 0.05, -2.0)
 	fx.crater(View3D.PEAK, 4.6 * View3D.PEAK_S - 0.5)
@@ -352,11 +699,21 @@ func imp_burst(e) -> void:
 
 func spawn_enemy(kind: String, wave_idx: int, path_idx := 0):
 	var e = Enemy.new()
-	e.setup(self, kind, map.hp * (1.0 + wave_idx * map.hp_step), path_idx)
+	var tough: float = map.hp * (1.0 + wave_idx * map.hp_step)
+	if mode == "hard":
+		tough *= HARD_HP * float(Waves.HARD.get(map.id, 1.0))
+	elif mode == "endless":
+		tough *= pow(ENDLESS_HP, maxi(0, wave_idx + 1 - Levels.get_level(level).waves.size()))
+	if mode != "endless":
+		tough *= Waves.swell(map, wave_idx, map.waves.size(), mode == "hard")
+	e.setup(self, kind, tough, path_idx)
+	save.meet(kind)
 	enemies.append(e)
 	entities.add_child(e)
 	if e.def.get("big", false):
 		sfx.play("howl" if e.snd == "wolf" else "roar", 0.5, 0.0)
+	if e.boss:
+		_boss_enters(e)
 	return e
 
 
@@ -365,12 +722,30 @@ func summon(by, kind: String, d: float) -> void:
 	_summoned.append({"kind": kind, "d": maxf(5.0, d), "path": paths.find(by.path)})
 
 
+## Con quái vỡ ra thành mấy con nhỏ ngay chỗ nó gục.
+func split(e) -> void:
+	for i in e.def.split[1]:
+		var side := -1.0 if i % 2 else 1.0
+		_summoned.append({"kind": e.def.split[0], "d": maxf(5.0, e.d - 9.0 * i), "path": paths.find(e.path), "off": clampf(e.off + 9.0 * side, -21.0, 21.0), "raised": e.raised})
+
+
+## Trùm vào sân: hiện tên, tù và, rung nhẹ. Vô tận gặp trùm nhiều lần nên chỉ hiện tên gọn.
+func _boss_enters(e) -> void:
+	var big := mode != "endless"
+	banner = {"text": Lang.t(e.def.name), "life": 2.0 if big else 1.2, "T": 2.0 if big else 1.2, "big": big}
+	if big:
+		sfx.play("horn", 0.5, 0.0)
+		shake = maxf(shake, 10.0)
+
+
 func on_enemy_killed(e) -> void:
 	gold += e.gold
-	for h in heroes:
-		if not h.dead and h.position.distance_to(e.position) < Heroes.XP_NEAR:
-			h.gain_xp(e.gold * 0.8 * map.xp)
-	# tiếng và khói chờ tới lúc lưỡi đao chạm
+	stats.kills += 1
+	save.slay(e.kind, e.boss)
+	if e.poison_t > 0.0 and e.poison_spread > 0:
+		_infect(e)
+	Rage.raise(self, e)
+	# tiếng và vụn chờ tới lúc lưỡi đao chạm
 	var at: Vector2 = e.position
 	var up: float = e.up()
 	var pay: int = e.gold
@@ -379,8 +754,7 @@ func on_enemy_killed(e) -> void:
 	var jolt := 0.0 if not e.def.get("big", false) else (12.0 if e.boss else 7.0)
 	fx.after(e.end.get("when", t) - t, func():
 		fx.text(at, "+%d" % pay, Color("#ffd84a"), up + 0.6)
-		fx.burst(at, col, 10, 110.0, up)
-		fx.smoke(at, 2.0 if jolt > 0.0 else 1.0, up * 0.6)
+		fx.burst(at, col, 12 if jolt > 0.0 else 4, 90.0, up)   # không phụt khói: che mất cú ngã
 		sfx.play(cry, 0.05, 0.1, -2.0)
 		sfx.play("coin", 0.09, 0.05, -6.0)
 		if jolt > 0.0:
@@ -390,10 +764,12 @@ func on_enemy_killed(e) -> void:
 func on_enemy_escaped(e) -> void:
 	lives = maxi(0, lives - e.life)
 	shake = 4.0
-	fx.text(e.path.pos_at(e.path.total - 90.0), "-%d mạng" % e.life, Color("#ff7a6a"), 1.4)
+	fx.text(e.path.pos_at(e.path.total - 90.0), Lang.t("-%d mạng") % e.life, Color("#ff7a6a"), 1.4)
 	sfx.play("bell", 0.4, 0.02)
 	if lives <= 0 and not over:
 		over = true
+		save.drop_battle()
+		save.store()
 		sfx.play("lose", 1.0, 0.0)
 
 
@@ -401,13 +777,15 @@ func on_enemy_escaped(e) -> void:
 
 func build(slot: Dictionary, kind: String) -> void:
 	var d: Dictionary = Data.TOWERS[kind]
-	if gold < d.cost[0] or slot.tower != null or not map.towers.has(kind):
+	var c := price(kind, d.cost[0])
+	if gold < c or slot.tower != null or not map.towers.has(kind):
 		return
-	gold -= d.cost[0]
+	gold -= c
 	var tw = Tower.new()
 	tw.setup(self, kind, slot)
 	slot.tower = tw
 	towers.append(tw)
+	stats.built[kind] = true
 	entities.add_child(tw)
 	if kind == "barracks":
 		tw.rally = near_path(tw.position).pos
@@ -425,13 +803,14 @@ func build(slot: Dictionary, kind: String) -> void:
 func upgrade(tw, branch := -1) -> void:
 	if tw.branch >= 0 or (tw.level >= 2) != (branch >= 0):
 		return
-	var c: int = tw.def.branch[branch].cost if branch >= 0 else tw.def.cost[tw.level + 1]
+	var c := price(tw.kind, tw.def.branch[branch].cost if branch >= 0 else tw.def.cost[tw.level + 1])
 	if gold < c:
 		return
 	gold -= c
 	tw.spent += c
 	if branch >= 0:
 		tw.branch = branch
+		save.forms["%s_%d" % [tw.kind, branch]] = true
 	else:
 		tw.level += 1
 	for s in tw.soldiers:
@@ -443,12 +822,18 @@ func upgrade(tw, branch := -1) -> void:
 	say(tw.kind + "_upgrade", tw)
 
 
+## Giá sau khi giảm nhờ nâng trụ.
+func price(kind: String, base: int) -> int:
+	return roundi(base * (1.0 - save.perk(kind, "cost")))
+
+
 func sell_value(tw) -> int:
 	return int(tw.spent * Data.SELL_RATE)
 
 
 func sell(tw) -> void:
 	gold += sell_value(tw)
+	stats.of(tw)   # chốt tên và hình lúc bán
 	sfx.play("sell", 0.1, 0.0)
 	tw.slot.tower = null
 	towers.erase(tw)
@@ -468,7 +853,7 @@ func sell(tw) -> void:
 func try_rally(tw, p: Vector2) -> bool:
 	var n := near_path(p)
 	if n.dist > 40.0 or n.pos.distance_to(tw.position) > Data.RALLY_RANGE:
-		fx.text(p, "Chỗ này xa đường hoặc ngoài tầm", Color("#ff9a8a"), 0.4)
+		fx.text(p, Lang.t("Ngoài tầm"), Color("#ff9a8a"), 0.4)
 		sfx.play("denied", 0.1, 0.0)
 		return false
 	tw.rally = n.pos
@@ -482,7 +867,6 @@ func try_rally(tw, p: Vector2) -> bool:
 
 func fire(tw, tg: Array) -> void:
 	var e = tg[0]
-	var dr: Array = tw.stat("dmg")
 	tw.angle = (e.position - tw.position).angle()
 	var dtype: String = tw.def.dtype
 	match tw.kind:
@@ -491,14 +875,14 @@ func fire(tw, tg: Array) -> void:
 			for q in tg:
 				var heavy: bool = tw.branch == 1
 				projectiles.append({"k": "heavy" if heavy else "arrow", "p": tw.position, "lp": q.position, "h0": 1.75, "h1": q.up(),
-					"tgt": q, "spd": 760.0 if heavy else 520.0, "dmg": randi_range(dr[0], dr[1]), "dtype": dtype, "gone": 0.0, "k01": 0.0, "pierce": tw.stat("pierce")})
+					"tgt": q, "spd": 760.0 if heavy else 520.0, "dmg": tw.roll(), "dtype": dtype, "gone": 0.0, "k01": 0.0, "pierce": tw.stat("pierce")})
 		"mage":
 			if tw.branch == 1:
-				_lightning(tw, e, dr)
+				_lightning(tw, e)
 				return
 			sfx.play("mage_cast", 0.06, 0.12, -3.0)
 			projectiles.append({"k": "ice" if tw.branch == 0 else "bolt", "p": tw.position, "lp": e.position, "h0": 1.95, "h1": e.up(),
-				"tgt": e, "spd": 340.0, "dmg": randi_range(dr[0], dr[1]), "dtype": dtype, "gone": 0.0, "k01": 0.0,
+				"tgt": e, "spd": 340.0, "dmg": tw.roll(), "dtype": dtype, "gone": 0.0, "k01": 0.0,
 				"R": tw.stat("splash"), "slow": tw.stat("slow"), "slow_t": tw.stat("slow_t")})
 		"artillery":
 			var gun: bool = tw.branch == 1
@@ -506,33 +890,120 @@ func fire(tw, tg: Array) -> void:
 			var T := 0.42 if gun else 0.95
 			var lead: float = 0.0 if e.is_stopped() else e.speed() * T
 			projectiles.append({"k": "ball" if gun else ("fire" if tw.branch == 0 else "shell"), "s": tw.position, "to": e.path.pos_at(e.d + lead),
-				"t": 0.0, "T": T, "arc": 0.5 if gun else 2.6, "dmg": randi_range(dr[0], dr[1]), "R": tw.stat("splash"), "dtype": dtype,
+				"t": 0.0, "T": T, "arc": 0.5 if gun else 2.6, "dmg": tw.roll(), "R": tw.stat("splash"), "dtype": dtype,
 				"burn": tw.stat("burn"), "stun": tw.stat("stun")})
 			if gun:
 				fx.muzzle(tw.position + Vector2.from_angle(tw.angle) * 26.0, 0.95)
 				shake = maxf(shake, 2.0)
+		"poison":
+			sfx.play("swing", 0.06, 0.12, -5.0)
+			if tw.branch == 0:
+				var T := 0.8
+				var lead: float = 0.0 if e.is_stopped() else e.speed() * (T + 0.6)
+				projectiles.append({"k": "pot", "s": tw.position, "to": e.path.pos_at(e.d + lead), "t": 0.0, "T": T, "arc": 1.9,
+					"R": tw.stat("cloud"), "life": tw.stat("cloud_t"), "dps": tw.venom(), "sec": tw.stat("sec"), "by": tw})
+			else:
+				projectiles.append({"k": "jar", "p": tw.position, "lp": e.position, "h0": 1.2, "h1": e.up(), "tgt": e, "spd": 300.0, "gone": 0.0, "k01": 0.0,
+					"dps": tw.venom(), "sec": tw.stat("sec"), "spread": int(tw.stat("spread", 0)), "by": tw})
+		"drum":
+			_beat(tw, tg)
+
+
+## Một hồi trống: sóng trống làm đau mọi quái trong tầm, Trống Đồng còn làm chậm và làm choáng.
+func _beat(tw, tg: Array) -> void:
+	var big: bool = tw.branch == 1
+	sfx.play("stomp", 0.12, 0.06, -5.0)
+	if big:
+		sfx.play("clash_heavy", 0.3, 0.02, -11.0)
+	fx.drum_wave(tw.position, tw.range_r(), big)
+	var dmg: float = tw.roll()
+	for e in tg:
+		e.hurt(dmg, tw.def.dtype, 0.0, {"cause": "drum", "from": tw.position, "by": tw})
+		if not e.dead and big:
+			e.slow(tw.stat("slow"), tw.stat("slow_t"))
+			if e.deaf_t <= 0.0:
+				e.deaf_t = Data.DRUM_DEAF
+				e.stun(tw.stat("stun"))
+
+
+## Trụ này được trống thúc bắn nhanh hơn bao nhiêu phần. Nhiều trống thì lấy cái mạnh nhất; trống không thúc trống.
+func haste_of(tw) -> float:
+	var best := 0.0
+	if tw.kind == "drum":
+		return best
+	for q in towers:
+		if q.kind == "drum" and q.frozen_t <= 0.0:
+			var r: float = q.range_r()
+			if q.position.distance_squared_to(tw.position) <= r * r:
+				best = maxf(best, q.haste())
+	return best
+
+
+## Trụ hoặc quân đứng ở p được Trống Thúc Quân tăng sức đánh bao nhiêu phần.
+func might_at(p: Vector2) -> float:
+	var best := 0.0
+	for q in towers:
+		if q.kind == "drum" and q.branch == 0 and q.frozen_t <= 0.0:
+			var r: float = q.range_r()
+			if q.position.distance_squared_to(p) <= r * r:
+				best = maxf(best, q.might())
+	return best
+
+
+## Con trúng Cổ Độc gục: độc nhảy sang mấy con gần nhất, yếu dần sau mỗi lần nhảy.
+func _infect(from) -> void:
+	var r2 := Data.SPREAD_R * Data.SPREAD_R
+	var near := []
+	for e in enemies:
+		if not e.dead and e != from and e.d > 0.0 and e.poison_t <= 0.0 and e.position.distance_squared_to(from.position) <= r2:
+			near.append(e)
+	near.sort_custom(func(a, b): return a.position.distance_squared_to(from.position) < b.position.distance_squared_to(from.position))
+	var by = from.poison_by if is_instance_valid(from.poison_by) else null
+	for e in near.slice(0, from.poison_spread):
+		e.poison(from.poison_dps * Data.SPREAD_KEEP, by.stat("sec") if by != null else 4.0, by, from.poison_spread, from.poison_src)
+		fx.infect(from.position, from.up(), e.position, e.up())
+
+
+## Khói độc trên đường: con nào còn đứng trong thì còn trúng độc.
+func _update_clouds(dt: float) -> void:
+	for i in range(clouds.size() - 1, -1, -1):
+		var c: Dictionary = clouds[i]
+		c.t -= dt
+		if c.t <= 0.0:
+			clouds.remove_at(i)
+			continue
+		var r2: float = c.R * c.R
+		var by = c.by if is_instance_valid(c.by) else null
+		for e in enemies:
+			if not e.dead and e.d > 0.0 and e.position.distance_squared_to(c.p) <= r2:
+				e.poison(c.dps, c.sec, by, 0, c.src)
 
 
 ## Sét đánh ngay lập tức rồi lan sang quái đứng gần, mỗi lần nhảy yếu đi.
-func _lightning(tw, first, dr: Array) -> void:
+func _lightning(tw, first) -> void:
 	sfx.play("zap", 0.06, 0.08, -2.0)
-	var dmg := float(randi_range(dr[0], dr[1]))
+	var dmg: float = tw.roll()
 	var from: Vector2 = tw.position
 	var h := 2.15
 	var cur = first
 	var hit := []
+	const CHAIN_R2 := 85.0 * 85.0
 	for i in int(tw.stat("chain")):
 		var out: Array = stage.staff_tip(tw) if i == 0 else [from, h]   # chỉ là chỗ vẽ tia sét
 		fx.lightning(out[0], out[1], cur.position, cur.up())
 		hit.append(cur)
 		from = cur.position
 		h = cur.up()
-		cur.hurt(dmg, "magic", 0.0, {"cause": "shock", "from": from})
+		cur.hurt(dmg, "magic", 0.0, {"cause": "shock", "from": from, "by": tw})
 		dmg *= 0.78
 		var best = null
+		var best_d2 := CHAIN_R2
 		for e in enemies:
-			if not e.dead and not hit.has(e) and e.d > 0.0 and e.position.distance_to(from) < 85.0 and (best == null or e.position.distance_to(from) < best.position.distance_to(from)):
-				best = e
+			if not e.dead and not hit.has(e) and not e.under and e.d > 0.0:
+				var d2: float = e.position.distance_squared_to(from)
+				if d2 < best_d2:
+					best_d2 = d2
+					best = e
 		if best == null:
 			break
 		cur = best
@@ -540,20 +1011,24 @@ func _lightning(tw, first, dr: Array) -> void:
 
 func explode(p: Vector2, q: Dictionary) -> void:
 	var R: float = q.R
+	var R2 := R * R
+	var inner2 := R2 * 0.16
+	var by = q.get("src", q.get("by", q.k))
+	var is_lava: bool = q.k == "lava"
 	for e in enemies:
-		if e.dead or e.flying or (q.k == "lava" and e.def.get("fireproof", false)):
+		if e.dead or e.flying or (is_lava and e.def.get("fireproof", false)):
 			continue
-		var dd: float = p.distance_to(e.position)
-		if dd <= R:
-			e.hurt(q.dmg * (1.0 if dd < R * 0.4 else 0.65), q.dtype, 0.0, {"cause": "blast", "from": p, "heavy": true})
+		var dd2: float = p.distance_squared_to(e.position)
+		if dd2 <= R2:
+			e.hurt(q.dmg * (1.0 if dd2 < inner2 else 0.65), q.dtype, 0.0, {"cause": "blast", "from": p, "heavy": true, "by": by})
 			if not e.dead:
 				if q.get("burn", 0.0) > 0.0:
-					e.burn(q.burn, 4.0)
+					e.burn(q.burn, 4.0, by)
 				if q.get("stun", 0.0) > 0.0:
 					e.stun(q.stun)
-	if q.k == "lava":
+	if is_lava:
 		for u in units:
-			if not u.dead and p.distance_to(u.position) <= R:
+			if not u.dead and p.distance_squared_to(u.position) <= R2:
 				u.hurt(map.erupt.ally, null, {"cause": "blast", "from": p, "heavy": true})
 	var hot: bool = q.k != "shell"
 	fx.explosion(p, R, hot)
@@ -569,6 +1044,7 @@ func cast_ability(id: String, p: Vector2) -> void:
 	if cd[id] > 0.0:
 		return
 	cd[id] = Data.ABIL[id].cd
+	stats.spells += 1
 	sfx.play("meteor_fall" if id == "meteor" else "march", 0.3, 0.02)
 	if id == "meteor":
 		for i in 3:
@@ -590,17 +1066,39 @@ func cast_ability(id: String, p: Vector2) -> void:
 # ---------------------------------------------------------------- vòng lặp
 
 func _process(delta: float) -> void:
+	if phone and Engine.max_fps != pace():
+		Engine.max_fps = pace()
+		_gauge.rest()
+		_ask = 0.0
+		if pace() <= 60:
+			Gfx.ask_rate(0)
+	if phone and pace() > 60:
+		_ask -= delta
+		if _ask <= 0.0:
+			_ask = 2.0   # ra ngoài rồi vào lại là Android quên, nên thỉnh thoảng xin lại
+			Gfx.ask_rate(pace())
 	if loading or view == null or not view.is_ready:
 		return
-	mouse = get_global_mouse_position()
-	mouse_ground = view.to_logic(mouse)
+	if touch and _calm:
+		mouse = Vector2(-9999, -9999)
+	else:
+		mouse = get_global_mouse_position()
+		mouse_ground = view.to_logic(mouse)
+	sfx.play_music(music())
+	_ease(delta)
 	if not notice.is_empty() and not paused:
 		notice.life -= delta
 		if notice.life <= 0.0:
 			notice = {}
-	for sp in speech:
-		sp.life = sp.life - delta
-	speech = speech.filter(func(sp): return sp.life > 0.0 and is_instance_valid(sp.who))
+	if not banner.is_empty() and not paused:
+		banner.life -= delta
+		if banner.life <= 0.0:
+			banner = {}
+	for i in range(speech.size() - 1, -1, -1):
+		var sp = speech[i]
+		sp.life -= delta
+		if sp.life <= 0.0 or not is_instance_valid(sp.who):
+			speech.remove_at(i)
 	var hb = hovered_button(mouse)
 	var key = null if hb == null else hb.p
 	if key != _hover_key:
@@ -609,7 +1107,10 @@ func _process(delta: float) -> void:
 			sfx.play("hover", 0.03, 0.0, -4.0)
 	var dt := minf(delta, 0.05)
 	var sim := 0.0
-	if screen == "play" and not paused and not over and not win:
+	if screen == "play" and not paused and _ready_t > 0.0:
+		_ready_t -= delta
+		notice = {"text": Lang.t("Đánh tiếp sau %d giây") % ceili(_ready_t), "life": 1.0} if _ready_t > 0.0 else {}
+	elif screen == "play" and not paused and not over and not win:
 		for i in speed:
 			step(dt)
 		sim = dt * speed
@@ -620,6 +1121,11 @@ func _process(delta: float) -> void:
 	view.shake = shake if save.shake and not paused else 0.0
 	view.drift = screen != "play"
 	stage.sync(sim)
+	guide.update()
+	_feat_t -= delta
+	if _feat_t <= 0.0:
+		_feat_t = 0.5
+		toast.push(Feats.sweep(save))
 	if (over or win) and screen == "play":
 		var before := _end_t
 		_end_t += delta
@@ -633,7 +1139,7 @@ func stars() -> int:
 
 ## Phải giữ được ít nhất bao nhiêu mạng để có n sao.
 func star_lives(n: int) -> int:
-	return ceili(map.lives * (0.9 if n == 3 else 0.5))
+	return Feats.star_lives(map.lives, n)
 
 
 func step(dt: float) -> void:
@@ -644,11 +1150,18 @@ func step(dt: float) -> void:
 
 	while not spawn_queue.is_empty() and spawn_queue[0].t <= t:
 		var s: Dictionary = spawn_queue.pop_front()
-		spawn_enemy(s.type, s.wave, s.path)
+		var e = spawn_enemy(s.type, s.wave, s.path)
+		if s.get("elite", false):
+			e.promote()
+			if s.wave == Waves.ELITE_FROM:
+				notice = {"text": Lang.t("Tinh nhuệ tới, đồng bọn quanh nó chạy nhanh hơn"), "life": 4.0}
+				sfx.play("horn", 0.5, 0.0)
 	for q in _summoned:
 		var e = spawn_enemy(q.kind, wave - 1, q.path)
 		e.d = q.d
 		e.gold = 1
+		e.off = q.get("off", e.off)
+		e.raised = q.get("raised", false)
 		e._place()
 		fx.smoke(e.position, 0.9)
 	_summoned.clear()
@@ -664,41 +1177,46 @@ func step(dt: float) -> void:
 			start_wave()
 
 	_volcano(dt)
+	Rage.update_pools(self, dt)
 	for e in enemies:
 		if not e.dead:
 			e.update(dt)
-	var keep := []
-	for e in enemies:
-		if e.dead:
-			e.queue_free()
-		else:
-			keep.append(e)
-	enemies = keep
+	for i in range(enemies.size() - 1, -1, -1):
+		if enemies[i].dead:
+			enemies[i].queue_free()
+			enemies.remove_at(i)
 
 	for u in units:
 		u.update(dt)
-	keep = []
-	for u in units:
+	for i in range(units.size() - 1, -1, -1):
+		var u = units[i]
 		if u.kind == "reinf" and u.dead:
 			u.queue_free()
-		else:
-			keep.append(u)
-	units = keep
+			units.remove_at(i)
 
 	for tw in towers:
+		var shots := projectiles.size()
 		tw.update(dt)
+		stats.sign_shots(projectiles, shots, tw)
 	_update_projectiles(dt)
+	_update_clouds(dt)
 	fx.update(dt)
 
 	if countdown == -3.0 and spawn_queue.is_empty() and enemies.is_empty() and _summoned.is_empty() and lives > 0 and not win:
 		win = true
+		save.drop_battle()
 		sfx.play("win", 1.0, 0.0)
 		gained = save.add_stars(level, stars())
+		if mode == "hard":
+			gained += save.win_hard(level)
+		Feats.won(self)
+		_feat_t = 0.0
 
 
 func _update_projectiles(dt: float) -> void:
-	var keep := []
-	for p in projectiles:
+	var i := 0
+	while i < projectiles.size():
+		var p: Dictionary = projectiles[i]
 		var done := false
 		if p.has("tgt"):
 			var e = p.tgt
@@ -726,26 +1244,40 @@ func _update_projectiles(dt: float) -> void:
 				done = true
 				if p.k == "rain":
 					_rain_hit(p)
+				elif p.k == "rock" or p.k == "venom":
+					Rage.land(self, p)
+				elif p.k == "pot":
+					clouds.append({"p": p.to, "R": p.R, "t": p.life, "T": p.life, "dps": p.dps, "sec": p.sec, "by": p.by, "src": p.get("src")})
+					fx.poison_splash(p.to, 0.1, 1.6)
+					sfx.play("poof", 0.1, 0.1, -4.0)
 				else:
 					explode(p.to, p)
 		if done:
 			stage.drop(p)
+			projectiles.remove_at(i)
 		else:
-			keep.append(p)
-	projectiles = keep
+			i += 1
 
 
 func _hit(p: Dictionary, e) -> void:
+	var src = p.get("src", p.get("by"))
 	if p.k == "ice":
 		sfx.play("ice", 0.06, 0.1, -4.0)
 		fx.ring(p.lp, p.R, Color("#bfeaff"), 0.35)
 		fx.burst(p.lp, Color("#dff6ff"), 12, 90.0, p.h1)
+		var r2: float = p.R * p.R
 		for q in enemies:
-			if not q.dead and q.position.distance_to(p.lp) < p.R:
+			if not q.dead and q.position.distance_squared_to(p.lp) < r2:
 				q.slow(p.slow, p.slow_t)
-				q.hurt(p.dmg if q == e else p.dmg * 0.4, "magic", 0.0, {"cause": "ice", "from": p.p})
+				q.hurt(p.dmg if q == e else p.dmg * 0.4, "magic", 0.0, {"cause": "ice", "from": p.p, "by": src})
 		return
-	var how := {"cause": "magic" if p.k == "bolt" else "arrow", "from": p.p, "heavy": p.k == "heavy"}
+	if p.k == "jar":
+		sfx.play("poof", 0.08, 0.12, -7.0)
+		fx.poison_splash(p.lp, p.h1, 1.0)
+		if alive(e):
+			e.poison(p.dps, p.sec, p.by if is_instance_valid(p.by) else null, p.spread, src)
+		return
+	var how := {"cause": "magic" if p.k == "bolt" else "arrow", "from": p.p, "heavy": p.k == "heavy", "by": src}
 	if alive(e):
 		var by = p.get("by")
 		if by != null and is_instance_valid(by):
@@ -762,8 +1294,9 @@ func _hit(p: Dictionary, e) -> void:
 		fx.burst(p.lp, Color("#8fdcff"), 10, 80.0, p.h1)
 	elif p.k == "heavy":
 		fx.burst(p.lp, Color("#fff0c0"), 6, 90.0, p.h1)
+		const HEAVY_R2 := 34.0 * 34.0
 		for q in enemies:
-			if not q.dead and q != e and q.position.distance_to(p.lp) < 34.0:
+			if not q.dead and q != e and q.position.distance_squared_to(p.lp) < HEAVY_R2:
 				q.hurt(p.dmg * 0.5, p.dtype, p.pierce, how)
 
 
@@ -771,11 +1304,13 @@ func _hit(p: Dictionary, e) -> void:
 func _jump(p: Dictionary, from) -> void:
 	var hit: Array = p.get("hit", []) + [from]
 	var best = null
+	var best_d2 := 95.0 * 95.0
 	for e in enemies:
-		if e.dead or e.d < 0.0 or hit.has(e):
+		if e.dead or e.under or e.d < 0.0 or hit.has(e):
 			continue
-		var dd: float = e.position.distance_to(from.position)
-		if dd < 95.0 and (best == null or dd < best.position.distance_to(from.position)):
+		var dd2: float = e.position.distance_squared_to(from.position)
+		if dd2 < best_d2:
+			best_d2 = dd2
 			best = e
 	if best != null:
 		projectiles.append({"k": "bolt", "p": from.position, "lp": best.position, "h0": from.up(), "h1": best.up(), "tgt": best, "spd": 420.0,
@@ -786,8 +1321,9 @@ func _jump(p: Dictionary, from) -> void:
 func _rain_hit(p: Dictionary) -> void:
 	fx.dust(p.to, 2, 5.0)
 	sfx.play("arrow", 0.07, 0.15, -8.0)
+	var r2: float = p.R * p.R
 	for e in enemies:
-		if not e.dead and e.d > 0.0 and e.position.distance_to(p.to) <= p.R:
+		if not e.dead and e.d > 0.0 and e.position.distance_squared_to(p.to) <= r2:
 			if is_instance_valid(p.by):
 				p.by.strike(e, p.dmg, p.dtype, p.pierce, {"cause": "arrow"})
 			else:
@@ -807,8 +1343,28 @@ func meteor_at(p: Dictionary) -> Vector3:
 
 # ---------------------------------------------------------------- điều khiển
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		touch = true
+	elif event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION:
+		touch = false
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11 and not loading:
+		set_full(not save.full)
+		save.store()
+		if menus.page == "settings":
+			menus._settings()
+		elif menus.page == "graphics":
+			menus._graphics()
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	# Esc ở các bảng con (cài đặt, hỏi lại, sổ tay...) là lùi một bước, không phải chơi tiếp
+	if not loading and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and menus.back():
+		return
 	if screen != "play" or loading or over or win:
+		return
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		_pinch(event)
 		return
 	if event is InputEventMouseButton:
 		var at: Vector2 = get_global_mouse_position()
@@ -823,8 +1379,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					menu = {}
 			MOUSE_BUTTON_LEFT:
 				if event.pressed:
-					_press = at
+					_press = at if _fingers.size() < 2 else Vector2.INF
 					_dragging = false
+					_calm = false
 				else:
 					if not _dragging and _press != Vector2.INF:
 						click(at)
@@ -838,11 +1395,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE:
-				toggle_pause()
+				if not paused or menus.page == "pause":
+					toggle_pause()
 			KEY_M:
-				save.music_vol = 0.0 if save.music_vol > 0.0 else 0.7
-				save.store()
-				sfx.set_volumes(save.sfx_vol, save.music_vol)
+				toggle_sound()
 			KEY_ESCAPE:
 				if menu.is_empty() and ability == "" and hero_sel == null and rally_tower == null:
 					toggle_pause()
@@ -859,11 +1415,36 @@ func _unhandled_input(event: InputEvent) -> void:
 					start_wave()
 
 
+## Hai ngón chụm hoặc xoè thì thu phóng quanh chỗ đang chạm, cùng kéo thì dời bản đồ.
+func _pinch(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if event.index == 0:
+				_fingers.clear()
+			_fingers[event.index] = event.position
+		else:
+			_fingers.erase(event.index)
+		if _fingers.size() == 2:
+			_press = Vector2.INF
+			_dragging = false
+			_calm = true
+			menu = {}
+	elif _fingers.size() == 2 and _fingers.has(event.index):
+		var old: Array = _fingers.values()
+		_fingers[event.index] = event.position
+		var new: Array = _fingers.values()
+		var wide := maxf(20.0, old[0].distance_to(old[1]))
+		view.pinch(new[0].distance_to(new[1]) / wide, view.to_logic((new[0] + new[1]) / 2.0 - pad))
+		view.drag(event.relative / 2.0)
+
+
 func toggle_pause() -> void:
 	if over or win:
 		return
 	paused = not paused
 	cancel_modes()
+	if paused:
+		keep()
 	menus.show_screen("pause" if paused else "play")
 
 
@@ -877,7 +1458,10 @@ func cancel_modes() -> void:
 ## Tâm vòng nút: bám theo tháp nhưng luôn chừa đủ chỗ cho mọi nút trong khung hình.
 func menu_center() -> Vector2:
 	var c: Vector2 = scr(menu.p, 0.45)
-	return Vector2(clampf(c.x, 96.0, Data.W - 96.0), clampf(c.y, 132.0, Data.H - 104.0))
+	var x := clampf(c.x, edge.position.x + 96.0 * ui, edge.end.x - 96.0 * ui)
+	if menu.kind == "build":
+		return Vector2(x, clampf(c.y, 144.0 * ui, Data.H - 110.0 * ui))
+	return Vector2(x, clampf(c.y, 132.0 * ui, Data.H - 104.0 * ui))
 
 
 func menu_buttons() -> Array:
@@ -886,44 +1470,66 @@ func menu_buttons() -> Array:
 	var c := menu_center()
 	var B := []
 	if menu.kind == "build":
-		var offs := [Vector2(-50, -44), Vector2(50, -44), Vector2(-50, 48), Vector2(50, 48)]
-		var kinds := ["archer", "barracks", "mage", "artillery"]
+		# sáu nút quanh ô đất: hai cột bốn trụ đầu, trống ở trên, lò độc ở dưới
+		var offs := [Vector2(-62, -33), Vector2(62, -33), Vector2(-62, 41), Vector2(62, 41), Vector2(0, -68), Vector2(0, 74)]
+		var kinds: Array = Levels.ALL_TOWERS
 		var slot: Dictionary = menu.slot
-		for i in 4:
+		for i in kinds.size():
 			var k: String = kinds[i]
 			var d: Dictionary = Data.TOWERS[k]
-			var cost: int = d.cost[0]
+			var cost := price(k, d.cost[0])
 			var allowed: bool = map.towers.has(k)
-			B.append({"p": c + offs[i], "icon": k, "look": 0, "cost": cost, "ok": gold >= cost and allowed, "banned": not allowed,
-				"title": d.name, "info": d.desc if allowed else "Màn này không dùng được", "act": build.bind(slot, k)})
+			B.append({"p": c + offs[i] * ui, "icon": k, "look": 0, "cost": cost, "ok": gold >= cost and allowed, "banned": not allowed,
+				"title": Lang.t(d.name), "info": Lang.t(d.desc), "lock": "" if allowed else lock_text(k), "act": build.bind(slot, k)})
 	else:
 		var tw = menu.tw
 		if tw.branch >= 0:
 			pass
 		elif tw.level < 2:
-			var cost: int = tw.def.cost[tw.level + 1]
-			B.append({"p": c + Vector2(0, -66), "icon": "up", "cost": cost, "ok": gold >= cost,
-				"title": "Nâng lên cấp %d" % (tw.level + 2), "info": _gain_text(tw), "act": upgrade.bind(tw)})
+			var cost := price(tw.kind, tw.def.cost[tw.level + 1])
+			B.append({"p": c + Vector2(0, -66) * ui, "icon": "up", "cost": cost, "ok": gold >= cost,
+				"title": Lang.t("Nâng cấp %d") % (tw.level + 2), "info": _gain_text(tw), "act": upgrade.bind(tw)})
 		else:
 			for i in 2:
 				var b: Dictionary = tw.def.branch[i]
-				B.append({"p": c + Vector2(-46 if i == 0 else 46, -56), "icon": tw.kind, "look": 3 + i, "cost": b.cost, "ok": gold >= b.cost,
-					"title": b.name, "info": b.desc, "act": upgrade.bind(tw, i)})
+				var cost := price(tw.kind, b.cost)
+				B.append({"p": c + Vector2(-46 if i == 0 else 46, -56) * ui, "icon": tw.kind, "look": 3 + i, "cost": cost, "ok": gold >= cost,
+					"title": Lang.t(b.name), "info": Lang.t(b.desc), "act": upgrade.bind(tw, i)})
 		var v := sell_value(tw)
-		B.append({"p": c + Vector2(0, 62), "icon": "sell", "cost": v, "ok": true,
-			"title": "Bán tháp", "info": "Nhận lại %d vàng" % v, "act": sell.bind(tw)})
+		B.append({"p": c + Vector2(0, 62) * ui, "icon": "sell", "cost": v, "ok": true,
+			"title": Lang.t("Bán"), "info": Lang.t("+%d vàng") % v, "act": sell.bind(tw)})
 		if tw.kind == "barracks":
-			B.append({"p": c + Vector2(-66, 14), "icon": "rally", "cost": -1, "ok": true,
-				"title": "Dời lính", "info": "Chọn chỗ đứng mới trên đường", "act": _begin_rally.bind(tw)})
+			B.append({"p": c + Vector2(-66, 14) * ui, "icon": "rally", "cost": -1, "ok": true,
+				"title": Lang.t("Dời lính"), "info": Lang.t("Chọn chỗ đứng mới"), "act": _begin_rally.bind(tw)})
+		elif tw.kind != "drum":
+			B.append({"p": c + Vector2(-66, 14) * ui, "icon": "aim", "aim": Tower.AIMS[tw.aim][0], "cost": -1, "ok": true, "keep": true,
+				"title": Lang.t("Ưu tiên %s") % Lang.t(Tower.AIMS[tw.aim][1]), "info": Lang.t("Đổi sang %s") % Lang.t(Tower.AIMS[tw.next_aim()][1]), "act": _turn_aim.bind(tw)})
 	return B
+
+
+## Vì sao tháp này đang khoá: chưa chơi tới màn mở nó, hay riêng màn này không cho dùng.
+func lock_text(kind: String) -> String:
+	return Lang.t("Bị khóa ở màn này") if save.tower_open(kind) else Lang.t("Chưa mở khóa")
 
 
 func _gain_text(tw) -> String:
 	var L: int = tw.level
 	var d: Dictionary = tw.def
+	if tw.kind == "drum":
+		return Lang.t("Tốc độ bắn +%d%% → +%d%%") % [roundi(d.haste[L] * tw.boost * 100), roundi(d.haste[L + 1] * tw.boost * 100)]
+	if tw.kind == "poison":
+		return Lang.t("Độc %d → %d mỗi giây") % [roundi(d.dps[L] * tw.boost), roundi(d.dps[L + 1] * tw.boost)]
+	var dm: Array = (d.dmg[L] + d.dmg[L + 1]).map(func(x): return roundi(x * tw.boost))
 	if tw.kind == "barracks":
-		return "Máu %d → %d, đòn %d–%d → %d–%d" % [d.hp[L], d.hp[L + 1], d.dmg[L][0], d.dmg[L][1], d.dmg[L + 1][0], d.dmg[L + 1][1]]
-	return "Sát thương %d–%d → %d–%d" % [d.dmg[L][0], d.dmg[L][1], d.dmg[L + 1][0], d.dmg[L + 1][1]]
+		var more: float = 1.0 + save.perk("barracks", "hp")
+		return Lang.t("Máu %d → %d, sát thương %d-%d → %d-%d") % ([roundi(d.hp[L] * more), roundi(d.hp[L + 1] * more)] + dm)
+	return Lang.t("Sát thương %d-%d → %d-%d") % dm
+
+
+## Đổi kiểu ưu tiên bắn của tháp.
+func _turn_aim(tw) -> void:
+	tw.aim = tw.next_aim()
+	sfx.play("select")
 
 
 func _begin_rally(tw) -> void:
@@ -932,10 +1538,19 @@ func _begin_rally(tw) -> void:
 
 
 func hovered_button(p: Vector2):
-	for b in menu_buttons():
-		if p.distance_to(b.p) <= 24.0:
-			return b
-	return null
+	var best = null
+	for b in menu_buttons():   # ngón tay to hơn con trỏ: chạm gần là được, lấy nút gần nhất
+		if p.distance_to(b.p) <= (maxf(33.0, 27.0 * ui) if touch else 24.0) and (best == null or p.distance_to(b.p) < p.distance_to(best.p)):
+			best = b
+	return best
+
+
+## Chạm ngón tay thì không rê trước để xem được, nên chạm lần đầu chỉ hiện thông tin. Trả về true nếu mới là lần đầu.
+func _first_tap(at: Vector2, was: Vector2) -> bool:
+	if touch and at.distance_to(was) > 12.0:
+		_armed = at
+		return true
+	return false
 
 
 ## Nút gọi đợt: mỗi cửa vào có quái một nút, nằm ngay đầu đường.
@@ -945,20 +1560,29 @@ func wave_buttons() -> Array:
 	var out := []
 	for i in Waves.entries(map, wave, paths.size(), detour(wave)):
 		var c := scr(paths[i].pos_at(0.0), 0.5)
-		out.append(Vector2(clampf(c.x, 34.0, Data.W - 34.0), clampf(c.y, 84.0, Data.H - 120.0)))
+		out.append(Vector2(clampf(c.x, 34.0 * ui, Data.W - 34.0 * ui), clampf(c.y, 84.0 * ui, Data.H - 120.0 * ui)))
+	if not menu.is_empty():   # vòng nút tháp đang mở đè lên thì nhường chỗ cho nó
+		var near := menu_buttons()
+		out = out.filter(func(w): return near.all(func(b): return w.distance_to(b.p) > 50.0 * ui))
 	return out
+
+
+## Ngón tay hay con trỏ ở s có trúng nút gọi đợt w không.
+func on_wave(s: Vector2, w: Vector2) -> bool:
+	return s.distance_to(w) <= (maxf(36.0, 28.0 * ui) if touch else 26.0)
 
 
 ## Hàng nút góc trái dưới, trái sang phải trùng với phím 1–6: mỗi tướng một nút chân dung và một nút chiêu, rồi hai phép chung.
 func action_buttons() -> Array:
 	var out := []
 	var x := 40.0
+	var y := 594.0
 	for h in heroes:
-		out.append({"id": "hero", "h": h, "p": Vector2(x, 594)})
-		out.append({"id": "skill", "h": h, "p": Vector2(x + 58, 594)})
+		out.append({"id": "hero", "h": h, "p": low(Vector2(x, y))})
+		out.append({"id": "skill", "h": h, "p": low(Vector2(x + 58, y))})
 		x += 126.0
 	for id in ["meteor", "reinf"]:
-		out.append({"id": id, "h": null, "p": Vector2(x, 594)})
+		out.append({"id": id, "h": null, "p": low(Vector2(x, y))})
 		x += 58.0
 	return out
 
@@ -991,6 +1615,20 @@ func press_action(b: Dictionary) -> void:
 		sfx.play("select")
 
 
+## Con quái dưới con trỏ, null nếu không có (s: điểm trên khung giao diện).
+func foe_at(s: Vector2):
+	var best = null
+	var bd := INF
+	for e in enemies:
+		if e.dead or e.under or e.d < 0.0:
+			continue
+		var dd := s.distance_to(scr(e.position, e.up()))
+		if dd < maxf((24.0 if touch else 16.0) * ui, (e.r + 6.0) * px_at(e.position)) and dd < bd:
+			bd = dd
+			best = e
+	return best
+
+
 ## Tháp hoặc ô đất dưới con trỏ (s: điểm trên khung giao diện).
 func slot_at(s: Vector2):
 	var best = null
@@ -1007,33 +1645,59 @@ func slot_at(s: Vector2):
 	return best
 
 
+## Nút loa trong trận và phím M.
+func toggle_sound() -> void:
+	save.mute = not save.mute
+	save.store()
+	sfx.set_mute(save.mute)
+	if not save.mute:
+		sfx.play("select")
+
+
 func click(s: Vector2) -> void:
 	if loading or over or win:
 		return
-	if s.distance_to(Data.BTN_SPEED) <= 22.0:
+	var was := _armed
+	_armed = Vector2.INF
+	var near := (24.0 if touch else 22.0) * ui
+	if s.distance_to(spot(Data.BTN_SOUND)) <= near:
+		toggle_sound()
+		return
+	if s.distance_to(spot(Data.BTN_SPEED)) <= near:
 		speed = 2 if speed == 1 else 1
 		sfx.play("select")
 		return
-	if s.distance_to(Data.BTN_PAUSE) <= 22.0:
+	if s.distance_to(spot(Data.BTN_PAUSE)) <= near:
 		toggle_pause()
 		return
 	if paused:
 		return
+	if guide.active() and guide.skip_rect().has_point(s):
+		sfx.play("select")
+		guide.finish()
+		return
 	if not menu.is_empty():
 		var b = hovered_button(s)
 		if b != null:
+			if not b.get("keep", false) and b.icon != "rally" and _first_tap(b.p, was):
+				return
 			if b.ok:
-				menu = {}
+				_calm = not b.get("keep", false)
+				if not b.get("keep", false):
+					menu = {}
 				b.act.call()
 			else:
 				sfx.play("denied", 0.15, 0.0)
 			return
 	for b in action_buttons():
-		if s.distance_to(b.p) <= 27.0:
+		if s.distance_to(b.p) <= (29.0 if touch else 27.0) * ui:
 			press_action(b)
 			return
 	for w in wave_buttons():
-		if s.distance_to(w) <= 26.0:
+		if on_wave(s, w):
+			if _first_tap(w, was):
+				return
+			_calm = true
 			start_wave()
 			return
 	var p: Vector2 = view.to_logic(s)
@@ -1046,6 +1710,13 @@ func click(s: Vector2) -> void:
 			try_rally(rally_tower, p)
 		rally_tower = null
 		return
+	if hero_sel != null and not hero_sel.dead:
+		var e = foe_at(s)
+		# bấm lại chính tướng đang chọn thì vẫn là bỏ chọn, dù quái đang vây sát
+		if e != null and s.distance_to(scr(e.position, e.up())) <= s.distance_to(scr(hero_sel.position, 0.45)):
+			if hero_sel.order_focus(e):
+				hero_sel = null
+			return
 	for h in heroes:
 		if not h.dead and s.distance_to(scr(h.position, 0.45)) < 26.0 * px_at(h.position):
 			select_hero(h)
