@@ -13,6 +13,12 @@ const HERO_DOWN := 20.0
 ## Tướng chỉ hồi máu khi đã yên thân từng này giây.
 const HERO_REST := 4.0
 const HERO_REGEN := 6.0
+## Mấy giây một lần ngó lại xem có con nào đáng chặn hơn không.
+const LOOK := 0.2
+## Đánh xong đứng thủ thêm chừng này giây rồi mới quay về, khỏi chạy tới chạy lui.
+const STAY := 0.6
+## Người cùng phe đứng cách nhau ít nhất chừng này khi đánh.
+const ELBOW := 13.0
 
 var game
 var kind := "soldier"
@@ -22,7 +28,6 @@ var home := Vector2.ZERO
 var hp := 50.0
 var max_hp := 50.0
 var dmg: Array = [2, 4]
-var boost := 1.0   # hệ số sát thương của lính nhờ nâng trụ
 var armor := 0.0
 var spd := 80.0
 var reach_range := 65.0
@@ -71,6 +76,8 @@ var _plan_t := 0.0
 ## Chiêu đã sẵn sàng mà còn chờ quái tụ lại được mấy giây.
 var _itch := 0.0
 var _think_t := 0.0
+var _look_t := 0.0
+var _stay_t := 0.0
 ## Quái còn phải lướt qua trong chiêu Lướt Bóng.
 var _dash: Array = []
 var _dash_t := 0.0
@@ -131,7 +138,6 @@ func setup_reinf(g, p: Vector2) -> void:
 func apply_level() -> void:
 	max_hp = tower.stat("hp")
 	dmg = tower.stat("dmg")
-	boost = tower.boost
 	armor = tower.stat("armor")
 	if not dead:
 		hp = max_hp
@@ -191,7 +197,7 @@ func strike(e, amount: float, dtype: String, pierce := 0.0, how := {}) -> void:
 
 ## Sát thương một đòn thường, đã tính chí mạng.
 func _roll(at: Vector2) -> float:
-	var x: float = randi_range(dmg[0], dmg[1]) * boost * (1.0 + game.might_at(position))
+	var x: float = randi_range(dmg[0], dmg[1]) * (1.0 + game.might_at(position))
 	if crit > 0.0 and randf() < crit:
 		x *= crit_x
 		game.fx.text(at, Lang.t("Chí mạng!"), Color("#ffb35a"), 1.3)
@@ -350,7 +356,13 @@ func _hit_sound(e, lag: float) -> void:
 
 
 func update_home() -> void:
-	home = tower.rally + Data.SOLDIER_OFF[idx]
+	# trại khác đã cắm cờ sát bên thì đứng xoay lệch đi, vòng ngoài hơn, để không ai đứng chồng lên ai
+	var near := 0
+	for q in game.towers:
+		if q != tower and q.kind == "barracks" and q.rally.distance_to(tower.rally) < 24.0:
+			near += 1
+	home = tower.rally + Data.SOLDIER_OFF[idx].rotated(near * PI / 3.0) * (1.0 + near / 2 * 0.8)
+	_stay_t = 0.0
 
 
 func order_move(p: Vector2) -> void:
@@ -412,6 +424,9 @@ func _chase(dt: float) -> void:
 func _walk(dt: float) -> bool:
 	while not _route.is_empty():
 		var gap := position.distance_to(_route[0])
+		if gap < 9.0 and _route.size() > 1:   # gần tới là hướng sang điểm kế, cho khỏi gãy khúc
+			_route.pop_front()
+			continue
 		if not move_to(_route[0], dt):
 			return false
 		_route.pop_front()
@@ -565,6 +580,68 @@ func move_to(p: Vector2, dt: float) -> bool:
 	return s >= dist
 
 
+## Con đáng đánh nhất quanh chỗ đứng. Con chưa ai chặn được chọn trước; free: chỉ xét những con đó.
+func _pick(free := false):
+	var best = null
+	var bs := INF
+	for e in game.enemies:
+		if e.dead or e.flying or e.under or e.d < 0.0:
+			continue
+		var taken: bool = e.blocker != null and e.blocker != self
+		if free and (taken or e.blocker == self):
+			continue
+		var far: float = e.position.distance_to(home)
+		if far > reach_range:
+			continue
+		var sc: float = far * 0.4 + e.position.distance_to(position) * 0.6 + (150.0 if taken else 0.0)
+		if sc < bs:
+			bs = sc
+			best = e
+	return best
+
+
+## Chỗ đón đầu con quái đang đi, thay vì chạy tới chỗ nó vừa đứng.
+func _meet(e) -> Vector2:
+	if e.stopped or e.is_stopped():
+		return e.position
+	var at: Vector2 = e.position
+	for k in 2:
+		var sec := minf(position.distance_to(at) / spd, 1.5)
+		at = e.position + e.path.pos_at(minf(e.d + e.speed() * sec, e.path.total)) - e.path.pos_at(e.d)
+	return at
+
+
+## Tới gần con đang nhắm. Tướng ở xa thì đi theo đường, không băng qua ruộng.
+func _close_in(e, reach: float, dt: float) -> void:
+	var gap := position.distance_to(e.position)
+	if gap < reach + 22.0:
+		_route.clear()
+		move_to(e.position + (position - e.position).normalized() * reach * 0.9, dt)
+	elif kind != "hero":
+		move_to(_meet(e), dt)
+	else:
+		_plan_t -= dt
+		if _plan_t <= 0.0 or _route.is_empty():
+			_plan_t = 0.3
+			_route = game.road.route(position, game.road.snap(_meet(e)))
+		while _route.size() > 1 and position.distance_to(_route[0]) < 9.0:
+			_route.pop_front()
+		if move_to(_route[0], dt):
+			_route.pop_front()
+
+
+## Đang đánh mà có người cùng phe đứng sát quá thì bước vòng quanh con quái cho thoáng.
+func _give_room(e, dt: float) -> void:
+	var side := 0.0
+	for u in game.units:
+		if u != self and not u.dead and u.position.distance_squared_to(position) < ELBOW * ELBOW:
+			var turn: float = (u.position - e.position).angle_to(position - e.position)
+			side += signf(turn) if absf(turn) > 0.02 else (1.0 if u.get_instance_id() < get_instance_id() else -1.0)
+	if side != 0.0:
+		var arm: Vector2 = position - e.position
+		position = e.position + arm.rotated(signf(side) * minf(36.0 * dt / maxf(arm.length(), 6.0), 0.2))
+
+
 func update(dt: float) -> void:
 	stun_t -= dt
 	guard_t -= dt
@@ -631,32 +708,31 @@ func update(dt: float) -> void:
 		release()
 	if kind == "hero":
 		_gather()
+	_look_t -= dt
+	if _look_t <= 0.0:
+		_look_t = LOOK
+		# chỉ đang đánh phụ người khác: có con chưa ai chặn đi vào tầm thì bỏ sang chặn nó
+		if target != null and target != focus and target.blocker != null and target.blocker != self:
+			var loose = _pick(true)
+			if loose != null:
+				target = loose
+				_route.clear()
 	if target == null:
-		var best = null
-		var bs := INF
-		for e in game.enemies:
-			if e.dead or e.flying or e.under or e.d < 0.0:
-				continue
-			var dd: float = e.position.distance_to(home)
-			if dd > reach_range:
-				continue
-			var sc := dd + (150.0 if e.blocker != null and e.blocker != self else 0.0)
-			if sc < bs:
-				bs = sc
-				best = e
-		target = best
-		mob.erase(best)
+		target = _pick()
+		if target != null:
+			mob.erase(target)
+			_route.clear()
 	if target != null:
-		_route.clear()
+		_stay_t = STAY
 		var e = target
 		if e.blocker == null:
 			e.blocker = self
 		var reach: float = (e.r + r) * 0.8 + 2.0
 		var dd := position.distance_to(e.position)
 		if dd > reach:
-			var dir: Vector2 = (position - e.position).normalized()
-			move_to(e.position + dir * reach * 0.9, dt)
+			_close_in(e, reach, dt)
 		else:
+			_give_room(e, dt)
 			atk_cd -= dt * (1.0 + game.horn())
 			if atk_cd <= 0.0:
 				atk_cd = rate
@@ -675,7 +751,9 @@ func update(dt: float) -> void:
 						if q != e:
 							strike(q, x * val("cleave") / 100.0, "phys", 0.0, how)
 	else:
-		_return(dt)
+		_stay_t -= dt
+		if _stay_t <= 0.0:
+			_return(dt)
 		if kind != "hero":
 			hp = minf(max_hp, hp + 4.0 * dt)
 		elif calm > HERO_REST:

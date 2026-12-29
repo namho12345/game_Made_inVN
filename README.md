@@ -32,8 +32,8 @@ Trên màn cảm ứng: chạm một lần vào nút trụ, nút nâng cấp ho�
 
 Lần đầu vào màn 1 có hướng dẫn từng bước; muốn xem lại thì bật trong Cài đặt rồi chơi ván mới. Chuyển sang cửa sổ khác thì ván tự tạm dừng.
 
-## Chọn nhà, chọn chiêu trước trận
-Bấm vào một màn thì hiện trang chuẩn bị: hàng trên là các loại quái của màn đó, số con và chỗ khó của từng loại (bay, giáp dày, kháng phép, chui đất...); bên dưới chọn **tối đa 5 nhà** và **3 chiêu** mang vào trận. Mỗi thẻ nhà có hình những con quái của màn mà nhà đó trị tốt. Nút **Lấy bộ gợi ý** chọn giùm; game nhớ bộ đã chọn của từng màn. Thua thì bấm **Chọn lại nhà, chiêu** để đổi.
+## Chọn tướng, nhà, chiêu trước trận
+Bấm vào một màn thì hiện trang chuẩn bị: hàng trên là các loại quái của màn đó, số con và chỗ khó của từng loại (bay, giáp dày, kháng phép, chui đất...); bên dưới chọn **tối đa 5 nhà** và **3 chiêu** mang vào trận, hàng dưới cùng chọn **2 tướng**. Mỗi thẻ nhà có hình những con quái của màn mà nhà đó trị tốt. Nút **Lấy bộ gợi ý** chọn giùm; game nhớ bộ đã chọn của từng màn. Bấm **Chơi lại** khi thua, hoặc **Chơi lại từ đầu** ở bảng tạm dừng, cũng qua trang này để đổi; ván đang đánh vẫn được giữ cho tới khi bấm **Vào trận**.
 
 | Chiêu | Mở từ | Tác dụng |
 |---|---|---|
@@ -46,10 +46,10 @@ Bấm vào một màn thì hiện trang chuẩn bị: hàng trên là các loạ
 ## Tướng và chiêu
 Mỗi ván mang **2 tướng**. Mỗi tướng có 1 chiêu chủ động (tướng tự ra chiêu khi quái tụ đông, vòng quanh chân dung là thời gian hồi) và 2 chiêu bị động, mỗi chiêu 5 bậc.
 
-- **Nâng chiêu sau khi thắng màn**: mỗi sao mới giành được là **1 điểm nâng cấp**; thắng mức Khó và vài thành tựu cũng cho điểm. Tiêu điểm ở trang **Tướng** hoặc trang **Trụ** (hai trang dùng chung điểm); nâng xong giữ mãi cho các ván sau.
-- Lên bậc N tốn N điểm. Cả game có 170 điểm (120 từ sao, 40 từ mức Khó, 10 từ thành tựu), một tướng nâng hết cần 44 điểm, một loại trụ cần 45, nên phải chọn. Bấm **Đặt lại** để lấy lại toàn bộ điểm, không mất gì.
+- **Nâng chiêu sau khi thắng màn**: mỗi sao mới giành được là **1 điểm nâng cấp**; thắng mức Khó và vài thành tựu cũng cho điểm. Tiêu điểm ở trang **Tướng**; nâng xong giữ mãi cho các ván sau.
+- Lên bậc N tốn N điểm. Cả game có 170 điểm (120 từ sao, 40 từ mức Khó, 10 từ thành tựu), một tướng nâng hết cần 44 điểm, nên phải chọn. Bấm **Đặt lại** để lấy lại toàn bộ điểm, không mất gì.
 - **Cấp tướng chỉ tăng ở ngoài trận**: nâng chiêu nào lên một bậc thì tướng cũng lên một cấp (từ 1 tới 15), thêm máu, giáp và sức đánh, giữ mãi. Trong trận tướng không lên cấp. Trang **Tướng** ghi chỉ số ở cấp đang có và cấp kế.
-- **Thắng màn xong** thì vào trang nâng cấp (Tướng, Trụ), nâng xong bấm **Đi tiếp** là sang màn kế.
+- **Thắng màn xong** thì vào trang **Tướng**, nâng xong bấm **Đi tiếp** là sang màn kế.
 
 | Tướng | Vai trò | Chiêu chủ động | Hai chiêu bị động | Mở khoá |
 |---|---|---|---|---|
@@ -86,16 +86,8 @@ Mỗi ván mang **2 tướng**. Mỗi tướng có 1 chiêu chủ động (tư�
 
 Màn nào cấm riêng trụ nào thì ghi "Khóa ..." ở luật màn.
 
-## Nâng trụ
-Trang **Trụ** ghi giá và chỉ số từng cấp, hai nhánh cuối và ba chiêu của 8 loại nhà, và cho nâng vĩnh viễn từng loại, mỗi thứ 5 bậc:
-
-| Nâng | Tối đa |
-|---|---|
-| Sát thương (Trống Trận: hiệu lực, Lò Thuốc Độc: độc) | +20% |
-| Tầm bắn, tầm trống (Trại Lính: máu lính) | +15% (+25%) |
-| Giá xây và nâng cấp | -15% |
-
-Trụ chưa gặp ở màn nào thì chưa nâng được.
+## Trang Trụ
+Trang **Trụ** ghi giá và chỉ số từng cấp, hai nhánh cuối và ba chiêu của 8 loại nhà (hồi chiêu, giá từng bậc). Trang này chỉ để xem: nhà và chiêu của nhà đều nâng trong trận, bằng vàng.
 
 ## Bản đồ hành trình
 Trang **Chọn màn** là bản đồ của từng vùng, mỗi nút tròn là một màn, nút có sừng là màn trùm. Trỏ vào nút thì bảng bên phải ghi số đợt, số đường, số ô xây, luật riêng, kỷ lục và các loại quái; bấm nút là sang trang chọn nhà. Lần đầu vào một vùng có vài câu mở đầu, chỉ hiện một lần.
@@ -136,7 +128,7 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/view/emblems3d.gd`, `icons.gd` | Biểu tượng 3D của mọi chiêu và nút lệnh / chụp chúng thành ảnh lúc mở game |
 | `data/levels.json` | 35 màn sinh sẵn: đường đi, ô tháp, đợt quái, luật riêng (không sửa tay, xem mục Thêm màn chơi) |
 | `scripts/levels.gd` | Đọc danh sách màn; chứa năm màn trùm vẽ tay (10, 20, 30, 35, 40), nước dâng, núi lửa |
-| `scripts/waves.gd` | Đợt quái, vàng khởi đầu, độ trâu của năm màn vẽ tay, sói với dơi chậm lại ở mấy màn đầu (`CALM`) |
+| `scripts/waves.gd` | Đợt quái, vàng khởi đầu, độ trâu của năm màn vẽ tay, sói chậm lại ở mấy màn đầu (`CALM`) |
 | `scripts/game.gd` | Điều phối ván chơi: `step(dt)`, xử lý chuột, chuyển màn hình |
 | `scripts/road.gd` | Mạng đường cho tướng: chỗ đứng gần nhất, lối đi giữa các ngả |
 | `scripts/tower.gd`, `enemy.gd`, `unit.gd` | Luật của tháp / quái / lính và tướng (không vẽ gì) |

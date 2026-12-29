@@ -99,37 +99,13 @@ const POISON_RES := 0.5
 const SPREAD_R := 80.0
 const SPREAD_KEEP := 0.7
 
-## Nâng trụ vĩnh viễn (trang Trụ), dùng chung điểm sao với tướng: phần trăm cộng thêm ở từng bậc. Bậc n tốn n điểm.
-const PERK_MAX := 5
-const PERKS := {
-	"dmg": {"name": "Sát thương", "val": [4, 8, 12, 16, 20], "info": "+%d%% sát thương"},
-	"hp": {"name": "Máu lính", "val": [5, 10, 15, 20, 25], "info": "+%d%% máu lính"},
-	"range": {"name": "Tầm bắn", "val": [3, 6, 9, 12, 15], "info": "+%d%% tầm bắn"},
-	"cost": {"name": "Giá", "val": [3, 6, 9, 12, 15], "info": "-%d%% giá xây và nâng cấp"},
-	"power": {"name": "Hiệu lực", "val": [4, 8, 12, 16, 20], "info": "+%d%% hiệu lực"},
-	"reach": {"name": "Tầm trống", "val": [3, 6, 9, 12, 15], "info": "+%d%% tầm trống"},
-	"toxin": {"name": "Độc", "val": [4, 8, 12, 16, 20], "info": "+%d%% sát thương độc"},
-}
-
-## Ba thứ nâng được của một loại trụ: sức đánh, tầm (trại lính: máu lính), giá.
-static func perks_of(kind: String) -> Array:
-	match kind:
-		"barracks":
-			return ["dmg", "hp", "cost"]
-		"drum":
-			return ["power", "reach", "cost"]
-		"poison":
-			return ["toxin", "range", "cost"]
-	return ["dmg", "range", "cost"]
-
-
 ## look = mô hình 3D dùng để hiện, size = phóng to, up = độ cao điểm bị ngắm (mét), snd = bộ tiếng kêu.
 const ENEMIES := {
 	"goblin": {"name": "Lính Xương", "desc": "Yếu, đi đông", "hp": 22.0, "spd": 48.0, "armor": 0.0, "mres": 0.0, "gold": 5, "life": 1, "r": 9.0, "col": "#e8dcc4", "atk": [1, 3]},
 	"orc": {"name": "Võ Sĩ Xương", "desc": "Có giáp, đi chậm", "hp": 75.0, "spd": 34.0, "armor": 0.45, "mres": 0.0, "gold": 12, "life": 1, "r": 12.0, "col": "#b9433c", "atk": [3, 6]},
 	"wolf": {"name": "Sói Đêm", "desc": "Chạy rất nhanh", "hp": 32.0, "spd": 85.0, "armor": 0.0, "mres": 0.0, "gold": 7, "life": 1, "r": 10.0, "col": "#8d93a4", "atk": [2, 4]},
 	"shaman": {"name": "Thầy Bùa", "desc": "Hồi máu, kháng phép", "hp": 45.0, "spd": 40.0, "armor": 0.0, "mres": 0.6, "gold": 11, "life": 1, "r": 10.0, "col": "#4fae62", "atk": [1, 2], "heal": 12.0},
-	"bat": {"name": "Dơi Quỷ", "desc": "Quái bay", "hp": 24.0, "spd": 62.0, "armor": 0.0, "mres": 0.0, "gold": 8, "life": 1, "r": 9.0, "col": "#8a4a78", "atk": [0, 0], "flying": true},
+	"bat": {"name": "Dơi Quỷ", "desc": "Quái bay", "hp": 19.0, "spd": 48.0, "armor": 0.0, "mres": 0.0, "gold": 8, "life": 1, "r": 9.0, "col": "#8a4a78", "atk": [0, 0], "flying": true},
 	"assassin": {"name": "Thích Khách", "desc": "Nhanh, né 40% vật lý", "hp": 55.0, "spd": 64.0, "armor": 0.0, "mres": 0.0, "gold": 13, "life": 1, "r": 10.0, "col": "#4a4668", "atk": [5, 9], "dodge": 0.4, "snd": "shaman"},
 	"shield": {"name": "Lính Khiên", "desc": "Giáp cao, yếu phép", "hp": 115.0, "spd": 31.0, "armor": 0.65, "mres": 0.0, "gold": 18, "life": 1, "r": 12.0, "col": "#5f86b4", "atk": [4, 8], "snd": "orc"},
 	"necro": {"name": "Thầy Gọi Hồn", "desc": "Gọi Lính Xương", "hp": 120.0, "spd": 29.0, "armor": 0.0, "mres": 0.5, "gold": 22, "life": 2, "r": 11.0, "col": "#8a54c4", "atk": [3, 6], "summon": ["goblin", 2, 7.0], "snd": "shaman"},

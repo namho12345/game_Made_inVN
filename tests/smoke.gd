@@ -62,6 +62,7 @@ func _process(_delta: float) -> bool:
 		14:
 			_branches()
 			_kits()
+			_wits()
 			_spells()
 			_traps()
 			_arts()
@@ -70,7 +71,7 @@ func _process(_delta: float) -> bool:
 			_hero_faint()
 			_hero_orders()
 			_hero_points()
-			_tower_perks()
+			_tower_page()
 			_hero_skills()
 			_terrain()
 			_aims()
@@ -95,9 +96,6 @@ func _process(_delta: float) -> bool:
 			game.menus._settings()
 			_check(game.menus.page == "settings" and game.menus.back() and game.menus.page == "pause" and game.paused, "Esc trong cài đặt phải về bảng tạm dừng, không chơi tiếp")
 			game.wave = 1
-			game.menus._ask("Chơi lại từ đầu?", "Chơi lại", func(): _check(false, "chưa đồng ý mà đã chơi lại"))
-			_check(game.menus.page == "confirm", "đang chơi dở thì phải hỏi lại")
-			_check(game.menus.back() and game.menus.page == "pause" and game.paused, "Esc ở bảng hỏi lại phải về bảng tạm dừng")
 			_check(not game.menus.back(), "ở bảng tạm dừng thì Esc là chơi tiếp")
 		20:
 			game.toggle_pause()
@@ -438,12 +436,12 @@ func _saved_ranks(sv) -> void:
 	Save.enabled = true
 	sv.store()
 	var again = Save.new()
-	_check(again.ranks == sv.ranks and again.perks == sv.perks and again.points() == sv.points(), "mở lại game phải giữ bậc đã nâng")
+	_check(again.ranks == sv.ranks and again.points() == sv.points(), "mở lại game phải giữ bậc đã nâng")
 	var most: Dictionary = sv.stars
 	sv.stars = {Levels.get_level(0).id: 1}
 	sv.store()
 	again = Save.new()
-	_check(again.ranks.is_empty() and again.perks.is_empty() and again.points() == 1, "tệp ghi quá số điểm thì trả lại hết điểm")
+	_check(again.ranks.is_empty() and again.points() == 1, "tệp ghi quá số điểm thì trả lại hết điểm")
 	sv.stars = most
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.path + ".truoc"))
@@ -501,57 +499,29 @@ func _hero_points() -> void:
 	print("POINTS ok")
 
 
-## Nâng trụ: dùng chung điểm với tướng, đúng giá, có tác dụng thật trong trận, lưu lại được, số trên bảng khớp với trong trận.
-func _tower_perks() -> void:
+## Trang Trụ và trang Tướng: số trên bảng khớp với trong trận. Trụ không nâng ở ngoài trận.
+func _tower_page() -> void:
 	var g = game
 	var sv = g.save
 	var keep: Dictionary = sv.stars
 	sv.stars = {}
 	sv.ranks = {}
-	sv.perks = {}
 	_check(not sv.tower_open("artillery") and sv.tower_open("archer"), "mới chơi thì chưa có Máy Bắn Đá")
-	_check(not sv.raise_perk("archer", 0), "chưa có sao thì không nâng trụ được")
 	g.menus._tower = "artillery"
 	g.menus.show_screen("towers")
 	for i in Levels.count():
 		sv.stars[Levels.get_level(i).id] = 3
-	var all: int = sv.points()
-	var plain := {}
-	for k in Data.TOWERS:
-		plain[k] = _built(k)
 	for k in Data.TOWERS:
 		g.menus._tower = k
-		for i in 3:
-			for r in 2:
-				g.menus._raise_perk(i)
-		_check(sv.perks_of(k) == [2, 2, 2] and sv.perk_cost(k) == 9, "%s phải lên bậc 2 cả ba thứ" % k)
-	var used: int = 9 * Data.TOWERS.size()
-	_check(sv.points() == all - used and sv.raise_skill("phong", 1) and sv.points() == all - used - 1, "trụ và tướng phải dùng chung điểm")
-	for k in Data.TOWERS:
-		var was: Dictionary = plain[k]
+		g.menus.show_screen("towers")
+		_check(_buttons("Nâng (1 điểm)").is_empty() and _buttons("Đặt lại").is_empty(), "trang Trụ không được có nút nâng")
 		var now := _built(k)
-		var D: Dictionary = Data.PERKS
-		_check(now.paid == roundi(was.paid * (1.0 - D.cost.val[1] / 100.0)), "%s phải rẻ đi: %d -> %d" % [k, was.paid, now.paid])
-		_check(now.sell <= now.paid, "%s bán không được lời" % k)
-		var up: Array = Data.perks_of(k)
-		_check(is_equal_approx(now.roll, was.roll * (1.0 + D[up[0]].val[1] / 100.0)), "%s phải mạnh hơn: %s -> %s" % [k, was.roll, now.roll])
-		if k == "barracks":
-			_check(is_equal_approx(now.hp, was.hp * (1.0 + D.hp.val[1] / 100.0)), "lính phải nhiều máu hơn: %s -> %s" % [was.hp, now.hp])
-		else:
-			_check(is_equal_approx(now.reach, was.reach * (1.0 + D[up[1]].val[1] / 100.0)), "%s phải bắn xa hơn" % k)
+		_check(now.paid == Data.TOWERS[k].cost[0] and now.sell <= now.paid, "%s xây đúng giá, bán không được lời" % k)
 		var rows: Array = g.menus._tower_rows(k)
 		_check(rows.all(func(q): return q.size() == 6), "bảng chỉ số %s phải đủ cột" % k)
+		_check(rows.slice(1, -1).all(func(q): return q.slice(1).all(func(x): return not x.ends_with(".0"))), "bảng chỉ số %s không được có số lẻ thừa: %s" % [k, rows])
 		var line: int = 3 if k == "drum" else 2
 		_check(rows[1][1] == str(now.paid) and rows[line][1] == now.shown, "bảng chỉ số %s phải khớp trong trận" % k)
-	_saved_ranks(sv)
-	sv.reset_perks("archer")
-	_check(sv.points() == all - used - 1 + 9 and sv.perk("archer", "dmg") == 0.0, "đặt lại phải hoàn đủ điểm của trụ")
-	while sv.can_raise_perk("mage", 0):
-		sv.raise_perk("mage", 0)
-	_check(sv.perks_of("mage")[0] == Data.PERK_MAX and not sv.raise_perk("mage", 0), "bậc cao nhất thì thôi")
-	for k in Data.TOWERS:
-		g.menus._tower = k
-		g.menus._towers()
 	for id in Heroes.ORDER:
 		g.menus._look = id
 		g.menus._heroes()
@@ -562,10 +532,9 @@ func _tower_perks() -> void:
 	sv.heroes = ["phong", "nguyet"]
 	sv.stars = keep
 	sv.ranks = {}
-	sv.perks = {}
 	g.menus.show_screen("play")
 	g.new_game()
-	print("PERKS ok")
+	print("TOWER_PAGE ok")
 
 
 ## Xây một trụ rồi ghi lại giá, sát thương trung bình thấp nhất, tầm và máu lính.
@@ -608,6 +577,7 @@ func _aims() -> void:
 		e.off = 0.0
 		e._place()
 		foes[q[0]] = e
+	foes.goblin.hp = 5.0
 	for want in ["orc", "ogre", "goblin", "bat"]:
 		_check(tw.targets(1) == [foes[want]] and tw.targets(4)[0] == foes[want] and tw.targets(4).size() == 4, "tháp ưu tiên %s phải bắn %s" % [tw.AIMS[tw.aim][1], want])
 		g.menu = {"kind": "tower", "tw": tw, "p": tw.position}
@@ -764,6 +734,10 @@ func _guide() -> void:
 	g.guide.update()
 	_check(not g.save.taught, "thắng ván không dạy thì nút bật vẫn phải giữ")
 	g.menus._replay()
+	_check(g.menus.page == "kit" and _buttons("Vào trận").size() == 1, "chơi lại phải qua trang chọn tướng, nhà, chiêu")
+	g.screen = "play"
+	g.menus.show_screen("play")
+	g.new_game()
 	_check(g.guide.active() and g.guide.step() == 0, "bật lại thì ván sau phải dạy lại từ đầu")
 	g.click(g.guide.skip_rect().get_center())
 	_check(not g.guide.active() and g.save.taught, "nút Bỏ qua phải tắt hướng dẫn")
@@ -1116,8 +1090,9 @@ func _old_saves() -> void:
 	c.set_value("tien_trinh", "muc_kho", {Levels.get_level(0).id: true, Levels.get_level(1).id: true})
 	c.set_value("tien_trinh", "vo_tan", {Levels.get_level(0).id: 21})
 	c.set_value("tien_trinh", "ky_nang", {"phong": [5, 5, 5], "nguyet": [4, 2, 2]})
+	c.set_value("tien_trinh", "nang_tru", {"archer": [5, 5, 5], "mage": [5, 5, 5]})
 	c.save(Save.path)
-	var sv = Save.new()
+	var sv = Save.new()   # tệp cũ có ghi bậc nâng trụ (nay đã bỏ): điểm đó phải quay về
 	_check(sv.ranks.size() == 2 and sv.points() == 2 + 60 - Heroes.cost([5, 5, 5]) - Heroes.cost([4, 2, 2]), "save cũ: giữ bậc đã nâng, màn đã thắng mức Khó được tính điểm (%d)" % sv.points())
 	game.Feats.catch_up(sv)
 	for id in ["win15", "star10", "wave20", "kill1000"]:
@@ -1125,7 +1100,7 @@ func _old_saves() -> void:
 	_check(not sv.feats.has("win_all") and sv.kills > 1000 and sv.bosses.size() == 2, "save cũ: đã giết %d quái, trùm %s" % [sv.kills, sv.bosses])
 	_check(sv.been_to(0) and sv.been_to(1) and not sv.been_to(2), "vùng đã thắng thì khỏi hiện lời mở đầu")
 	# tiêu cả điểm thưởng rồi mở lại: không được coi là tệp hỏng
-	while range(3).any(func(i): return sv.raise_skill("nguyet", i)) or range(3).any(func(i): return sv.raise_perk("archer", i)):
+	while range(3).any(func(i): return sv.raise_skill("nguyet", i)) or range(3).any(func(i): return sv.raise_skill("phong", i)):
 		pass
 	_check(sv.points() >= 0 and sv.earned() - sv.points() > sv.total_stars(), "phải tiêu được cả điểm thưởng")
 	sv.visit(2)
@@ -1133,10 +1108,10 @@ func _old_saves() -> void:
 	sv.store()
 	var again = Save.new()
 	game.Feats.catch_up(again)
-	_check(again.ranks == sv.ranks and again.perks == sv.perks and again.points() == sv.points(), "đã tiêu điểm thưởng thì mở lại vẫn còn nguyên")
+	_check(again.ranks == sv.ranks and again.points() == sv.points(), "đã tiêu điểm thưởng thì mở lại vẫn còn nguyên")
 	_check(again.feats == sv.feats and again.kills == sv.kills and again.bosses == sv.bosses and again.been_to(2), "thành tựu và số liệu phải được lưu")
 	# chỗ đáng lẽ là số hay bảng thì lại là thứ khác
-	for key in ["sao", "tuong", "ky_nang", "nang_tru", "muc_kho", "vo_tan", "da_gap", "thanh_tuu", "so_quai", "so_trum", "khong_mat_mang", "tuong_da_thang", "nhanh_da_xay", "viec_da_lam", "vung_da_vao"]:
+	for key in ["sao", "tuong", "ky_nang", "muc_kho", "vo_tan", "da_gap", "thanh_tuu", "so_quai", "so_trum", "khong_mat_mang", "tuong_da_thang", "nhanh_da_xay", "viec_da_lam", "vung_da_vao"]:
 		for junk in ["abc", [1, "x", {}], {"phong": ["x", [], 2], "v1_01": [], "king": "nhiều"}, -5]:
 			c.load(Save.path)
 			c.set_value("tien_trinh", key, junk)
@@ -1206,6 +1181,20 @@ func _kits() -> void:
 		if g.menus._kit.towers.has(k):
 			g.menus._pick("towers", k, most, Levels.get_level(g.level))
 	_check(g.menus._kit.towers.size() == 1, "phải luôn còn ít nhất một nhà")
+	var stars: Dictionary = g.save.stars
+	var pair: Array = g.save.heroes
+	g.save.stars = {}
+	for i in Levels.count():
+		g.save.stars[Levels.get_level(i).id] = 3
+	g.save.heroes = ["phong", "nguyet"]
+	g.menus._prepare(g.level)
+	var name: String = Heroes.HEROES.son.name
+	var card: Array = g.menus._box.find_children("*", "Label", true, false).filter(func(l): return l.text == name and not _dying(l))
+	_check(card.size() == 1, "trang chọn nhà phải có thẻ tướng")
+	card[0].get_parent().pressed.emit()
+	_check(g.menus.page == "kit" and g.save.heroes == ["nguyet", "son"], "đổi tướng ngay ở trang chọn nhà: %s" % [g.save.heroes])
+	g.save.stars = stars
+	g.save.heroes = pair
 	g.menus.show_screen("play")
 	g.kit = {}
 	g.new_game()
@@ -1232,6 +1221,43 @@ func _crowd(kinds: Array) -> Array:
 		e._place()
 		out.append(e)
 	return out
+
+
+## Lính biết chia nhau chặn, không đứng chồng lên nhau; hai trại cắm cờ một chỗ cũng vậy.
+func _wits() -> void:
+	var g = game
+	var foes := _crowd(["orc"])
+	var at := _near_slot()
+	g.build(at, "barracks")
+	var tw = at.tower
+	tw.rally = foes[0].position
+	for u in tw.soldiers:
+		u.update_home()
+		u.position = u.home
+		u.max_hp = 1e5
+		u.hp = 1e5
+	for i in 60:
+		g.step(1.0 / 30.0)
+	_check(tw.soldiers.all(func(u): return u.target == foes[0]), "một con quái thì cả ba lính cùng đánh")
+	for u in tw.soldiers:
+		for q in tw.soldiers:
+			_check(u == q or u.position.distance_to(q.position) > 9.0, "lính cùng đánh một con không được đứng chồng lên nhau")
+	var late = g.spawn_enemy("orc", 0, 0)
+	late.d = maxf(5.0, foes[0].d - 30.0)
+	late.spd = 0.0
+	late.max_hp = 1e5
+	late.hp = 1e5
+	late._place()
+	for i in 30:
+		g.step(1.0 / 30.0)
+	_check(g.alive(late.blocker) and g.alive(foes[0].blocker), "có con thứ hai tới thì phải có lính bỏ sang chặn nó")
+	var other = g.slots.filter(func(s): return s.tower == null)[0]
+	g.build(other, "barracks")
+	other.tower.rally = tw.rally
+	for u in other.tower.soldiers:
+		u.update_home()
+		for q in tw.soldiers:
+			_check(u.home.distance_to(q.home) > 9.0, "hai trại cắm cờ một chỗ thì lính vẫn phải đứng riêng")
 
 
 ## Chiêu của người chơi: thiên thạch trúng hết quái trong vòng, bay hay chui đất cũng trúng; ba chiêu phụ trợ có tác dụng thật.
@@ -1338,7 +1364,7 @@ func _arts() -> void:
 				var had: int = g.gold
 				g.learn(tw, i)
 				paid += had - g.gold
-			_check(tw.arts[i] == Arts.MAX and paid == a.cost.reduce(func(x, y): return x + g.price(k, y), 0), "%s: mua đủ ba bậc hết %d vàng" % [a.id, paid])
+			_check(tw.arts[i] == Arts.MAX and paid == a.cost.reduce(func(x, y): return x + y, 0), "%s: mua đủ ba bậc hết %d vàng" % [a.id, paid])
 			# ai cũng đang đau, quái áp sát lính: chiêu nào cũng có dịp dùng
 			if k == "barracks":
 				tw.rally = foes[2].position

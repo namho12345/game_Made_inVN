@@ -3,7 +3,6 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/tune_levels.gd -- 0 1 2 > log.txt      (số thứ tự màn, từ 0)
 ##   python tools/make_levels.py --hp log.txt                                               (ghi kết quả vào dữ liệu)
 ## Thêm chữ "xem" để chỉ chơi thử với độ trâu đang có, không chỉnh.
-## Thêm "tru" để dồn hết điểm vào trụ thay vì tướng, "chia" để chia đôi: ba kiểu phải ngang sức nhau.
 ## Bot mang bộ nhà gợi ý của màn. Thêm "bo=archer,mage,spike" để ép đúng bộ đó, "n0" / "n1" để ép nhánh của mọi trụ, "khong_chieu" để bot không mua chiêu trụ.
 ## Thêm "suc" để in ra quái trâu gấp mấy lần thì bot còn giữ được nửa số mạng (số càng lớn, đội hình càng mạnh); "day": đủ vàng ngay từ đầu, so các nhánh cuối.
 ## Thêm "xem kho" để thử mức Khó, "xem vo_tan" để xem trụ được tới đợt mấy; hai kiểu này tính là tướng đã nâng gần hết.
@@ -18,7 +17,6 @@ var game
 var todo: Array = []
 var only_look := false
 var mode := ""
-var split := 0.0   # phần điểm dành cho trụ
 var only: Array = []   # bộ nhà ép dùng, rỗng là lấy bộ gợi ý
 var arts := true
 var limit := false
@@ -32,8 +30,6 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "xem":
 			only_look = true
-		elif a == "tru" or a == "chia":
-			split = 1.0 if a == "tru" else 0.5
 		elif a.begins_with("bo="):
 			only = Array(a.substr(3).split(","))
 		elif a == "khong_chieu":
@@ -78,9 +74,7 @@ func _tune(i: int) -> void:
 	# người chơi tới màn này thường có khoảng 2,5 sao mỗi màn trước đó, chia đều cho hai tướng
 	var points := roundi(i * 2.5) if mode == "" else 80
 	game.save.stars = {"__thu": points}
-	var tower_points := int(points * split)
-	game.save.perks = _spread_perks(game.kit.towers, tower_points)
-	game.save.ranks = Heroes.spread(game.save.heroes, points - tower_points)
+	game.save.ranks = Heroes.spread(game.save.heroes, points)
 	game.mode = mode
 	if mode == "endless":
 		var far := []
@@ -129,21 +123,6 @@ func _tune(i: int) -> void:
 			hi = m.hp
 	# màn vẽ tay: tự chép số vào scripts/levels.gd, make_levels.py chỉ ghi màn sinh sẵn
 	print(("HP" if m.made < 0 else "TAY") + " %s %.2f man=%d thang=%d/%d mang=%.0f%% dich=%.0f%% guc=%.1f" % [m.id, best.hp, i + 1, best.wins, SEEDS, best.left * 100.0, _goal(i) * 100.0, best.falls])
-
-
-## Nâng đều các loại trụ của màn, bậc rẻ nhất trước.
-func _spread_perks(kinds: Array, points: int) -> Dictionary:
-	var out := {}
-	for k in kinds:
-		out[k] = [0, 0, 0]
-	for r in range(1, Data.PERK_MAX + 1):
-		for i in 3:
-			for k in kinds:
-				if points < r:
-					return out
-				points -= r
-				out[k][i] = r
-	return out
 
 
 func _score(from: int, n := SEEDS) -> Dictionary:

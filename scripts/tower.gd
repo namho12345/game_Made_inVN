@@ -29,9 +29,6 @@ var art_n := 0
 ## Trống Giục: còn mấy giây, thúc thêm bao nhiêu phần.
 var rush_t := 0.0
 var rush_k := 0.0
-## Hệ số nhờ nâng trụ ngoài trận.
-var boost := 1.0
-var _more := {}
 ## > 0: đang không hoạt động được. frozen_by: "ice" bị đóng băng, "ash" bị tro nóng phủ. thaw_t: chưa bị lại được.
 var frozen_t := 0.0
 var frozen_full := 1.0
@@ -47,40 +44,34 @@ func setup(g, k: String, s: Dictionary) -> void:
 	def = Data.TOWERS[k]
 	slot = s
 	position = s.p
-	spent = g.price(k, def.cost[0])
-	var up: Array = Data.perks_of(k)
-	boost = 1.0 + g.save.perk(k, up[0])
-	_more = {"hp" if k == "barracks" else "range": 1.0 + g.save.perk(k, up[1])}
+	spent = def.cost[0]
 
 
 ## Chỉ số hiện tại theo cấp hoặc theo nhánh.
 func stat(key: String, fallback = 0.0):
-	var x = fallback
 	if branch >= 0:
-		x = def.branch[branch].get(key, fallback)
-	elif def.has(key):
-		x = def[key][level]
-	return x * _more[key] if _more.has(key) else x
+		return def.branch[branch].get(key, fallback)
+	return def[key][level] if def.has(key) else fallback
 
 
-## Sát thương một phát, đã tính phần nâng trụ và Trống Thúc Quân.
+## Sát thương một phát, đã tính Trống Thúc Quân.
 func roll() -> float:
 	var d: Array = stat("dmg")
-	return randi_range(d[0], d[1]) * boost * (1.0 + game.might_at(position))
+	return randi_range(d[0], d[1]) * (1.0 + game.might_at(position))
 
 
 ## Độc mất máu mỗi giây.
 func venom() -> float:
-	return stat("dps") * boost * (1.0 + game.might_at(position))
+	return stat("dps") * (1.0 + game.might_at(position))
 
 
 ## Trống: trụ trong tầm bắn nhanh hơn bao nhiêu phần, và (Trống Thúc Quân) trụ, quân trong tầm đánh mạnh hơn bao nhiêu phần.
 func haste() -> float:
-	return stat("haste") * boost + (rush_k if rush_t > 0.0 else 0.0)
+	return stat("haste") + (rush_k if rush_t > 0.0 else 0.0)
 
 
 func might() -> float:
-	return stat("might") * boost
+	return stat("might")
 
 
 ## Giây giữa hai phát, đã tính trống thúc.
@@ -90,7 +81,7 @@ func pace() -> float:
 
 ## Sát thương để ghi lên bảng.
 func shown_dmg() -> Array:
-	return stat("dmg").map(func(x): return roundi(x * boost))
+	return stat("dmg")
 
 
 ## Ngoại hình: 0–2 theo cấp, 3–4 theo nhánh.
@@ -160,8 +151,8 @@ func targets(n: int) -> Array:
 ## Một ụ chông ném tới chỗ `to`, bay sau `wait` giây nữa.
 func caltrop(to: Vector2, wait := 0.0) -> Dictionary:
 	return {"k": "spikes", "s": position, "to": to, "t": -wait, "T": 0.6, "arc": 1.5, "by": self,
-		"trap": {"k": "spike" if branch != 1 else "venom", "R": stat("splash"), "life": stat("life"), "dmg": stat("dmg").map(func(x): return x * boost * (1.0 + game.might_at(position))),
-			"slow": stat("slow"), "dps": stat("dps") * boost, "sec": stat("sec")}}
+		"trap": {"k": "spike" if branch != 1 else "venom", "R": stat("splash"), "life": stat("life"), "dmg": stat("dmg").map(func(x): return x * (1.0 + game.might_at(position))),
+			"slow": stat("slow"), "dps": stat("dps"), "sec": stat("sec")}}
 
 
 func can_freeze() -> bool:

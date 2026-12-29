@@ -879,7 +879,7 @@ func on_enemy_escaped(e) -> void:
 
 func build(slot: Dictionary, kind: String) -> void:
 	var d: Dictionary = Data.TOWERS[kind]
-	var c := price(kind, d.cost[0])
+	var c: int = d.cost[0]
 	if gold < c or slot.tower != null or not map.towers.has(kind):
 		return
 	gold -= c
@@ -905,7 +905,7 @@ func build(slot: Dictionary, kind: String) -> void:
 func upgrade(tw, branch := -1) -> void:
 	if tw.branch >= 0 or (tw.level >= 2) != (branch >= 0):
 		return
-	var c := price(tw.kind, tw.def.branch[branch].cost if branch >= 0 else tw.def.cost[tw.level + 1])
+	var c: int = tw.def.branch[branch].cost if branch >= 0 else tw.def.cost[tw.level + 1]
 	if gold < c:
 		return
 	gold -= c
@@ -930,7 +930,7 @@ func learn(tw, i: int) -> void:
 	if tw.branch < 0 or r >= Arts.MAX:
 		return
 	var a: Dictionary = Arts.of(tw.kind)[i]
-	var c := price(tw.kind, a.cost[r])
+	var c: int = a.cost[r]
 	if gold < c:
 		return
 	gold -= c
@@ -941,11 +941,6 @@ func learn(tw, i: int) -> void:
 	fx.burst(tw.position, Color("#ffe07a"), 16, 120.0, 1.2)
 	fx.ring(tw.position, 46.0, Color("#ffe07a"), 0.5)
 	sfx.play("upgrade", 0.1, 0.0)
-
-
-## Giá sau khi giảm nhờ nâng trụ.
-func price(kind: String, base: int) -> int:
-	return roundi(base * (1.0 - save.perk(kind, "cost")))
 
 
 func sell_value(tw) -> int:
@@ -1700,7 +1695,7 @@ func menu_buttons() -> Array:
 		for i in kinds.size():
 			var k: String = kinds[i]
 			var d: Dictionary = Data.TOWERS[k]
-			var cost := price(k, d.cost[0])
+			var cost: int = d.cost[0]
 			B.append({"p": c + Vector2.from_angle(first + TAU * i / n) * far * ui, "icon": k, "look": 0, "cost": cost, "ok": gold >= cost,
 				"title": Lang.t(d.name), "info": Lang.t(d.desc), "act": build.bind(slot, k)})
 	else:
@@ -1710,17 +1705,17 @@ func menu_buttons() -> Array:
 				var a: Dictionary = Arts.of(tw.kind)[i]
 				var r: int = tw.arts[i]
 				var top: bool = r >= Arts.MAX
-				var cost := price(tw.kind, a.cost[mini(r, Arts.MAX - 1)])
+				var cost: int = a.cost[mini(r, Arts.MAX - 1)]
 				B.append({"p": c + [Vector2(-64, -38), Vector2(0, -74), Vector2(64, -38)][i] * ui, "icon": "art_" + a.id, "rank": r, "cost": cost if not top else -1, "ok": gold >= cost and not top, "full": top,
 					"title": Lang.t(a.name) + (Lang.t(" bậc %d") % (r if top else r + 1)), "info": Arts.info(a, r + 1), "act": learn.bind(tw, i)})
 		elif tw.level < 2:
-			var cost := price(tw.kind, tw.def.cost[tw.level + 1])
+			var cost: int = tw.def.cost[tw.level + 1]
 			B.append({"p": c + Vector2(0, -66) * ui, "icon": "up", "cost": cost, "ok": gold >= cost,
 				"title": Lang.t("Nâng cấp %d") % (tw.level + 2), "info": _gain_text(tw), "act": upgrade.bind(tw)})
 		else:
 			for i in 2:
 				var b: Dictionary = tw.def.branch[i]
-				var cost := price(tw.kind, b.cost)
+				var cost: int = b.cost
 				B.append({"p": c + Vector2(-46 if i == 0 else 46, -56) * ui, "icon": tw.kind, "look": 3 + i, "cost": cost, "ok": gold >= cost,
 					"title": Lang.t(b.name), "info": Lang.t(b.desc), "act": upgrade.bind(tw, i)})
 		var v := sell_value(tw)
@@ -1739,13 +1734,12 @@ func _gain_text(tw) -> String:
 	var L: int = tw.level
 	var d: Dictionary = tw.def
 	if tw.kind == "drum":
-		return Lang.t("Tốc độ bắn +%d%% → +%d%%") % [roundi(d.haste[L] * tw.boost * 100), roundi(d.haste[L + 1] * tw.boost * 100)]
+		return Lang.t("Tốc độ bắn +%d%% → +%d%%") % [roundi(d.haste[L] * 100), roundi(d.haste[L + 1] * 100)]
 	if tw.kind == "poison":
-		return Lang.t("Độc %d → %d mỗi giây") % [roundi(d.dps[L] * tw.boost), roundi(d.dps[L + 1] * tw.boost)]
-	var dm: Array = (d.dmg[L] + d.dmg[L + 1]).map(func(x): return roundi(x * tw.boost))
+		return Lang.t("Độc %d → %d mỗi giây") % [roundi(d.dps[L]), roundi(d.dps[L + 1])]
+	var dm: Array = d.dmg[L] + d.dmg[L + 1]
 	if tw.kind == "barracks":
-		var more: float = 1.0 + save.perk("barracks", "hp")
-		return Lang.t("Máu %d → %d, sát thương %d-%d → %d-%d") % ([roundi(d.hp[L] * more), roundi(d.hp[L + 1] * more)] + dm)
+		return Lang.t("Máu %d → %d, sát thương %d-%d → %d-%d") % ([d.hp[L], d.hp[L + 1]] + dm)
 	return Lang.t("Sát thương %d-%d → %d-%d") % dm
 
 

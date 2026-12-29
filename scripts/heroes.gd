@@ -21,7 +21,7 @@ const HEROES := {
 		"name": "Vân Phong", "role": "Đại đao", "desc": "Cận chiến, đánh lan",
 		"look": "hero", "voice": "hero", "col": "#7fe6de", "stars": 0,
 		"hp": [165.0, 9.0], "armor": [0.13, 0.011], "dmg": [12, 19], "dmg_up": [1.1, 1.5], "dtype": "phys",
-		"spd": 110.0, "rate": 0.8, "range": 0.0, "hold": 3, "reach": 75.0,
+		"spd": 110.0, "rate": 0.8, "range": 0.0, "hold": 3, "reach": 130.0,
 		"skills": [
 			{"id": "whirl", "name": "Xoay Đao", "cd": 18.0, "aim": 0.0, "r": 72.0, "val": [40, 56, 76, 98, 124], "info": "%d sát thương xung quanh"},
 			{"id": "cleave", "name": "Đao Phong", "val": [50, 68, 88, 110, 135], "info": "Đòn thứ 4 đánh lan %d%% sát thương"},
@@ -43,7 +43,7 @@ const HEROES := {
 		"name": "Thạch Sơn", "role": "Hộ vệ", "desc": "Nhiều máu, chặn nhiều quái",
 		"look": "hero_son", "voice": "son", "col": "#ffc978", "stars": 6,
 		"hp": [255.0, 13.5], "armor": [0.25, 0.011], "dmg": [10, 15], "dmg_up": [0.7, 1.1], "dtype": "phys",
-		"spd": 88.0, "rate": 1.1, "range": 0.0, "hold": 4, "reach": 70.0,
+		"spd": 88.0, "rate": 1.1, "range": 0.0, "hold": 4, "reach": 125.0,
 		"skills": [
 			{"id": "quake", "name": "Nện Đất", "cd": 20.0, "aim": 0.0, "r": 85.0, "val": [25, 36, 48, 62, 80], "stun": [1.2, 1.5, 1.8, 2.1, 2.5], "show": ["val", "stun"], "info": "%s sát thương xung quanh, choáng %s giây"},
 			{"id": "thorns", "name": "Khiên Gai", "val": [5, 8, 11, 14, 18], "armor": [3, 5, 7, 9, 11], "show": ["val", "armor"], "info": "Phản %s sát thương, +%s%% giáp"},
@@ -65,7 +65,7 @@ const HEROES := {
 		"name": "Hắc Phong", "role": "Thích khách", "desc": "Nhanh, chí mạng cao, ít máu",
 		"look": "hero_hac", "voice": "hac", "col": "#ff9a8a", "stars": 30,
 		"hp": [120.0, 6.0], "armor": [0.02, 0.007], "dmg": [9, 14], "dmg_up": [0.7, 1.1], "dtype": "phys",
-		"spd": 150.0, "rate": 0.45, "range": 0.0, "hold": 1, "reach": 100.0,
+		"spd": 150.0, "rate": 0.45, "range": 0.0, "hold": 1, "reach": 150.0,
 		"skills": [
 			{"id": "dash", "name": "Lướt Bóng", "cd": 16.0, "aim": 0.0, "r": 170.0, "val": [40, 51, 64, 78, 95], "hits": [4, 5, 6, 7, 8], "show": ["hits", "val"], "info": "Chém %s mục tiêu, mỗi mục tiêu %s sát thương"},
 			{"id": "evade", "name": "Thân Pháp", "val": [18, 26, 34, 42, 50], "info": "Né %d%%"},

@@ -1158,7 +1158,7 @@ func _sync_ground() -> void:
 						_add_decal(game.near_path(m.p).pos, 65.0, 0.0, blue)
 				else:
 					var d: Dictionary = Data.TOWERS[hb.icon]
-					var R: float = (d.range[0] if hb.look < 3 else d.branch[hb.look - 3].range) * (1.0 + game.save.perk(hb.icon, Data.perks_of(hb.icon)[1]))
+					var R: float = d.range[0] if hb.look < 3 else d.branch[hb.look - 3].range
 					if hb.icon == "drum":
 						_mark_heard(m.p, R)
 					_add_decal(m.p, R, 0.0, Color(0.6, 1.0, 0.65, 0.95))

@@ -26,9 +26,9 @@ const HARD := {"v3_10": 1.08, "v4_11": 0.92, "v4_12": 0.95, "v4_14": 1.1, "v4_01
 ## Mức Khó: từ đợt thứ hai có tinh nhuệ, từ nửa trận trở đi mỗi đợt có hai.
 const ELITE_FROM := 1
 
-## Sói và dơi vụt qua tầm bắn trước khi trụ cấp thấp kịp hạ, nên mấy màn đầu chúng chạy chậm lại: còn bấy nhiêu phần tốc độ
+## Sói vụt qua tầm bắn trước khi trụ cấp thấp kịp hạ, nên mấy màn đầu nó chạy chậm lại: còn bấy nhiêu phần tốc độ
 ## cho tới hết màn thứ hai trong ngoặc, rồi nhanh dần, tới màn thứ ba thì đủ tốc độ. Mức Khó thì không.
-const SWIFT := ["wolf", "bat"]
+const SWIFT := ["wolf"]
 const CALM := [0.7, 10, 16]
 
 const WAVES := [

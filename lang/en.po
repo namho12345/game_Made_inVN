@@ -117,44 +117,17 @@ msgstr "Strong poison, spreads on death"
 msgid "Sát thương"
 msgstr "Damage"
 
-msgid "+%d%% sát thương"
-msgstr "+%d%% damage"
-
 msgid "Máu lính"
 msgstr "Troop health"
-
-msgid "+%d%% máu lính"
-msgstr "+%d%% troop health"
 
 msgid "Tầm bắn"
 msgstr "Range"
 
-msgid "+%d%% tầm bắn"
-msgstr "+%d%% range"
-
 msgid "Giá"
 msgstr "Cost"
 
-msgid "-%d%% giá xây và nâng cấp"
-msgstr "-%d%% cost, upgrades too"
-
-msgid "Hiệu lực"
-msgstr "Power"
-
-msgid "+%d%% hiệu lực"
-msgstr "+%d%% power"
-
 msgid "Tầm trống"
 msgstr "Drum range"
-
-msgid "+%d%% tầm trống"
-msgstr "+%d%% drum range"
-
-msgid "Độc"
-msgstr "Poison"
-
-msgid "+%d%% sát thương độc"
-msgstr "+%d%% poison damage"
 
 msgid "Lính Xương"
 msgstr "Skeleton"
@@ -900,8 +873,11 @@ msgstr "Poison time"
 msgid "Nhịp trống"
 msgstr "Drum beat"
 
-msgid "Chưa nâng"
-msgstr "No upgrades"
+msgid "Giá từng bậc: %d, %d, %d vàng"
+msgstr "Cost per rank: %d, %d, %d gold"
+
+msgid "Chiêu: vào trận mới mua, bằng vàng, sau khi trụ chọn nhánh cuối"
+msgstr "Skills: bought with gold during battle, after the final branch"
 
 msgid "Quái từ trên núi kéo xuống, đã phá mấy làng phía bắc. Đường vào thành chạy qua vùng ruộng này. Phải chặn chúng ở đây."
 msgstr "Foes came down from the mountains and wrecked the northern villages. The road to the citadel runs through these fields. We have to stop them here."
@@ -927,9 +903,6 @@ msgstr "Resume"
 msgid "Chơi lại từ đầu"
 msgstr "Restart"
 
-msgid "Chơi lại từ đầu?"
-msgstr "Restart?"
-
 msgid "Chơi lại"
 msgstr "Play again"
 
@@ -947,9 +920,6 @@ msgstr "Paused"
 
 msgid "Hủy"
 msgstr "Cancel"
-
-msgid "Ván này (đợt %d) sẽ không được lưu"
-msgstr "This game (wave %d) won't be saved"
 
 msgid "Âm thanh"
 msgstr "Sound"
@@ -1589,9 +1559,6 @@ msgstr "%d s"
 
 msgid "đã chọn %d/%d"
 msgstr "%d/%d chosen"
-
-msgid "Chọn lại nhà, chiêu"
-msgstr "Change houses, spells"
 
 msgid "bay"
 msgstr "flies"

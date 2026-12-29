@@ -314,7 +314,11 @@ func _buttons() -> void:
 				g.step(0.01)
 				_check(g.win, "phải thắng")
 			_:
-				g.menus._replay()
+				g.toggle_pause()
+				await _press("Chơi lại từ đầu")
+				_check(g.menus.page == "kit" and not sv.battle.is_empty(), "chưa bấm vào trận thì ván đang đánh vẫn còn")
+				await _press("Vào trận")
+				_check(g.screen == "play" and g.wave == 0 and g.towers.is_empty() and not g.paused, "chơi lại phải là ván mới")
 		_check(sv.battle.is_empty(), "%s xong thì phải bỏ ván đã giữ" % how)
 		g.go_screen("menu")
 		_check(sv.battle.is_empty(), "%s rồi về trang chính cũng không được giữ lại" % how)

@@ -22,8 +22,6 @@ var heroes := ["phong", "nguyet"]
 var sfx_vol := 0.8
 var music_vol := 0.6
 ## Tắt hết âm thanh bằng nút loa trong trận hoặc phím M; hai mức âm lượng ở trên vẫn giữ nguyên.
-## Loại trụ -> bậc đã nâng của ba thứ trong Data.perks_of().
-var perks := {}
 var mute := false
 ## Mức đồ hoạ trong gfx.gd, -1 là Tự động. gfx_auto: mức Tự động đã dò được cho máy này, -1 là chưa dò. gfx_top: cao hơn mức này thì máy giật.
 var gfx := -1
@@ -114,15 +112,10 @@ func _init() -> void:
 		for id in rk:
 			if Heroes.HEROES.has(id) and rk[id] is Array and rk[id].size() == 3:
 				ranks[id] = range(3).map(func(i): return clampi(_int(rk[id][i]), 1 if i == 0 else 0, Heroes.SKILL_MAX))
-	var pk := _dict(c, "nang_tru")
-	for k in pk:
-		if Data.TOWERS.has(k) and pk[k] is Array and pk[k].size() == 3:
-			perks[k] = pk[k].map(func(r): return clampi(_int(r), 0, Data.PERK_MAX))
 	# phải đọc hai thứ này trước khi soát điểm ở dưới, vì chúng cho thêm điểm
 	hard = _dict(c, "muc_kho")
 	feats = _dict(c, "thanh_tuu")
 	if points() < 0:
-		perks = {}
 		ranks = {}   # tệp hỏng hoặc bị sửa tay: trả lại hết điểm
 	sfx_vol = clampf(float(c.get_value("cai_dat", "am_thanh", sfx_vol)), 0.0, 1.0)
 	music_vol = clampf(float(c.get_value("cai_dat", "nhac_nen", music_vol)), 0.0, 1.0)
@@ -180,7 +173,6 @@ func store() -> void:
 	c.set_value("tien_trinh", "man_gan_nhat", Levels.get_level(last_level).id)
 	c.set_value("tien_trinh", "tuong", heroes)
 	c.set_value("tien_trinh", "ky_nang", ranks)
-	c.set_value("tien_trinh", "nang_tru", perks)
 	c.set_value("cai_dat", "am_thanh", sfx_vol)
 	c.set_value("cai_dat", "nhac_nen", music_vol)
 	c.set_value("cai_dat", "tat_tieng", mute)
@@ -358,13 +350,11 @@ func earned() -> int:
 	return total_stars() + Feats.bonus(feats) + HARD_POINT * range(Levels.count()).filter(hard_won).size()
 
 
-## Điểm nâng cấp chưa dùng, tướng và trụ dùng chung.
+## Điểm nâng cấp chưa dùng.
 func points() -> int:
 	var used := 0
 	for r in ranks.values():
 		used += Heroes.cost(r)
-	for k in perks:
-		used += perk_cost(k)
 	return earned() - used
 
 
@@ -390,47 +380,9 @@ func reset_skills(id: String) -> void:
 	store()
 
 
-# ---------------------------------------------------------------- nâng trụ
-
-func perks_of(kind: String) -> Array:
-	return perks.get(kind, [0, 0, 0]).duplicate()
-
-
-## Số điểm đã dùng cho một loại trụ.
-func perk_cost(kind: String) -> int:
-	return perks_of(kind).reduce(func(a, r): return a + r * (r + 1) / 2, 0)
-
-
-## Phần cộng thêm của trụ, dạng 0.08 = 8%; loại trụ không có thứ đó thì 0.
-func perk(kind: String, id: String) -> float:
-	var i := Data.perks_of(kind).find(id)
-	var r: int = perks_of(kind)[i] if i >= 0 else 0
-	return Data.PERKS[id].val[r - 1] / 100.0 if r > 0 else 0.0
-
-
 ## Đã chơi tới màn có loại trụ này chưa.
 func tower_open(kind: String) -> bool:
 	for i in open_count():
 		if Levels.get_level(i).towers.has(kind):
 			return true
 	return false
-
-
-func can_raise_perk(kind: String, i: int) -> bool:
-	var r: int = perks_of(kind)[i]
-	return tower_open(kind) and r < Data.PERK_MAX and points() >= r + 1
-
-
-func raise_perk(kind: String, i: int) -> bool:
-	if not can_raise_perk(kind, i):
-		return false
-	var r := perks_of(kind)
-	r[i] += 1
-	perks[kind] = r
-	store()
-	return true
-
-
-func reset_perks(kind: String) -> void:
-	perks.erase(kind)
-	store()

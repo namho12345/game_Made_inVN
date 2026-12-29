@@ -121,7 +121,7 @@ static func _use(g, tw, a: Dictionary, r: int) -> bool:
 	var R: float = tw.range_r() if tw.kind != "barracks" else 90.0
 	var ground: bool = tw.def.get("ground", false)
 	var list := _near(g, at if tw.kind != "barracks" else tw.rally, R, ground)
-	var k: float = tw.boost * (1.0 + g.might_at(at))
+	var k: float = 1.0 + g.might_at(at)
 	var val: float = a.val[r] if a.has("val") else 0.0
 	var how := {"cause": "magic", "from": at, "heavy": true, "by": tw}
 	if list.is_empty() and a.id != "salve" and a.id != "cheer":

@@ -43,17 +43,17 @@ var game
 var _box: Control
 var _shade: ColorRect
 var _show: Showcase
-## Đang ở màn hình nào: "menu", "levels", "heroes", "towers", "pause", "settings", "graphics", "confirm", "foes", "feats", "intro", "unfinished", "end", "play", "loading".
+## Đang ở màn hình nào: "menu", "levels", "heroes", "towers", "pause", "settings", "graphics", "foes", "feats", "intro", "unfinished", "end", "play", "loading".
 var page := "loading"
 ## Con quái đang xem trong sổ tay.
 var _foe := ""
 ## Tướng đang xem chi tiết ở trang Tướng.
 var _look := ""
-## Thắng xong thì ghé trang Tướng, Trụ để nâng cấp: đây là màn kế tiếp, cho nút Đi tiếp. -1 là đang không giữa hai màn.
+## Thắng xong thì ghé trang Tướng để nâng cấp: đây là màn kế tiếp, cho nút Đi tiếp. -1 là đang không giữa hai màn.
 var _next := -1
 ## Loại trụ đang xem ở trang Trụ, và dạng đang xem hình (0–2: cấp, 3–4: nhánh).
 var _tower := "archer"
-## Vừa bấm nâng cột thứ mấy (trang Tướng, trang Trụ), để dựng lại màn hình thì viền chọn vẫn nằm ở nút đó.
+## Vừa bấm nâng cột thứ mấy (trang Tướng), để dựng lại màn hình thì viền chọn vẫn nằm ở nút đó.
 var _raised := -1
 var _region := -1
 ## Màn đang hiện ở tờ giấy bên phải bản đồ.
@@ -412,7 +412,7 @@ func _open_page(title: String, links := []) -> void:
 				game.go_screen(q[0]), look, wide, 19)
 		_put(b, Vector2(x, 9), Vector2(wide, 42))
 		_dress(b, look, "right", Vector2(14, 4))
-		if q[0] in ["heroes", "towers"] and page == "levels":
+		if q[0] == "heroes" and page == "levels":
 			_count(b)
 
 
@@ -423,7 +423,7 @@ func _count(b: Control) -> void:
 		_put(Dot.make(str(n), game.font), Vector2(b.size.x - 26, -8), Vector2(26, 26), b)
 
 
-## Số điểm còn lại và nút lấy lại điểm, ở góc phải trên của trang Tướng, trang Trụ.
+## Số điểm còn lại và nút lấy lại điểm, ở góc phải trên của trang Tướng.
 func _purse(name: String, spent: int, reset: Callable, right: float) -> void:
 	var left: int = game.save.points()
 	var tag := _sheet(Vector2(right - 178, 11), Vector2(178, 38), 21, GOLD if left > 0 else Woodcut.SHEET, Vector2(8, 4))
@@ -443,8 +443,6 @@ func back() -> bool:
 			_leave_settings()
 		"graphics":
 			_leave_graphics()
-		"confirm":
-			show_screen("pause")
 		"unfinished", "kit":
 			show_screen("levels")
 		"levels", "heroes", "towers", "foes", "feats", "intro", "end":
@@ -530,7 +528,7 @@ func _main() -> void:
 			b.rotation_degrees += 9.0 if i % 2 == 0 else -9.0
 			var tw := b.create_tween()
 			tw.tween_property(b, "rotation_degrees", BOARDS[i][1], 0.9 + i * 0.07).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-		if q[0] in ["heroes", "towers"]:
+		if q[0] == "heroes":
 			_count(b)
 	if game.phone:   # điện thoại thoát bằng nút Back hoặc nút Home
 		_focus(play)
@@ -943,15 +941,19 @@ func _hero_card(id: String, stars: int) -> Button:
 
 ## Chọn thêm một tướng; đã đủ thì người chọn trước nhất nhường chỗ. Tướng chưa mở khoá chỉ xem được chiêu.
 func _toggle_hero(id: String) -> void:
-	var sv = game.save
 	_raised = -1
 	_look = id
+	_take_hero(id)
+	_heroes()
+
+
+func _take_hero(id: String) -> void:
+	var sv = game.save
 	if Heroes.unlocked(id, sv.total_stars()) and not sv.heroes.has(id):
 		sv.heroes.append(id)
 		while sv.heroes.size() > Heroes.PICK:
 			sv.heroes.pop_front()
 		sv.store()
-	_heroes()
 
 
 ## Bảng số nhỏ: hàng đầu và cột đầu là tên, còn lại là số. wide: bề ngang cột tên.
@@ -1080,14 +1082,13 @@ func _tower_card(k: String) -> Button:
 	t.alignment = BoxContainer.ALIGNMENT_CENTER
 	_put(t, Vector2(80, 2), Vector2(122, 60), b)
 	t.add_child(_left(Data.TOWERS[k].name, 17, INK if open else SOFT, true))
-	t.add_child(_left(Lang.t("%d vàng") % game.price(k, Data.TOWERS[k].cost[0]) if open else Lang.t("Chưa mở khóa"), 15, SOFT if open else RED))
+	t.add_child(_left(Lang.t("%d vàng") % Data.TOWERS[k].cost[0] if open else Lang.t("Chưa mở khóa"), 15, SOFT if open else RED))
 	return b
 
 
-## Chỉ số từng cấp và hai nhánh cuối, đã tính phần nâng. Nhánh thiếu số nào thì để trống.
+## Chỉ số từng cấp và hai nhánh cuối. Nhánh thiếu số nào thì để trống.
 func _tower_rows(k: String) -> Array:
 	var d: Dictionary = Data.TOWERS[k]
-	var sv = game.save
 	var army := k == "barracks"
 	if k == "drum" or k == "poison":
 		return _aid_rows(k)
@@ -1102,10 +1103,10 @@ func _tower_rows(k: String) -> Array:
 	var rows := [[""], [Lang.t("Giá")], [Lang.t("Sát thương")], [Lang.t("Máu lính") if army else Lang.t("Tốc độ bắn")], [Lang.t("Giáp") if army else Lang.t("Tầm bắn")], [Lang.t("Đặc tính")]]
 	for f in forms:
 		rows[0].append(f.name)
-		rows[1].append(str(game.price(k, f.cost)))
-		rows[2].append("%d-%d" % f.dmg.map(func(x): return roundi(x * (1.0 + sv.perk(k, "dmg")))))
-		rows[3].append(str(roundi(f.hp * (1.0 + sv.perk(k, "hp")))) if army else Lang.t("%s giây") % Lang.num(f.rate))
-		rows[4].append("%d%%" % roundi(f.armor * 100) if army else str(roundi(f.range * (1.0 + sv.perk(k, "range")))))
+		rows[1].append(str(f.cost))
+		rows[2].append("%d-%d" % f.dmg)
+		rows[3].append(str(roundi(f.hp)) if army else Lang.t("%s giây") % Lang.num(f.rate))
+		rows[4].append("%d%%" % roundi(f.armor * 100) if army else str(roundi(f.range)))
 		rows[5].append(f.desc)
 	return rows
 
@@ -1113,32 +1114,26 @@ func _tower_rows(k: String) -> Array:
 ## Như trên, cho hai loại trụ không đánh theo kiểu thường: trống thúc trụ, lò độc.
 func _aid_rows(k: String) -> Array:
 	var d: Dictionary = Data.TOWERS[k]
-	var up: Array = Data.perks_of(k)
-	var more: float = 1.0 + game.save.perk(k, up[0])
 	var drum := k == "drum"
 	var rows := [[""], [Lang.t("Giá")], [Lang.t("Trụ bắn nhanh")] if drum else [Lang.t("Độc mỗi giây")], [Lang.t("Sát thương")] if drum else [Lang.t("Thời gian độc")],
 		[Lang.t("Nhịp trống") if drum else Lang.t("Tốc độ bắn")], [Lang.t("Tầm trống") if drum else Lang.t("Tầm bắn")], [Lang.t("Đặc tính")]]
 	for i in 5:
 		var at := func(key: String): return d[key][i] if i < 3 else d.branch[i - 3][key]
 		rows[0].append(Lang.t("Cấp %d") % (i + 1) if i < 3 else d.branch[i - 3].name)
-		rows[1].append(str(game.price(k, at.call("cost"))))
-		rows[2].append("+%d%%" % roundi(at.call("haste") * more * 100) if drum else str(roundi(at.call("dps") * more)))
-		rows[3].append("%d-%d" % at.call("dmg").map(func(x): return roundi(x * more)) if drum else Lang.t("%s giây") % Lang.num(at.call("sec")))
+		rows[1].append(str(at.call("cost")))
+		rows[2].append("+%d%%" % roundi(at.call("haste") * 100) if drum else str(roundi(at.call("dps"))))
+		rows[3].append("%d-%d" % at.call("dmg") if drum else Lang.t("%s giây") % Lang.num(at.call("sec")))
 		rows[4].append(Lang.t("%s giây") % Lang.num(at.call("rate")))
-		rows[5].append(str(roundi(at.call("range") * (1.0 + game.save.perk(k, up[1])))))
+		rows[5].append(str(roundi(at.call("range"))))
 		rows[6].append("" if i < 3 else d.branch[i - 3].desc)
 	return rows
 
 
 func _tower_detail() -> void:
 	var d: Dictionary = Data.TOWERS[_tower]
-	var sv = game.save
-	_purse(d.name, sv.perk_cost(_tower), func():
-		sv.reset_perks(_tower)
-		_towers(), Data.W - 264.0)
-	var open: bool = sv.tower_open(_tower)
+	var open: bool = game.save.tower_open(_tower)
 	var pc := _sheet(Vector2(240, 64), Vector2(Data.W - 24 - 240, 556), 43, Woodcut.SHEET, Vector2(20, 12))
-	var v := _column_box(5)
+	var v := _column_box(3)
 	pc.add_child(v)
 	var head := _row_box(12)
 	v.add_child(head)
@@ -1149,59 +1144,35 @@ func _tower_detail() -> void:
 	var line := _row_box(6)
 	v.add_child(line)
 	var lead := _spacer(0)
-	lead.custom_minimum_size.x = 82
+	lead.custom_minimum_size.x = 100
 	line.add_child(lead)
 	for i in 5:
 		var pic := _icon("%s_%d" % [_tower, i], 88.0, Color(0, 0, 0, 0) if open else Color("#8d7854"))
 		pic.size_flags_horizontal = SIZE_EXPAND_FILL
 		line.add_child(pic)
-	v.add_child(_table(_tower_rows(_tower), 82.0, 18))
+	v.add_child(_table(_tower_rows(_tower), 100.0, 16))
 	var gap := _spacer(0)
 	gap.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(gap)
 	v.add_child(Art.Rule.make(656, 2))
-	var tricks := _row_box(14)   # ba chiêu mua trong trận sau khi trụ hết cấp
-	v.add_child(tricks)
+	v.add_child(_left(Lang.t("Chiêu: vào trận mới mua, bằng vàng, sau khi trụ chọn nhánh cuối"), 17, RED, true))
 	for a in Arts.of(_tower):
-		var q := _row_box(8)
-		q.size_flags_horizontal = SIZE_EXPAND_FILL
-		tricks.add_child(q)
-		q.add_child(SkillBadge.make("art_" + a.id, Color(Emblems.DISC[_tower]), 46.0))
-		var words := _column_box(-1)
-		q.add_child(words)
-		words.add_child(_left(a.name, 17, INK, true))
-		var about_it := _left(Arts.info(a, Arts.MAX), 13, SOFT, false, 156)
-		about_it.add_theme_constant_override("line_spacing", -3)
-		words.add_child(about_it)
-	v.add_child(Art.Rule.make(656, 1))
-	var row := _row_box(20)
-	v.add_child(row)
-	var ranks: Array = sv.perks_of(_tower)
-	for i in 3:
-		var p: Dictionary = Data.PERKS[Data.perks_of(_tower)[i]]
-		var r: int = ranks[i]
-		var col := _column_box(3)
-		col.size_flags_horizontal = SIZE_EXPAND_FILL
-		row.add_child(col)
-		col.add_child(_left(p.name, 20, INK, true))
-		col.add_child(Pips.make(r))
-		col.add_child(_left(Lang.t(p.info) % p.val[r - 1] if r > 0 else Lang.t("Chưa nâng"), 16, INK, false, 200))
-		if r < Data.PERK_MAX:
-			col.add_child(_left(Lang.t("Bậc %d: %s") % [r + 1, Lang.t(p.info) % p.val[r]], 16, BLUE, false, 200))
-		var fill := _spacer(0)
-		fill.size_flags_vertical = SIZE_EXPAND_FILL
-		col.add_child(fill)
-		var b := _raise_button(i, r, r >= Data.PERK_MAX, "" if open else Lang.t("Chưa mở khóa"), sv.can_raise_perk(_tower, i), _raise_perk.bind(i))
-		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		col.add_child(b)
-
-
-func _raise_perk(i: int) -> void:
-	if game.save.raise_perk(_tower, i):
-		game.sfx.play("upgrade", 0.1, 0.0)
-	_raised = i
-	_towers()
-	_raised = -1
+		var row := _row_box(12)
+		v.add_child(row)
+		row.add_child(SkillBadge.make("art_" + a.id, Color(Emblems.DISC[_tower]), 52.0))
+		var words := _column_box(1)
+		words.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(words)
+		var top := _row_box(10)
+		words.add_child(top)
+		top.add_child(_left(a.name, 19, INK, true))
+		top.add_child(_left(Lang.t("Hồi chiêu %d giây") % a.cd, 15, SOFT))
+		var pay := _left(Lang.t("Giá từng bậc: %d, %d, %d vàng") % a.cost, 15, SOFT)
+		pay.size_flags_horizontal = SIZE_EXPAND_FILL
+		pay.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		top.add_child(pay)
+		words.add_child(_left(Lang.t("Bậc %d: %s") % [1, Arts.info(a, 1)], 15, INK))
+		words.add_child(_left(Lang.t("Bậc %d: %s") % [Arts.MAX, Arts.info(a, Arts.MAX)], 15, BLUE))
 
 
 # ---------------------------------------------------------------- mở đầu vùng
@@ -1269,7 +1240,7 @@ func _resume() -> void:
 	_enter(game.save.battle_level(), game.resume_level)
 
 
-## Trước trận: xem màn này có quái gì rồi chọn nhà và chiêu mang theo.
+## Trước trận: xem màn này có quái gì rồi chọn tướng, nhà và chiêu mang theo.
 func _start(i: int) -> void:
 	var m := Levels.get_level(i)
 	_kit = Levels.kit(m, game.save.kits.get(m.id))
@@ -1282,20 +1253,20 @@ func _go_in(i: int) -> void:
 	_enter(i, game.start_level.bind(i))
 
 
-# ---------------------------------------------------------------- chọn nhà, chọn chiêu
+# ---------------------------------------------------------------- chọn tướng, nhà, chiêu
 
 ## Bộ đang chọn trên trang này: {"towers", "spells"}.
 var _kit := {}
 
 
-## Trên cùng là quái của màn, bên trái là nhà, bên phải là chiêu.
+## Trên cùng là quái của màn, bên trái là nhà, bên phải là chiêu, dưới cùng là tướng.
 func _prepare(i: int) -> void:
 	page = "kit"
 	var m := Levels.get_level(i)
 	_open_page("%d. %s" % [m.num, Lang.t(m.name)])
 	var foes := Levels.foes(m)
 	var kinds: Array = Data.ENEMIES.keys().filter(func(k): return foes.has(k))
-	var pc := _sheet(Vector2(24, 62), Vector2(Data.W - 48, 164), 17, Woodcut.SHEET, Vector2(14, 8))
+	var pc := _sheet(Vector2(24, 62), Vector2(Data.W - 48, 142), 17, Woodcut.SHEET, Vector2(14, 8))
 	var v := _column_box(2)
 	pc.add_child(v)
 	v.add_child(_left(Lang.t("Quái ở màn này"), 20, INK, true))
@@ -1309,7 +1280,8 @@ func _prepare(i: int) -> void:
 	var tip := _button(Lang.t("Lấy bộ gợi ý"), func():
 		_kit = Levels.kit(m)
 		_prepare(i), "sheet", 0.0, 18)
-	_put(tip, Vector2(24, 582), Vector2(170, 42))
+	_put(tip, Vector2(Data.W - 24 - 170, 10), Vector2(170, 42))
+	_kit_heroes(i)
 	var go := _button(Lang.t("Vào trận"), _go_in.bind(i), "red", 0.0, 24)
 	_put(go, Vector2(Data.W - 24 - 262, 578), Vector2(262, 48))
 	_focus(go)
@@ -1371,10 +1343,34 @@ static func traits(d: Dictionary) -> String:
 	return ", ".join(out.slice(0, 2))
 
 
+func _kit_heroes(i: int) -> void:
+	var sv = game.save
+	var stars: int = sv.total_stars()
+	sv.heroes = Heroes.clean_pick(sv.heroes, stars)
+	_put(_kit_head(Lang.t("Tướng"), sv.heroes.size(), Heroes.PICK), Vector2(38, 548))
+	var w := 122.0
+	for j in Heroes.ORDER.size():
+		var id: String = Heroes.ORDER[j]
+		var d: Dictionary = Heroes.HEROES[id]
+		var open := Heroes.unlocked(id, stars)
+		var on: bool = sv.heroes.has(id)
+		var b := _card(func():
+			_take_hero(id)
+			_prepare(i), on, open, id)
+		b.disabled = not open
+		b.tooltip_text = "%s\n%s" % [Lang.t(d.role), Lang.t(d.desc)]
+		_put(b, Vector2(24 + j * (w + 7.0), 577), Vector2(w, 52))
+		_put(_icon(d.look, 46.0, Color(0, 0, 0, 0) if open else Color("#8d7854")), Vector2(1, 3), Vector2(46, 46), b)
+		_put(_left(d.name, 14, INK if open else SOFT, true), Vector2(48, 7), Vector2(w - 50, 18), b)
+		_put(_left(Lang.t("Cấp %d") % Heroes.level(sv.ranks_of(id)) if open else Lang.t("Cần %d sao") % d.stars, 13, SOFT if open else RED), Vector2(48, 26), Vector2(w - 50, 18), b)
+		if on:
+			_put(Tick.new(), Vector2(w - 24, 26), Vector2(24, 24), b)
+
+
 func _kit_houses(m: Dictionary, foes: Array) -> void:
 	var list: Array = m.towers
 	var most := mini(Data.MAX_HOUSES, list.size())
-	var pc := _sheet(Vector2(24, 236), Vector2(638, 336), 23, Woodcut.SHEET, Vector2(14, 8))
+	var pc := _sheet(Vector2(24, 212), Vector2(638, 334), 23, Woodcut.SHEET, Vector2(14, 8))
 	var v := _column_box(6)
 	pc.add_child(v)
 	v.add_child(_kit_head(Lang.t("Nhà"), _kit.towers.size(), most))
@@ -1392,7 +1388,7 @@ func _kit_houses(m: Dictionary, foes: Array) -> void:
 		b.tooltip_text = Lang.t(d.desc)
 		grid.add_child(b)
 		_put(_icon(k + "_0", 78.0), Vector2(4, 2), Vector2(78, 78), b)
-		_put(_left(Lang.t("%d vàng") % game.price(k, d.cost[0]), 15, SOFT), Vector2(80, 14), Vector2(w - 84, 20), b)
+		_put(_left(Lang.t("%d vàng") % d.cost[0], 15, SOFT), Vector2(80, 14), Vector2(w - 84, 20), b)
 		var good: Array = foes.filter(func(e): return Levels.counters(k, e))
 		for j in mini(good.size(), 4):   # quái mà nhà này trị tốt
 			_put(_icon(good[j], 26.0), Vector2(78 + (j % 2) * 26, 32 + (j / 2) * 24), Vector2(26, 26), b)
@@ -1409,7 +1405,7 @@ func _kit_houses(m: Dictionary, foes: Array) -> void:
 func _kit_spells(m: Dictionary) -> void:
 	var list := Levels.spells_in(m)
 	var most := mini(Data.MAX_SPELLS, list.size())
-	var pc := _sheet(Vector2(674, 236), Vector2(Data.W - 24 - 674, 336), 29, Woodcut.SHEET, Vector2(12, 8))
+	var pc := _sheet(Vector2(674, 212), Vector2(Data.W - 24 - 674, 334), 29, Woodcut.SHEET, Vector2(12, 8))
 	var v := _column_box(5)
 	pc.add_child(v)
 	v.add_child(_kit_head(Lang.t("Chiêu"), _kit.spells.size(), most))
@@ -1463,24 +1459,13 @@ func _enter(i: int, act: Callable) -> void:
 func _pause() -> void:
 	_clear(0.5)
 	var go := _button(Lang.t("Chơi tiếp"), game.toggle_pause, "red", 260.0, 24)
-	_panel([go, _button(Lang.t("Chơi lại từ đầu"), _ask.bind(Lang.t("Chơi lại từ đầu?"), Lang.t("Chơi lại"), _replay)), _button(Lang.t("Cài đặt"), _settings),
+	_panel([go, _button(Lang.t("Chơi lại từ đầu"), _replay), _button(Lang.t("Cài đặt"), _settings),
 		_button(Lang.t("Lưu, về trang chính"), func(): game.go_screen("menu")), Art.Rule.make(320),
 		_label(Lang.t("Chụm hai ngón tay: phóng to    Kéo: di chuyển") if game.touch else Lang.t("Lăn chuột: phóng to    Kéo chuột: di chuyển\n1-5: tướng và chiêu    F: tốc độ    F11: toàn màn hình"), 15, SOFT)], 380.0, 12, Lang.t("Tạm dừng"))
 	_focus(go)
 
 
 ## Hỏi lại trước khi bỏ ván đang chơi; chưa xây gì, chưa gọi quái thì khỏi hỏi.
-func _ask(text: String, yes: String, act: Callable) -> void:
-	if game.wave == 0 and game.towers.is_empty():
-		act.call()
-		return
-	page = "confirm"
-	_clear(0.5)
-	var no := _button(Lang.t("Hủy"), show_screen.bind("pause"), "red")
-	_panel([_label(Lang.t("Ván này (đợt %d) sẽ không được lưu") % game.wave, 19), no, _button(yes, act)], 380.0, 12, text)
-	_focus(no)
-
-
 func _leave_settings() -> void:
 	game.save.store()
 	if game.screen == "play":
@@ -1489,10 +1474,11 @@ func _leave_settings() -> void:
 		game.go_screen("menu")
 
 
+## Chơi lại màn này: qua trang chuẩn bị để đổi tướng, nhà, chiêu. Ván đang đánh vẫn được giữ cho tới lúc bấm Vào trận.
 func _replay() -> void:
-	game.save.drop_battle()
-	game.new_game()
-	show_screen("play")
+	var at: int = game.level
+	game.go_screen("levels")
+	_start(at)
 
 
 ## Mở từ trang chính hoặc từ bảng tạm dừng trong trận.
@@ -1682,10 +1668,6 @@ func show_end(win: bool, stars: int) -> void:
 		_tally(items)
 		main = _button(Lang.t("Chơi lại"), _replay, "red", 260.0, 24)
 		items.append(main)
-		items.append(_button(Lang.t("Chọn lại nhà, chiêu"), func():
-			var at: int = game.level
-			game.go_screen("levels")
-			_start(at)))
 		items.append(_button(Lang.t("Về trang chính"), func(): game.go_screen("menu")))
 	_panel(items, 440.0, 12, Lang.t("Chiến thắng") if win else Lang.t("Thất bại"), "red" if win else "plank")
 	_focus(main)
