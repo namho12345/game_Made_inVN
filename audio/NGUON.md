@@ -13,7 +13,9 @@ CC0 cho dùng tự do, kể cả thương mại, không bắt buộc ghi nguồn
 
 Nhạc trong `music/` và các khúc nhạc hiệu (tù và, lên cấp, thắng, thua…) soạn riêng cho game trên thang ngũ cung,
 chơi bằng nhạc cụ thu mẫu của MuseScore_General (Frank Wen, Michael Cowgill, S. Christian Collins – giấy phép MIT).
-Nhạc từng vùng (`r1`…`r4`) và nhạc trùm (`boss`) do `tools/make_music.py` soạn và phối.
+Nhạc từng vùng (`r1`…`r5`) và nhạc trùm (`boss`) do `tools/make_music.py` soạn và phối.
+
+Tiếng nước (`splash_*`) tổng hợp bằng `tools/make_splash.py`, không lấy từ bộ thu âm nào.
 
 Giọng hô tiếng Việt và tiếng Anh trong `voice/vi/`, `voice/en/` là **giọng máy đọc**, tạo bằng [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)
 (Supertone, giấy phép OpenRAIL-M, hãng không giữ quyền với âm thanh tạo ra) qua `tools/make_voices.py`.

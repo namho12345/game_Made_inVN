@@ -117,21 +117,21 @@ func _look(c: Node, where: String) -> void:
 func _pages() -> void:
 	var m = game.menus
 	var sv = game.save
-	for i in 40:
+	for i in game.Levels.count():
 		sv.stars[game.Levels.get_level(i).id] = 1 + i % 3
 	for k in Data.ENEMIES:
 		sv.seen[k] = true
 	for want in ["en", "vi"]:
 		game.set_lang(want)
-		for p in ["menu", "levels", "heroes", "towers", "foes", "feats", "settings", "graphics"]:
+		for p in ["menu", "levels", "heroes", "spells", "towers", "foes", "feats", "settings", "graphics"]:
 			m.show_screen(p)
 			_look(m, "%s/%s" % [want, p])
-		for i in 40:
-			m._region = i / 8
+		for i in game.Levels.count():
+			m._region = game.Levels.get_level(i).region
 			m.show_screen("levels")
 			m._describe(i)
 			_look(m, "%s/màn %d" % [want, i + 1])
-		for i in 40:
+		for i in game.Levels.count():
 			m._intro(i)
 			_look(m, "%s/mở đầu %d" % [want, i + 1])
 		for k in Data.ENEMIES:
@@ -146,6 +146,15 @@ func _pages() -> void:
 			m._look = k
 			m.show_screen("heroes")
 			_look(m, "%s/%s" % [want, k])
+		for k in Data.ABIL:
+			for q in [[], [0, 1], [1, 3]]:
+				sv.spells = {k: q} if not q.is_empty() else {}
+				m._spell = k
+				m.show_screen("spells")
+				_look(m, "%s/%s %s" % [want, k, q])
+				m._start(9)
+				_look(m, "%s/chọn chiêu %s %s" % [want, k, q])
+		sv.spells = {}
 	m.show_screen("menu")
 
 

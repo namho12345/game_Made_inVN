@@ -9,6 +9,7 @@ const Waves = preload("res://scripts/waves.gd")
 const Sprites = preload("res://scripts/sprites.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const Arts = preload("res://scripts/arts.gd")
+const Spells = preload("res://scripts/spells.gd")
 const Emblems = preload("res://scripts/view/emblems3d.gd")
 const Woodcut = preload("res://scripts/woodcut.gd")
 const Ink = preload("res://scripts/ink.gd")
@@ -458,6 +459,8 @@ func _skills_key() -> Array:
 		var h = b.h
 		var left: float = _wait(b)
 		out.append_array([b.p, _picked(b), ceili(left), int(left / _full(b) * 240.0), g.mouse.distance_to(b.p) < 27.0 * g.ui])
+		if h == null:
+			out.append_array([g.spell_up.get(b.id, []).hash()])
 		if h != null:
 			out.append_array([h.hid, h.dead, h.level, int(clampf(h.hp_seen() / h.max_hp, 0.0, 1.0) * 84.0), int(h.skill_cd / h.hdef.skills[0].cd * 60.0)])
 	return out
@@ -512,6 +515,8 @@ func _abilities(P, f: Font) -> void:
 			P.hp_bar(c + Vector2(0, 31), 42.0, clampf(h.hp_seen() / h.max_hp, 0.0, 1.0), Color("#ffd24a"))
 			P.circle(c + Vector2(20, -19), 9.0, Color("#123247"))
 			P.text(f, str(h.level), c + Vector2(20, -19), 14, Color("#bfe8ff"), "center")
+		else:
+			_spell_pips(P, c, id)
 		P.pop()
 		if g.mouse.distance_to(c) < 27.0 * g.ui:
 			tip_x = c.x
@@ -519,7 +524,7 @@ func _abilities(P, f: Font) -> void:
 				var s: Dictionary = h.hdef.skills[0]
 				tip = Lang.t("%s (đang ngất)") % Lang.t(h.hdef.name) if h.dead else Lang.t("%s, tự ra chiêu %s") % [Lang.t(h.hdef.name), Lang.t(s.name)]
 			else:
-				tip = "%s: %s" % [Lang.t(Data.ABIL[id].name), Lang.t(Data.ABIL[id].desc)]
+				tip = "%s: %s" % [Lang.t(Data.ABIL[id].name), _spell_text(id)]
 			if not g.touch:
 				tip += " [%d]" % (i + 1)
 	if tip != "":
@@ -528,6 +533,21 @@ func _abilities(P, f: Font) -> void:
 		P.zoom(at, g.ui)
 		_tip(P, f, at, tip)
 		P.pop()
+
+
+## Chiêu id đang làm được gì: đã nâng thì ghi nhánh đang theo.
+func _spell_text(id: String) -> String:
+	var q: Dictionary = game.boon(id)
+	return Lang.t(Data.ABIL[id].desc) if q.is_empty() else "%s, %s" % [Lang.t(q.name), Spells.info(q, q.i + 1)]
+
+
+## Ba chấm bậc dưới đáy nút chiêu đã nâng.
+func _spell_pips(P, c: Vector2, id: String) -> void:
+	if not game.spell_up.has(id):
+		return
+	for i in Spells.MAX:
+		P.circle(c + Vector2((i - 1) * 9.0, 25.0), 4.0, Color("#1d140c"))
+		P.circle(c + Vector2((i - 1) * 9.0, 25.0), 2.8, Color("#ffd24a") if i < game.spell_up[id][1] else Color("#6b5a40"))
 
 
 ## Dòng hướng dẫn ở đáy màn hình, chỉ hiện khi cần.
@@ -665,6 +685,10 @@ func _menu(P, f: Font) -> void:
 			col2 = CREAM
 		elif tw.kind == "poison":
 			line1 = Lang.t("Độc %d mỗi giây, tốc độ %s giây") % [roundi(tw.venom()), Lang.num(tw.pace(), 1)]
+			line2 = Lang.t("Ưu tiên %s") % Lang.t(tw.AIMS[tw.aim][1])
+			col2 = Color("#9fe0ff")
+		elif tw.kind == "mirror":
+			line1 = Lang.t("Mỗi giây %d máu, bám đủ %d giây thì %d") % [dm[0], int(Data.WARM), dm[1]]
 			line2 = Lang.t("Ưu tiên %s") % Lang.t(tw.AIMS[tw.aim][1])
 			col2 = Color("#9fe0ff")
 		elif tw.kind == "barracks":

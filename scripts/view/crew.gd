@@ -7,6 +7,7 @@ const Towers = preload("res://scripts/view/towers3d.gd")
 const V = preload("res://scripts/view/view3d.gd")
 const Aid = preload("res://scripts/view/aid_towers3d.gd")
 const Field = preload("res://scripts/view/field_towers3d.gd")
+const Craft = preload("res://scripts/view/craft_towers3d.gd")
 
 ## Chỗ đứng của lính nỏ trên sàn chòi, theo dạng tháp.
 const BOW := [[Vector2(0, 0)], [Vector2(-0.2, 0.05), Vector2(0.2, -0.05)], [Vector2(-0.2, 0.06), Vector2(0.2, -0.06)],
@@ -86,6 +87,16 @@ static func make(kind: String, look: int, n: Node3D, r: Dictionary) -> void:
 		a._hold = 1.0
 		r.crew.append(a)
 		r.reel = 0.0
+		return
+	if kind == "wheel":
+		var a = _man(n, "winder", Craft.PUMPER + Vector3(0, 0.22 if look < 2 else 0.28, 0), PI / 4.0)
+		a.crank = 0.0
+		a._hold = 1.0
+		r.crew.append(a)
+		r.reel = 0.0
+		return
+	if kind == "mirror":
+		r.crew.append(_man(n, "herbalist", Craft.KEEPER + Vector3(0, Craft.FLOOR[look] + 0.015, 0), PI / 4.0))
 		return
 	if kind == "poison":
 		var p: Vector3 = Aid.BREWER[look] + Vector3(0, Aid.HEARTH[look] + 0.015, 0)
@@ -281,6 +292,57 @@ static func fly(tw, r: Dictionary, dt: float, since: float, t: float) -> void:
 	s.position = s.position.lerp(at, 1.0 - exp(-dt * 7.0)) if dt > 0.0 else at
 	s.rotation = Vector3(-0.55 + dive * 0.5, sin(ph * 0.7) * 0.25, -cos(ph) * 0.24 - dive * 0.5 * signf(d.x))
 	Towers.string(r.parts.line, Vector3(0.02, y + 0.62, 0.0) + Vector3(sin(a.yaw), 0, cos(a.yaw)) * 0.20, s.position)
+
+
+## Cọn Nước: bánh xe quay đều, lúc phun thì quay vọt lên; người guồng nước quay tay theo, vòi quay về phía quái.
+static func pump(tw, r: Dictionary, dt: float, fired: bool, since: float) -> void:
+	var a = r.crew[0]
+	_scan(tw, r, dt)
+	if fired:
+		r.aim = tw.angle
+	var rush: float = maxf(0.0, 1.0 - since / 0.8)
+	r.parts.wheel.rotation.z -= dt * (0.9 + (0.7 if r.foe != null else 0.0) + 5.0 * rush)
+	r.reel = fposmod(r.reel + dt * (3.0 + 5.0 * rush), TAU)
+	a.crank = r.reel
+	a._rest_t = 2.0
+	a._fight = 0.0
+	a.tick(dt, a.position, 0.0, atan2(-a.position.x, Craft.WHEEL_Z - a.position.z) if r.foe == null else PI / 2.0 - r.aim)
+	if r.parts.has("spout"):
+		var s: Node3D = r.parts.spout
+		s.rotation.y = lerp_angle(s.rotation.y, PI / 2.0 - r.aim, 1.0 - exp(-dt * (9.0 if since > 0.1 else 40.0)))
+	if dt <= 0.0:
+		return
+	var f = tw.game.fx
+	if f.rng.randf() < dt * (5.0 + 26.0 * rush):   # nước rơi từ ống múc
+		var R: float = Craft.WHEEL_R[r.look]
+		var up: float = f.rng.randf_range(-0.5, 1.6)
+		var at: Vector3 = r.n.global_position + Vector3(cos(up) * R, Craft.AXLE[r.look] + sin(up) * R, Craft.WHEEL_Z + 0.16)
+		f.droplet(at, Vector3(0.25, 0.1, 0.1))
+
+
+## Gương Đồng: giá gương xoay theo con đang bị chiếu. Trả về các tia [điểm đầu, điểm cuối, độ nóng 0–1].
+static func shine(tw, r: Dictionary, dt: float) -> Array:
+	var g = tw.game
+	var a = r.crew[0]
+	_scan(tw, r, dt)
+	var lit: Array = tw.beams.filter(func(q): return g.alive(q.e) and not q.e.under) if tw.frozen_t <= 0.0 and g.t - tw.shot_at < 0.5 else []
+	if not lit.is_empty():
+		r.aim = (lit[0].e.position - tw.position).angle()
+	var face: float = PI / 2.0 - r.aim
+	r.parts.turn.rotation.y = lerp_angle(r.parts.turn.rotation.y, face, 1.0 - exp(-dt * 8.0))
+	a._fight = 0.0
+	a.tick(dt, a.position, 0.0, face if r.foe != null else PI / 4.0)
+	var out := []
+	for i in lit.size():
+		var disc: Node3D = r.parts.discs[i % r.parts.discs.size()]
+		var e = lit[i].e
+		var hot: float = clampf((tw.warmth(lit[i].t) - 1.0) / maxf(tw.stat("ramp") - 1.0, 0.1), 0.0, 1.0)
+		var to: Vector3 = g.view.at(e.position, e.up())
+		if i > 0:
+			var d := to - disc.global_position
+			disc.rotation.y = lerp_angle(disc.rotation.y, atan2(d.x, d.z), 1.0 - exp(-dt * 8.0))
+		out.append([disc.global_position + disc.global_basis.z.normalized() * 0.06, to, hot])
+	return out
 
 
 ## Bình bay ra từ tay thầy thuốc: lệch hình lúc đầu rồi nhập dần vào đường bay của luật chơi.

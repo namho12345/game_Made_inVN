@@ -7,10 +7,10 @@ const Data = preload("res://scripts/data.gd")
 const Lang = preload("res://scripts/lang.gd")
 
 const SFX_DIR := "res://audio/sfx/"
-## r1..r4: nhạc riêng của vùng (số thứ tự từ 0). Vùng đầu dùng "battle".
+## r1..r5: nhạc riêng của vùng (số thứ tự từ 0). Vùng đầu dùng "battle".
 const MUSIC := {
 	"menu": "res://audio/music/menu.ogg", "battle": "res://audio/music/battle.ogg", "boss": "res://audio/music/boss.ogg",
-	"r1": "res://audio/music/r1.ogg", "r2": "res://audio/music/r2.ogg", "r3": "res://audio/music/r3.ogg", "r4": "res://audio/music/r4.ogg",
+	"r1": "res://audio/music/r1.ogg", "r2": "res://audio/music/r2.ogg", "r3": "res://audio/music/r3.ogg", "r4": "res://audio/music/r4.ogg", "r5": "res://audio/music/r5.ogg",
 }
 const MUSIC_DB := -17.0
 const DUCK_DB := -28.0

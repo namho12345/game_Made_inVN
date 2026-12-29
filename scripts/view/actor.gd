@@ -5,6 +5,7 @@ extends Node3D
 const Cast = preload("res://scripts/view/cast.gd")
 const Beast = preload("res://scripts/view/beast.gd")
 const Serpent = preload("res://scripts/view/serpent.gd")
+const Wisp = preload("res://scripts/view/wisp.gd")
 const Wolf = preload("res://scripts/view/wolf.gd")
 const Bat = preload("res://scripts/view/bat.gd")
 const V = preload("res://scripts/view/view3d.gd")
@@ -14,11 +15,11 @@ const MOVES = Moves.MOVES
 ## Cỡ chung của mọi nhân vật ngoài trận.
 const SIZE := 0.72
 ## To xác: đòn thường không xô nổi, vụ nổ chỉ hất nhẹ.
-const BIG := ["king", "ogre", "chief", "golem"]
+const BIG := ["king", "ogre", "chief", "golem", "treant"]
 const BIG_FALLS := {"king": ["fall_apart", "fall_apart2", "fall_knees", "fall_knees2", "death_s"],
 	"ogre": ["fall_timber", "fall_timber2", "fall_sit", "fall_sit2", "fall_stagger"],
 	"chief": ["fall_timber", "fall_timber2", "fall_sit", "fall_sit2", "fall_stagger"],
-	"golem": ["fall_timber", "fall_timber2", "fall_knees", "fall_drop", "fall_drop2"]}
+	"golem": ["fall_timber", "fall_timber2", "fall_knees", "fall_drop", "fall_drop2"], "treant": ["fall_timber", "fall_timber2", "fall_stagger"]}
 ## Tướng ngất: ngã kiểu nào cũng phải nằm ngửa hoặc nghiêng để còn chống tay ngồi dậy được.
 const FAINTS := {"hero": ["fall_stagger", "fall_back", "fall_twist"], "hero_nguyet": ["fall_twist2", "fall_drop", "fall_stagger2"],
 	"hero_son": ["fall_sit", "fall_stagger", "fall_thrown"], "hero_van": ["fall_sit2", "fall_drop2", "fall_back"], "hero_hac": ["fall_thrown2", "fall_twist", "fall_back2"]}
@@ -154,7 +155,7 @@ func setup(k: String, at: Vector3, face: float) -> void:
 	_big = BIG.has(k)
 	_hero = k.begins_with("hero")
 	if Beast.KINDS.has(k):
-		beast = Wolf.new() if k.begins_with("wolf") else (Bat.new() if k == "bat" else Serpent.new())
+		beast = Wolf.new() if k.begins_with("wolf") else {"bat": Bat, "serpent": Serpent, "wisp": Wisp}[k].new()
 		add_child(beast)
 		beast.setup(k)
 		body = beast.body
@@ -733,6 +734,12 @@ func die(cause := "", push_yaw := 0.0, heavy := false, frozen := false) -> void:
 	body.set_instance_shader_parameter("tint", Color(0.8, 0.8, 0.82) if cause != "poison" else Color(0.62, 0.86, 0.42))
 	body.custom_aabb = AABB(Vector3(-3.2, -3.0, -3.2), Vector3(6.4, 7.0, 6.4))
 	var known := not is_nan(push_yaw) and cause != "" and cause != "burn" and cause != "poison"
+	if fainted:   # đang nằm sẵn rồi thì nằm luôn, không đứng lên ngã lại
+		_turn = Vector2(yaw, yaw)
+		_dir = Vector3.ZERO
+		thud = 0.0
+		_sink = 0.7
+		return
 	if beast:   # thú tự văng, tự rơi; ở đây chỉ còn đổi màu và chìm xuống đất
 		if beast.get_method_argument_count("die") < 3:
 			beast.die()

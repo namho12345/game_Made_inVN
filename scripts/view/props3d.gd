@@ -28,8 +28,8 @@ static func rock(k: Kit, snow := false) -> void:
 
 ## Núi đá vôi dựng đứng có cây bụi trên đỉnh.
 static func karst(k: Kit, theme: int) -> void:
-	var lo: Color = [Color("#7b7c72"), Color("#7b7c72"), Color("#68728a"), Color("#5f665c"), Color("#2b2628")][theme]
-	var hi: Color = [Color("#c3c0ae"), Color("#c3c0ae"), Color("#eef4ff"), Color("#9aa08a"), Color("#6b5a55")][theme]
+	var lo: Color = [Color("#7b7c72"), Color("#7b7c72"), Color("#68728a"), Color("#5f665c"), Color("#2b2628"), Color("#4b5854")][theme]
+	var hi: Color = [Color("#c3c0ae"), Color("#c3c0ae"), Color("#eef4ff"), Color("#9aa08a"), Color("#6b5a55"), Color("#8b9c8c")][theme]
 	for q in [[0.0, 0.0, 1.0, 3.6], [0.85, 0.25, 0.72, 2.5], [-0.8, 0.2, 0.66, 2.1], [0.2, 0.7, 0.6, 1.5]]:
 		var h: float = q[3]
 		var r: float = q[2]
@@ -49,11 +49,30 @@ static func karst(k: Kit, theme: int) -> void:
 				var t := float(i) / rows
 				var col := k.jit(lo.lerp(hi, 0.25 + 0.65 * t * (0.6 + 0.4 * sin(s * 2.3 + ph))), 0.09)
 				k.quad(ring.call(i, s), ring.call(i + 1, s), ring.call(i + 1, s + 1), ring.call(i, s + 1), col, ctr)
-		if theme < 2 or theme == 3:
+		if theme < 2 or theme == 3 or theme == 5:
 			for z in 7:
 				var a := k.rnd(0, TAU)
 				var p := Vector3(q[0] + cos(a) * r * k.rnd(0.0, 0.62), h - k.rnd(0.32, 0.62), q[1] + sin(a) * r * k.rnd(0.0, 0.62))
 				Plants._puff(k, p, k.rnd(0.18, 0.30) * r * 1.3, p - Vector3(0, 0.1, 0), k.jit(Color("#4f6a35"), 0.1), Plants.SMALL, 9, 0.42)
+
+
+## Khúc cây mục mọc nấm tự sáng.
+static func shrooms(k: Kit) -> void:
+	var bark := Color("#54483a")
+	k.push(Vector3(-0.02, 0.10, -0.08), Vector3(0, 0.35, 0.06))
+	k.rod(Vector3(-0.36, 0, 0), Vector3(0.34, 0.02, 0), 0.115, 0.095, bark, 9)
+	k.rod(Vector3(-0.365, 0, 0), Vector3(-0.37, 0, 0), 0.09, 0.02, Color("#a08a62"), 9)
+	k.ball(Vector3(-0.06, 0.09, 0.0), Vector3(0.24, 0.045, 0.10), Color("#5f7d3e"), 9, 0.14, Color("#8aa552"), true)
+	k.pop()
+	for q in [[-0.24, 0.12, 0.30, 0.15], [-0.05, 0.20, 0.42, 0.20], [0.14, 0.10, 0.25, 0.125], [0.27, 0.03, 0.33, 0.14], [-0.36, -0.02, 0.19, 0.09], [0.06, 0.30, 0.14, 0.075]]:
+		var top := Vector3(q[0] + k.rnd(-0.03, 0.03), q[2], q[1])
+		var r: float = q[3]
+		k.rod(Vector3(q[0], -0.03, q[1]), top, r * 0.24, r * 0.17, Color("#dcd6bd"), 6)
+		k.lathe(top, [[r * 0.25, -0.012, Color(0.55, 1.0, 0.88, 0.30)], [r, 0.0, Color(0.34, 0.80, 0.74, 0.62)], [r * 0.82, r * 0.42, Color("#3b7f7c")], [r * 0.42, r * 0.66, Color("#5b9c90")], [0.0, r * 0.72, Color("#86b8a4")]], 11)
+		for i in 3:
+			var a := i * 2.1 + r * 20.0
+			k.ball(top + Vector3(cos(a) * r * 0.58, r * 0.50, sin(a) * r * 0.58), Vector3(1, 0.6, 1) * r * 0.13, Color(0.80, 1.0, 0.94, 0.4), 5)
+	k.shade_ground(0.12, 0.35)
 
 
 ## Cột đá ba-dan sáu cạnh, khe còn đỏ.

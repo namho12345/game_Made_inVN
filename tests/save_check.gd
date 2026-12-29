@@ -18,6 +18,8 @@ const CASES := [
 	[30, "hard", 6, 20.0, ["serpent", "chief"]],
 	[38, "endless", 3, 25.0, ["golem", "imp", "imp"]],
 	[39, "", 6, 22.0, ["golem", "golem", "ogre"]],
+	[45, "", 7, 16.0, ["corpse", "corpse", "corpse", "wisp", "bull"]],
+	[49, "", 8, 20.0, ["treant", "corpse", "corpse", "bull"]],
 ]
 
 var game
@@ -62,7 +64,7 @@ func _run() -> void:
 			game.save.stars[Levels.get_level(i).id] = 3
 		for i in CASES.size():
 			await _same(i)
-		for k in ["đạn", "đạn nhắm quái", "đá núi lửa", "khói độc", "vũng độc", "trùm nổi giận", "trúng độc", "đang cháy", "lính gục", "tướng ngất", "dân quân", "bị chặn", "trụ đã bán", "hàng chờ", "nước ngập", "trụ đóng băng", "chiêu trụ", "chông", "tù và", "bộ nhà"]:
+		for k in ["đạn", "đạn nhắm quái", "đá núi lửa", "khói độc", "vũng độc", "trùm nổi giận", "trúng độc", "đang cháy", "lính gục", "tướng ngất", "dân quân", "bị chặn", "trụ đã bán", "hàng chờ", "nước ngập", "trụ đóng băng", "chiêu trụ", "chông", "tù và", "bộ nhà", "chiêu đã nâng", "tia gương", "quái ướt", "quái nằm chờ dậy"]:
 			_check(met.has(k), "chưa lần nào chụp trúng lúc có %s" % k)
 		game.set_process(true)
 		await _buttons()
@@ -87,6 +89,8 @@ func _setup(i: int) -> void:
 	g.save.heroes = [Heroes.ORDER[i % 5], Heroes.ORDER[(i + 2) % 5]]
 	for id in Heroes.ORDER:
 		g.save.ranks[id] = [3, 3, 3]
+	for id in Data.ABIL:
+		g.save.spells[id] = [i % 2, 1 + i % 3]
 	seed(100 + i)
 	g.kit = {} if i % 2 == 0 else Levels.kit(Levels.get_level(c[0]))
 	await g.start_level(c[0])
@@ -131,6 +135,19 @@ func _setup(i: int) -> void:
 	_play(1.2)
 	g.cast_ability("meteor", g.paths[0].pos_at(300.0))
 	_play(0.2)
+	for tw in g.towers:   # đưa một con tới trước gương cho tia đang bám lúc chụp
+		if tw.kind == "mirror" and tw.frozen_t <= 0.0:
+			var e = g.spawn_enemy("orc", c[2], g.near_path(tw.position).path)
+			e.d = g.near_path(tw.position).d
+			e.max_hp = 1e5
+			e.hp = 1e5
+			_play(0.4)
+			break
+	for e in g.enemies:   # con đang nằm chờ dậy cũng phải lưu được
+		if e.kind == "corpse" and not e.risen and not e.dead:
+			e.burn_t = 0.0
+			e.hurt(1e6, "true", 0.0, {"by": "lava"})
+			break
 
 
 func _note() -> void:
@@ -155,6 +172,10 @@ func _note() -> void:
 		"chông": not g.traps.is_empty(),
 		"tù và": g.horn_t > 0.0,
 		"bộ nhà": not g.kit.is_empty(),
+		"chiêu đã nâng": not g.spell_up.is_empty(),
+		"tia gương": g.towers.any(func(tw): return not tw.beams.is_empty()),
+		"quái ướt": g.enemies.any(func(e): return e.wet_t > 0.0),
+		"quái nằm chờ dậy": g.enemies.any(func(e): return e.down_t > 0.0),
 		"trụ đóng băng": g.towers.any(func(tw): return tw.frozen_t > 0.0),
 	}
 	for k in q:

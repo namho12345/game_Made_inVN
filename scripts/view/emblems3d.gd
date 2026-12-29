@@ -27,17 +27,21 @@ const VENOM := Color(0.50, 0.88, 0.20, 0.45)
 const LIFE := Color(0.45, 0.95, 0.50, 0.40)
 const HEX := Color(0.74, 0.46, 1.0, 0.35)
 const WIND := Color(0.86, 0.96, 1.0, 0.45)
+const WATER := Color(0.30, 0.74, 1.0, 0.5)
+const FOAM := Color(0.88, 0.98, 1.0, 0.45)
 
 const KEYS := ["meteor", "reinf_call", "horn", "herbs", "gale", "lava",
 	"whirl", "cleave", "vigor", "rain", "pierce", "eagle", "quake", "thorns", "wall", "frost", "spring", "arc", "dash", "evade", "crit",
 	"art_hail", "art_snipe", "art_flare", "art_salve", "art_net", "art_guard", "art_beam", "art_push", "art_hex", "art_salvo", "art_oil", "art_slam",
 	"art_rush", "art_dread", "art_cheer", "art_fog", "art_melt", "art_spill", "art_field", "art_spring", "art_snare", "art_dive", "art_gust", "art_lull",
+	"art_swarm", "art_scorch", "art_crowd", "art_vet", "art_fury", "art_fear", "art_wake", "art_bark", "art_freeze", "art_swirl",
+	"art_geyser", "art_shower", "art_rinse", "art_glare", "art_lance", "art_focus",
 	"up", "sell", "rally", "aim_first", "aim_strong", "aim_weak", "aim_air"]
 ## Màu mảng tròn lót dưới biểu tượng của từng chiêu tướng và chiêu trụ.
 const DISC := {
 	"whirl": "#1f5a5c", "cleave": "#2a4f6e", "vigor": "#2f6b4a", "rain": "#3a3f78", "pierce": "#5a3a6b", "eagle": "#7a5a1c", "quake": "#7a4420", "thorns": "#6b2f2a",
 	"wall": "#4a5260", "frost": "#235a80", "spring": "#256a4c", "arc": "#3a3a86", "dash": "#6b2436", "evade": "#4a3a78", "crit": "#7a2020",
-	"archer": "#5a4a22", "barracks": "#34506b", "mage": "#3f3578", "artillery": "#6e3f20", "drum": "#7a5418", "poison": "#33591f", "spike": "#5c4630", "kite": "#2c6076",
+	"archer": "#5a4a22", "barracks": "#34506b", "mage": "#3f3578", "artillery": "#6e3f20", "drum": "#7a5418", "poison": "#33591f", "spike": "#5c4630", "kite": "#2c6076", "wheel": "#1f5f72", "mirror": "#8a5a18",
 }
 
 
@@ -57,14 +61,7 @@ static func build(k: Kit, id: String) -> void:
 				_spear(k, Vector3(s * 0.62, -0.92, -0.1), Vector3(-s * 0.50, 0.92, -0.1))
 			_round_shield(k, 0.52, Color("#a8803e"), RED)
 		"horn":
-			# sừng trâu cong, miệng loe quay sang phải
-			var pts := [Vector3(-0.86, 0.42, 0), Vector3(-0.72, 0.02, 0.04), Vector3(-0.38, -0.32, 0.08), Vector3(0.06, -0.38, 0.12), Vector3(0.44, -0.16, 0.18), Vector3(0.66, 0.20, 0.26)]
-			k.tube(pts, 0.07, 0.36, Color("#4a3a30"), 12)
-			for q in [[1, 0.13], [3, 0.25]]:
-				var d: Vector3 = (pts[q[0] + 1] - pts[q[0] - 1]).normalized() * 0.055
-				k.rod(pts[q[0]] - d, pts[q[0]] + d, q[1] + 0.03, q[1] + 0.05, GOLD, 12)
-			k.rod(pts[5] - Vector3(0.05, 0.08, 0.02), pts[5] + Vector3(0.05, 0.08, 0.02), 0.38, 0.42, GOLD, 14)
-			k.tube([pts[1], Vector3(-0.42, 0.44, 0.10), Vector3(0.10, 0.36, 0.14), pts[4]], 0.03, 0.03, RED, 6)
+			_horn(k)
 			for i in 3:
 				var a := 0.25 + i * 0.42
 				k.rod(Vector3(0.74, 0.36, 0.2) + Vector3(cos(a), sin(a), 0) * 0.30, Vector3(0.62, 0.36, 0.2) + Vector3(cos(a), sin(a), 0) * 0.62, 0.035, 0.05, EMBER, 6)
@@ -254,6 +251,90 @@ static func build(k: Kit, id: String) -> void:
 			k.pop()
 			for q in [[-0.50, 0.36, 0.30], [-0.06, 0.74, 0.22]]:
 				_note(k, Vector3(q[0], q[1], 0.2), q[2])
+		"art_swarm":
+			for q in [[-0.50, 0.30, 0.30], [0.12, -0.52, 0.36], [0.40, 0.40, 0.26]]:
+				var at := Vector3(q[0], q[1], 0.1)
+				k.rod(at, at + Vector3(q[2] * 1.9, q[2] * 1.9, -0.2), q[2] * 0.85, 0.0, FIRE, 8, EMBER)
+				k.push(at)
+				k.ball(Vector3.ZERO, Vector3.ONE * q[2], Color("#5a2412"), 8, 0.09, Color(1.0, 0.50, 0.14, 0.35), true)
+				k.pop()
+		"art_scorch":
+			k.ball(Vector3(0, -0.70, 0), Vector3(0.95, 0.20, 0.42), Color("#2c1a12"), 11, 0.07, Color(1.0, 0.40, 0.10, 0.4))
+			for q in [[-0.54, -0.62, 0.80], [0.0, -0.66, 1.30], [0.54, -0.62, 0.90]]:
+				_flame(k, Vector3(q[0], q[1], 0.15), q[2])
+		"art_crowd":
+			for q in [[-0.60, 0.10, -0.3, "#7f9ac0"], [0.60, 0.10, -0.3, "#7f9ac0"], [0.0, -0.10, 0.2, "#e6c34a"]]:
+				_man(k, Vector3(q[0], q[1], q[2]), Color(q[3]))
+		"art_vet":
+			k.push(Vector3(0, -0.12, 0))
+			_round_shield(k, 0.72, Color("#a8803e"), RED)
+			k.pop()
+			for i in 2:
+				_chevron(k, Vector3(0, 0.62 + i * 0.30, 0.3), 0.34, EMBER)
+		"art_fury":
+			k.push(Vector3(-0.14, -0.14, 0), Vector3.ZERO, Vector3.ONE * 0.86)
+			_horn(k)
+			k.pop()
+			for i in 2:
+				_chevron(k, Vector3(0.66, 0.30 + i * 0.36, 0.45), 0.28, EMBER)
+		"art_fear":
+			_skull(k, Vector3(-0.26, -0.06, 0.10), 0.66)
+			for i in 3:
+				var pts := []
+				for j in 6:
+					var a := -0.7 + j * 0.28
+					pts.append(Vector3(-0.26, -0.06, 0.1) + Vector3(cos(a), sin(a), 0) * (0.78 + i * 0.20))
+				k.tube(pts, 0.05, 0.05, HEX, 6)
+		"art_wake":
+			for i in 8:
+				var d := Vector3(cos(TAU * i / 8.0), sin(TAU * i / 8.0), 0)
+				k.rod(d * 0.66, d * 0.98, 0.07, 0.02, EMBER, 6)
+			_heart(k, Vector3(0, 0, 0.1), 0.62)
+		"art_bark":
+			_shield(k, Color("#7a5230"))
+			_leaf(k, Vector3(-0.34, -0.42, 0.30), Vector3(0.34, 0.46, 0.34), 0.30, LEAF.lightened(0.08))
+		"art_freeze":
+			for q in [[-0.44, -0.24, 0.42], [0.46, -0.30, 0.38], [0.0, 0.06, 0.66]]:
+				_crystal(k, Vector3(q[0], q[1], 0.0), q[2], ICE)
+		"art_swirl":
+			k.push(Vector3.ZERO, Vector3(0, PI, 0))
+			for q in [[0.40, 0.28, 0.95], [-0.36, 0.30, 1.0]]:
+				_gust(k, Vector3(-0.92, q[0], 0), q[2], q[1])
+			k.pop()
+			k.rod(Vector3(-0.30, 0.02, 0.35), Vector3(-0.98, 0.02, 0.35), 0.30, 0.0, GOLD, 4)
+			k.rod(Vector3(0.55, 0.02, 0.35), Vector3(-0.30, 0.02, 0.35), 0.10, 0.10, GOLD, 6)
+		"art_geyser":
+			k.lathe(Vector3(0, -0.92, 0), [[0.30, 0.0, WATER], [0.20, 0.55, WATER], [0.22, 1.10, FOAM], [0.0, 1.30, FOAM]], 12)
+			for i in 6:
+				var a := PI * (0.02 + 0.192 * i)
+				k.tube([Vector3(cos(a) * 0.12, 0.20, 0.1), Vector3(cos(a) * 0.55, 0.42 + sin(a) * 0.48, 0.1), Vector3(cos(a) * 0.92, 0.02 + sin(a) * 0.62, 0.1)], 0.11, 0.03, WATER if i % 2 else FOAM, 6)
+			k.ball(Vector3(0, -0.84, 0.05), Vector3(0.78, 0.15, 0.32), FOAM, 11, 0.08)
+		"art_shower":
+			for q in [[-0.46, 0.40, 0.34], [0.02, 0.56, 0.44], [0.50, 0.40, 0.32], [0.0, 0.32, 0.36]]:
+				k.ball(Vector3(q[0], q[1], 0), Vector3(q[2] * 1.15, q[2] * 0.85, q[2]), Color("#c9d8e4"), 10, 0.05, Color("#f2f8fc"))
+			for q in [[-0.52, -0.18], [0.0, -0.30], [0.52, -0.18], [-0.26, -0.70], [0.28, -0.72]]:
+				_drop(k, Vector3(q[0], q[1], 0.12), 0.17, WATER)
+		"art_rinse":
+			_drop(k, Vector3(0, -0.14, 0), 0.60, WATER)
+			for s in [-1.0, 1.0]:   # vạch chéo gạt bỏ phép
+				k.rod(Vector3(-0.72, s * 0.72, 0.62), Vector3(0.72, -s * 0.72, 0.62), 0.075, 0.075, HEX, 8)
+		"art_glare":
+			for i in 12:
+				var d := Vector3(cos(TAU * i / 12.0), sin(TAU * i / 12.0), 0)
+				k.rod(d * 0.52, d * (0.98 if i % 2 == 0 else 0.78), 0.085, 0.0, EMBER if i % 2 == 0 else GOLD, 6)
+			_round_shield(k, 0.50, Color("#d59a35"), GOLD)
+			k.ball(Vector3(0, 0, 0.18), Vector3(0.28, 0.28, 0.10), Color(1.0, 0.96, 0.70, 0.1), 12)
+		"art_lance":
+			_plate(k, Vector3(0.14, -0.08, 0))
+			k.rod(Vector3(-0.98, -0.74, 0.30), Vector3(0.98, 0.72, 0.30), 0.15, 0.09, EMBER, 9)
+			k.rod(Vector3(-0.98, -0.74, 0.42), Vector3(0.98, 0.72, 0.42), 0.06, 0.03, Color(1.0, 1.0, 0.86, 0.05), 7)
+		"art_focus":
+			k.push(Vector3(0, -0.40, 0), Vector3(-0.35, 0, 0))
+			_round_shield(k, 0.52, Color("#d59a35"), GOLD)
+			k.pop()
+			for x in [-0.44, 0.0, 0.44]:
+				k.rod(Vector3(x, 0.98, 0.1), Vector3(x * 0.25, -0.26, 0.34), 0.11, 0.045, EMBER, 7)
+			k.ball(Vector3(0, -0.30, 0.38), Vector3.ONE * 0.18, Color(1.0, 0.98, 0.80, 0.05), 10)
 		"up":
 			k.push(Vector3(0, 0.08, 0))
 			_arrow_up(k, Color(0.40, 0.88, 0.36, 0.85))
@@ -295,6 +376,17 @@ static func _arrow(k: Kit, a: Vector3, b: Vector3, s: float, tip: Color, feather
 	k.rod(b - d * 0.34 * s, b, 0.15 * s, 0.0, tip, 4)
 	for e in [-1.0, 1.0]:
 		k.quad(a + d * 0.02, a + d * 0.34 * s, a + d * 0.22 * s + o * e * 0.17 * s, a - d * 0.10 * s + o * e * 0.17 * s, feather, a - Vector3(0, 0, 3))
+
+
+## Tù và sừng trâu cong, miệng loe quay sang phải.
+static func _horn(k: Kit) -> void:
+	var pts := [Vector3(-0.86, 0.42, 0), Vector3(-0.72, 0.02, 0.04), Vector3(-0.38, -0.32, 0.08), Vector3(0.06, -0.38, 0.12), Vector3(0.44, -0.16, 0.18), Vector3(0.66, 0.20, 0.26)]
+	k.tube(pts, 0.07, 0.36, Color("#4a3a30"), 12)
+	for q in [[1, 0.13], [3, 0.25]]:
+		var d: Vector3 = (pts[q[0] + 1] - pts[q[0] - 1]).normalized() * 0.055
+		k.rod(pts[q[0]] - d, pts[q[0]] + d, q[1] + 0.03, q[1] + 0.05, GOLD, 12)
+	k.rod(pts[5] - Vector3(0.05, 0.08, 0.02), pts[5] + Vector3(0.05, 0.08, 0.02), 0.38, 0.42, GOLD, 14)
+	k.tube([pts[1], Vector3(-0.42, 0.44, 0.10), Vector3(0.10, 0.36, 0.14), pts[4]], 0.03, 0.03, RED, 6)
 
 
 static func _spear(k: Kit, a: Vector3, b: Vector3) -> void:

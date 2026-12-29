@@ -32,6 +32,16 @@ const WARDER_BULK := {"hips": Vector3(1.20, 1.0, 1.25), "spine": Vector3(1.30, 1
 const WARDER_DYE := [["Arm", 0.0, 1.0, FROST_SKIN], ["Arm", -1, -1, FROST_SKIN], ["", 0.0, 1.0, Color("#2b3450")], ["", -1, -1, Color("#4a556e")]]
 const YETI_DYE := [["Arm", 0.0, 1.0, YETI_SKIN], ["Arm", -1, -1, YETI_SKIN], ["", 0.0, 1.0, Color("#4a3a86")], ["", -1, -1, Color("#4a3a86")]]
 
+## Quái rừng già: da người chết, da trâu, vỏ cây, rêu, nhựa cây tự sáng.
+const DEAD_SKIN := Color("#93ab94")
+const HIDE := Color("#4d464c")
+const HIDE_DARK := Color("#433d42")
+const BARK := Color("#5e4731")
+const BARK_TOP := Color("#8a7448")
+const MOSS := Color("#6f8f3e")
+const SAP := Color(0.55, 1.0, 0.26, 0.20)
+const SAP_HOT := Color(0.86, 1.0, 0.50, 0.08)
+
 ## Dáng người: bộ KayKit gốc đầu to bằng nửa thân, ở đây thu đầu, kéo dài chân tay và thân khi đúc.
 ## Mỗi xương: co giãn theo trục riêng (y = dọc xương). Chiều cao tổng giữ như cũ. Sửa thì phải đúc lại TẤT CẢ, kể cả rig.
 const HEAD := 0.56
@@ -142,6 +152,15 @@ const CAST := {
 	"yetling": {"base": "Barbarian", "scale": 0.52, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Leg"],
 		"bulk": {"hips": Vector3(1.20, 1.0, 1.25), "spine": Vector3(1.25, 1.0, 1.25), "chest": Vector3(1.25, 1.0, 1.20), "upperarm": Vector3(1.0, 1.6, 1.6), "lowerarm": Vector3(1.0, 1.8, 1.8), "hand": Vector3(1.3, 1.6, 1.6), "upperleg": Vector3(1.3, 1.0, 1.35), "lowerleg": Vector3(1.4, 1.0, 1.35)},
 		"dye": YETI_DYE, "gear": ["yeti_head", "yeti_fur", "yeti_belly", "yeti_arm:r", "yeti_arm:l", "yeti_leg:r", "yeti_leg:l"]},
+	# quái rừng già: Quỷ Nhập Tràng quấn khăn liệm, Trâu Điên đầu trâu mình người, Mộc Tinh là gốc cây sống
+	"corpse": {"base": "Rogue", "scale": 0.50, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Leg"],
+		"bulk": {"spine": Vector3(0.90, 1.0, 0.88), "chest": Vector3(0.95, 1.0, 0.92), "upperarm": Vector3(1.0, 0.82, 0.82), "lowerarm": Vector3(1.0, 0.82, 0.82), "hand": Vector3(1.15, 1.1, 1.1)},
+		"dye": [["Arm", 0.0, 1.0, DEAD_SKIN], ["Arm", -1, -1, DEAD_SKIN], ["", 0.0, 0.3, Color("#6f6a58")], ["", 0.3, 1.0, Color("#cfc8b2")], ["", -1, -1, Color("#a59d86")]], "gear": ["corpse_head", "corpse_wrap", "corpse_skirt", "corpse_claw:r", "corpse_claw:l"]},
+	"bull": {"base": "Barbarian", "scale": 0.64, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Leg"],
+		"bulk": {"hips": Vector3(1.10, 1.0, 1.20), "spine": Vector3(1.30, 1.0, 1.35), "chest": Vector3(1.50, 1.0, 1.45), "upperarm": Vector3(1.0, 1.65, 1.65), "lowerarm": Vector3(1.0, 1.50, 1.50), "hand": Vector3(1.25, 1.45, 1.45), "upperleg": Vector3(1.30, 1.0, 1.35), "lowerleg": Vector3(1.20, 1.0, 1.20)},
+		"dye": [["Arm", 0.0, 1.0, HIDE], ["Arm", -1, -1, HIDE], ["", 0.5, 0.7, Color("#7a2f22")], ["", -1, -1, HIDE_DARK], ["", 0.0, 1.0, HIDE_DARK]], "gear": ["bull_head", "bull_mane", "bull_rope", "bull_hoof:r", "bull_hoof:l", "bracer:r:#6b4322:#b98a42", "bracer:l:#6b4322:#b98a42"]},
+	"treant": {"base": "Barbarian", "scale": 1.12, "parts": [], "dye": [],
+		"gear": ["wood_head", "wood_chest", "wood_belly", "wood_hips", "wood_arm:r", "wood_arm:l", "wood_fore:r", "wood_fore:l", "wood_fist:r", "wood_fist:l", "wood_thigh:r", "wood_thigh:l", "wood_shin:r", "wood_shin:l", "wood_foot:r", "wood_foot:l"]},
 }
 
 ## Tên động tác trong game → tên gốc của KayKit, có lặp hay không.
@@ -924,8 +943,205 @@ static func gear(k: Kit, name: String) -> String:
 					var d := Vector3(sin(a), 0, cos(a))
 					k.tube([d * 0.11 + Vector3(0, 0.02 + r * 0.07, 0), d * 0.17 + Vector3(0, 0.07 + r * 0.07, 0), d * 0.19 + Vector3(0, 0.15 + r * 0.06, 0)], 0.06, 0.006, k.jit(YETI_FUR, 0.07), 3)
 			return "lowerleg." + word[1]
+		"corpse_head":
+			# mặt hóp, hốc mắt sâu có đốm xanh, tóc dài rũ, khăn tang trắng buộc ngang trán
+			k.push(Vector3(0, -0.02, 0.04), Vector3(0.06, 0, 0), Vector3.ONE * 1.02)
+			k.ball(Vector3(0, 0.56, -0.04), Vector3(0.43, 0.44, 0.44), DEAD_SKIN, 14, 0.02, DEAD_SKIN.lightened(0.08))
+			k.ball(Vector3(0, 0.22, 0.10), Vector3(0.29, 0.24, 0.30), DEAD_SKIN.darkened(0.08), 12, 0.02, DEAD_SKIN)
+			k.ball(Vector3(0, 0.40, 0.39), Vector3(0.055, 0.085, 0.07), DEAD_SKIN.darkened(0.04), 7)
+			k.ball(Vector3(0, 0.215, 0.365), Vector3(0.125, 0.075, 0.05), Color("#1d1a1c"), 9)
+			for i in 4:
+				k.box(Vector3(-0.07 + i * 0.047, 0.262, 0.402), Vector3(0.032, 0.036, 0.02), Color("#d9d2b0"), 0.0)
+			for s in [-1.0, 1.0]:
+				k.ball(Vector3(s * 0.165, 0.50, 0.345), Vector3(0.105, 0.085, 0.07), Color("#22282a"), 9)
+				k.ball(Vector3(s * 0.165, 0.50, 0.402), Vector3(0.042, 0.036, 0.022), Color(0.50, 1.0, 0.70, 0.05), 7)
+				k.ball(Vector3(s * 0.25, 0.30, 0.25), Vector3(0.05, 0.09, 0.07), DEAD_SKIN.darkened(0.25), 7)
+			k.lathe(Vector3(0, 0.70, -0.03), [[0.425, -0.075, Color("#d8d2c0")], [0.462, -0.05, Color("#f0ebdc")], [0.450, 0.055, Color("#f0ebdc")], [0.40, 0.075, Color("#d8d2c0")]], 18)
+			for s in [-1.0, 1.0]:   # hai đuôi khăn thả sau lưng
+				k.tube([Vector3(s * 0.05, 0.70, -0.46), Vector3(s * 0.15, 0.48, -0.60), Vector3(s * 0.12, 0.10, -0.62), Vector3(s * 0.20, -0.26, -0.58)], 0.075, 0.035, Color("#ece6d6"), 5, 1.0)
+			for i in 15:
+				var a := PI * 0.42 + i * PI * 1.16 / 14.0
+				var d := Vector3(sin(a), 0, cos(a))
+				var hair: Color = k.jit(Color("#17181c"), 0.10)
+				k.tube([Vector3(0, 1.00, -0.05) + d * 0.10, d * 0.43 + Vector3(0, 0.78, -0.04), d * 0.48 + Vector3(0, 0.36, -0.04), d * 0.42 + Vector3(0, -0.02 - 0.14 * (i % 3), -0.05)], 0.105, 0.012, hair, 5, 0.6, 0.35)
+			k.ball(Vector3(0, 0.80, -0.06), Vector3(0.435, 0.24, 0.43), Color("#17181c"), 12)
+			k.pop()
+			return "head"
+		"corpse_wrap":
+			var cloth := Color("#ddd6c2")
+			for i in 4:   # dây liệm quấn chéo ngực
+				k.push(Vector3(0, 0.16 - i * 0.125, 0.01), Vector3(0, 0, 0.16 if i % 2 else -0.14))
+				k.lathe(Vector3.ZERO, [[0.27, -0.040, cloth.darkened(0.2)], [0.325, -0.030, k.jit(cloth, 0.06)], [0.325, 0.030, k.jit(cloth, 0.06)], [0.27, 0.040, cloth.darkened(0.2)]], 14)
+				k.pop()
+			for q in [[0.20, 0.10, 0.29, -0.40], [-0.12, -0.05, 0.32, -0.46], [-0.26, 0.14, -0.20, -0.50]]:
+				k.tube([Vector3(q[0], q[1], q[2]), Vector3(q[0] * 1.25, q[1] - 0.18, q[2] * 1.18), Vector3(q[0] * 1.15, q[3], q[2] * 1.15)], 0.050, 0.030, cloth, 4, 0.9)
+			return "chest"
+		"corpse_skirt":
+			for i in 13:
+				var a := TAU * i / 13.0
+				var d := Vector3(sin(a), 0, cos(a) * 0.9)
+				k.tube([d * 0.24 + Vector3(0, 0.10, 0), d * 0.31 + Vector3(0, -0.12, 0), d * 0.33 + Vector3(0, -0.34 - 0.10 * (i % 3), 0)], 0.085, 0.045, k.jit(Color("#c8c0a8"), 0.10), 4, 0.8, 0.2)
+			k.lathe(Vector3(0, 0.08, 0), [[0.24, -0.04, Color("#8a8068")], [0.285, 0.0, Color("#a89d80")], [0.24, 0.04, Color("#8a8068")]], 14)
+			return "hips"
+		"corpse_claw":
+			for i in 4:
+				k.rod(Vector3(-0.09 + i * 0.06, 0.0, 0.02), Vector3(-0.12 + i * 0.08, 0.03, 0.26), 0.026, 0.0, Color("#2b2a26"), 5)
+			return "handslot." + word[1]
+		"bull_head":
+			# đầu trâu: mõm dài, khuyên đồng, sừng cong hình bán nguyệt ngả ra sau
+			var horn := Color("#2f2a2c")
+			k.push(Vector3(0, -0.16, 0.14), Vector3(0.16, 0, 0), Vector3.ONE * 1.18)
+			k.ball(Vector3(0, 0.56, -0.06), Vector3(0.38, 0.38, 0.40), HIDE, 13, 0.02, HIDE.lightened(0.08))
+			k.ball(Vector3(0, 0.40, 0.26), Vector3(0.28, 0.27, 0.36), HIDE.lightened(0.03), 12, 0.02, HIDE.lightened(0.10))
+			k.ball(Vector3(0, 0.29, 0.52), Vector3(0.245, 0.19, 0.17), Color("#8a7a78"), 12, 0.0, Color("#a39290"))
+			k.ball(Vector3(0, 0.17, 0.40), Vector3(0.19, 0.09, 0.20), HIDE.darkened(0.2), 9)
+			for s in [-1.0, 1.0]:
+				k.ball(Vector3(s * 0.10, 0.325, 0.665), Vector3(0.048, 0.036, 0.03), Color("#1c1517"), 7)
+				k.push(Vector3(s * 0.26, 0.60, 0.235), Vector3(0, s * 0.5, s * 0.25))
+				k.ball(Vector3.ZERO, Vector3(0.075, 0.050, 0.045), Color(1.0, 0.25, 0.10, 0.12), 8)
+				k.ball(Vector3(0, 0.065, 0.0), Vector3(0.13, 0.045, 0.08), HIDE.darkened(0.25), 8)
+				k.pop()
+				k.ball(Vector3(s * 0.52, 0.52, -0.08), Vector3(0.19, 0.075, 0.09), HIDE.darkened(0.08), 8)
+				k.tube([Vector3(s * 0.20, 0.82, -0.04), Vector3(s * 0.54, 0.86, -0.10), Vector3(s * 0.88, 1.00, -0.16), Vector3(s * 1.02, 1.28, -0.16), Vector3(s * 0.88, 1.56, -0.06)], 0.145, 0.018, horn, 9)
+				for j in 3:
+					k.rod(Vector3(s * (0.36 + j * 0.13), 0.838 + j * 0.022, -0.068 - j * 0.02), Vector3(s * (0.40 + j * 0.13), 0.845 + j * 0.024, -0.075 - j * 0.02), 0.145 - j * 0.012, 0.143 - j * 0.012, horn.lightened(0.16), 9)
+			for i in 9:   # khuyên mũi
+				var a := TAU * i / 9.0
+				var b := TAU * (i + 1) / 9.0
+				k.rod(Vector3(sin(a) * 0.09, 0.20 + cos(a) * 0.09, 0.69), Vector3(sin(b) * 0.09, 0.20 + cos(b) * 0.09, 0.69), 0.020, 0.020, GOLD, 6)
+			for i in 7:   # chỏm lông trán
+				k.tube([Vector3((i - 3) * 0.06, 0.92, 0.10), Vector3((i - 3) * 0.085, 0.92, 0.28), Vector3((i - 3) * 0.075, 0.72 - 0.03 * (i % 2), 0.36)], 0.060, 0.010, k.jit(Color("#2a2226"), 0.1), 5)
+			k.pop()
+			return "head"
+		"bull_mane":
+			for r in 3:
+				for i in 13:
+					var a := PI * 0.36 + i * PI * 1.28 / 12.0
+					var d := Vector3(sin(a), 0, cos(a) * 0.85)
+					k.tube([d * (0.15 + r * 0.05) + Vector3(0, 0.30 - r * 0.05, 0), d * (0.28 + r * 0.045) + Vector3(0, 0.24 - r * 0.08, 0), d * (0.33 + r * 0.04) + Vector3(0, 0.04 - r * 0.08, 0)], 0.080, 0.008, k.jit(Color("#2f272b"), 0.12), 4)
+			return "chest"
+		"bull_rope":
+			# dây chão thắt ngang hông, đứt mấy khúc
+			for i in 3:
+				k.lathe(Vector3(0, -0.06 + i * 0.075, 0.03), [[0.30, -0.035, Color("#9a7c48")], [0.345, 0.0, Color("#c0a062")], [0.30, 0.035, Color("#9a7c48")]], 15)
+			for s in [-1.0, 1.0]:
+				k.tube([Vector3(s * 0.10, -0.02, 0.36), Vector3(s * 0.16, -0.22, 0.44), Vector3(s * 0.11, -0.44, 0.42)], 0.040, 0.034, Color("#b39356"), 6, 0.7)
+			return "spine"
+		"bull_hoof":
+			k.lathe(Vector3(0, -0.04, 0.03), [[0.16, 0.0, Color("#241d20")], [0.205, 0.03, Color("#241d20")], [0.15, 0.20, Color("#3a3034")], [0.0, 0.22, HIDE]], 9)
+			return "toes." + word[1]
+		"wood_head":
+			# gốc cây có mặt: trán vỏ sần, mắt nhựa cây, râu rêu, hai cành mọc như gạc
+			k.push(Vector3(0, -0.20, 0.13), Vector3(0.06, 0, 0), Vector3.ONE * 1.14)
+			k.ball(Vector3(0, 0.36, 0.05), Vector3(0.32, 0.12, 0.33), SAP, 10)
+			k.boulder(Vector3(0, 0.40, -0.04), Vector3(0.47, 0.56, 0.45), BARK, BARK_TOP, 9)
+			k.boulder(Vector3(0, 0.02, 0.07), Vector3(0.41, 0.29, 0.41), BARK.darkened(0.08), BARK, 9)
+			for i in 9:   # thớ vỏ dọc
+				var a := TAU * i / 9.0 + 0.2
+				k.tube([Vector3(sin(a) * 0.43, 0.02, cos(a) * 0.42), Vector3(sin(a) * 0.47, 0.48, cos(a) * 0.44), Vector3(sin(a) * 0.33, 0.92, cos(a) * 0.30)], 0.070, 0.035, k.jit(BARK.darkened(0.12), 0.12), 5)
+			k.tube([Vector3(0, 0.52, 0.42), Vector3(0.02, 0.44, 0.58), Vector3(-0.02, 0.36, 0.72)], 0.085, 0.040, BARK_TOP, 7)   # mũi là khúc cành gãy
+			for s in [-1.0, 1.0]:
+				k.push(Vector3(s * 0.19, 0.58, 0.425), Vector3(0, 0, s * 0.42))
+				k.box(Vector3.ZERO, Vector3(0.19, 0.085, 0.10), SAP_HOT, 0.02)
+				k.box(Vector3(0, 0.095, 0.03), Vector3(0.31, 0.10, 0.17), BARK.darkened(0.3), 0.03)
+				k.pop()
+				var w := [Vector3(s * 0.26, 0.82, -0.06), Vector3(s * 0.54, 1.08, -0.10), Vector3(s * 0.72, 1.40, -0.04), Vector3(s * 0.68, 1.74, 0.08)]
+				k.tube(w, 0.135, 0.030, BARK, 7)
+				for q in [[1, Vector3(s * 0.90, 1.16, 0.06)], [2, Vector3(s * 1.04, 1.52, -0.12)], [2, Vector3(s * 0.46, 1.62, 0.10)]]:
+					k.tube([w[q[0]], (w[q[0]] + q[1]) / 2.0 + Vector3(0, 0.03, 0), q[1]], 0.065, 0.018, BARK.lightened(0.06), 5)
+					_tuft(k, q[1], 0.19)
+				_tuft(k, w[3], 0.24)
+			for i in 7:   # râu rêu
+				var x := (i - 3) * 0.105
+				k.tube([Vector3(x, 0.06, 0.42 - absf(x) * 0.35), Vector3(x * 1.05, -0.18, 0.49 - absf(x) * 0.3), Vector3(x * 0.8, -0.46 + absf(x) * 0.7, 0.44)], 0.078, 0.012, k.jit(MOSS, 0.12), 5, 0.6)
+			for i in 6:
+				_tuft(k, Vector3(sin(i * 1.05) * 0.26, 0.98, cos(i * 1.05) * 0.24 - 0.05), 0.20)
+			k.pop()
+			return "head"
+		"wood_chest":
+			k.boulder(Vector3(0, -0.18, 0.0), Vector3(0.44, 0.54, 0.34), BARK, BARK_TOP, 11)
+			for i in 12:
+				var a := TAU * i / 12.0
+				k.tube([Vector3(sin(a) * 0.34, -0.22, cos(a) * 0.29), Vector3(sin(a) * 0.45, 0.06, cos(a) * 0.36), Vector3(sin(a) * 0.30, 0.34, cos(a) * 0.24)], 0.080, 0.050, k.jit(BARK.darkened(0.05), 0.12), 5)
+			for s in [-1.0, 1.0]:
+				k.boulder(Vector3(s * 0.36, 0.08, -0.02), Vector3(0.25, 0.30, 0.27), BARK, MOSS, 8)
+				k.tube([Vector3(s * 0.34, 0.30, -0.14), Vector3(s * 0.50, 0.52, -0.22), Vector3(s * 0.46, 0.76, -0.30)], 0.085, 0.015, BARK, 6)
+				_tuft(k, Vector3(s * 0.48, 0.70, -0.28), 0.17)
+				for i in 3:   # nấm phát sáng trên vai
+					var p := Vector3(s * (0.36 + i * 0.09), 0.34 - i * 0.05, 0.12 - i * 0.03)
+					k.rod(p - Vector3(0, 0.06, 0), p + Vector3(0, 0.05, 0), 0.022, 0.018, Color("#d8cfae"), 5)
+					k.lathe(p + Vector3(0, 0.04, 0), [[0.085, 0.0, Color("#c98a5a")], [0.075, 0.035, Color(1.0, 0.66, 0.35, 0.5)], [0.0, 0.075, Color(1.0, 0.80, 0.50, 0.4)]], 9)
+			# hốc cây giữa ngực, trong có nhựa sáng
+			k.push(Vector3(0, 0.05, 0.375), Vector3(PI / 2.0, 0, 0))
+			k.lathe(Vector3.ZERO, [[0.17, -0.02, BARK_TOP], [0.155, 0.045, BARK_TOP], [0.115, 0.03, BARK.darkened(0.4)], [0.0, 0.0, SAP_HOT]], 11)
+			k.pop()
+			for q in [[0.10, 0.20, 0.36], [-0.12, -0.10, 0.36], [0.16, -0.08, 0.35]]:
+				k.tube([Vector3(q[0] * 0.8, q[1] * 0.6 + 0.04, 0.39), Vector3(q[0] * 1.6, q[1] * 1.1 + 0.02, 0.385), Vector3(q[0] * 2.2, q[1] * 1.4, 0.32)], 0.020, 0.007, SAP, 5)
+			return "chest"
+		"wood_belly":
+			k.ball(Vector3(0, 0.12, 0), Vector3(0.22, 0.26, 0.18), SAP, 9)
+			for i in 9:
+				var a := TAU * i / 9.0
+				k.tube([Vector3(sin(a) * 0.23, -0.10, cos(a) * 0.20), Vector3(sin(a + 0.35) * 0.27, 0.12, cos(a + 0.35) * 0.23), Vector3(sin(a + 0.7) * 0.25, 0.34, cos(a + 0.7) * 0.22)], 0.088, 0.075, k.jit(BARK, 0.12), 6)
+			return "spine"
+		"wood_hips":
+			k.boulder(Vector3(0, -0.04, 0), Vector3(0.32, 0.26, 0.26), BARK, BARK_TOP, 9)
+			for i in 11:
+				var a := TAU * i / 11.0
+				var d := Vector3(sin(a), 0, cos(a) * 0.85)
+				k.tube([d * 0.28 + Vector3(0, 0.08, 0), d * 0.35 + Vector3(0, -0.12, 0), d * 0.34 + Vector3(0, -0.30 - 0.08 * (i % 3), 0)], 0.062, 0.012, k.jit(MOSS if i % 2 else BARK.lightened(0.05), 0.12), 5, 0.5, 0.3)
+			return "hips"
+		"wood_arm":
+			_limb(k, 0.0, 0.26, 0.135, 0.115, 5)
+			_tuft(k, Vector3(0, 0.08, -0.15), 0.13)
+			return "upperarm." + word[1]
+		"wood_fore":
+			_limb(k, -0.02, 0.30, 0.125, 0.175, 6)
+			k.tube([Vector3(0, 0.10, 0.14), Vector3(0, 0.02, 0.30), Vector3(0.03, 0.06, 0.42)], 0.060, 0.012, BARK, 5)
+			_tuft(k, Vector3(0.03, 0.06, 0.42), 0.12)
+			return "lowerarm." + word[1]
+		"wood_fist":
+			k.boulder(Vector3(0, -0.20, 0), Vector3(0.21, 0.38, 0.21), BARK, BARK_TOP, 8)
+			for i in 5:   # ngón tay là rễ
+				var a := TAU * i / 5.0 + 0.3
+				var d := Vector3(cos(a), 0, sin(a))
+				k.tube([d * 0.16 + Vector3(0, 0.08, 0), d * 0.27 + Vector3(0, 0.26, 0), d * 0.19 + Vector3(0, 0.46, 0)], 0.075, 0.012, k.jit(BARK.lightened(0.06), 0.1), 6)
+			k.lathe(Vector3(0, 0.0, 0), [[0.205, -0.03, SAP], [0.225, 0.0, SAP], [0.205, 0.03, SAP]], 9)
+			return "handslot." + word[1]
+		"wood_thigh":
+			_limb(k, -0.02, 0.24, 0.150, 0.130, 6)
+			return "upperleg." + word[1]
+		"wood_shin":
+			_limb(k, -0.02, 0.22, 0.140, 0.195, 7)
+			k.lathe(Vector3(0, 0.02, 0), [[0.13, -0.03, MOSS], [0.185, 0.02, MOSS], [0.14, 0.08, MOSS.darkened(0.1)]], 9)
+			return "lowerleg." + word[1]
+		"wood_foot":
+			k.ball(Vector3(0, -0.02, 0.04), Vector3(0.20, 0.22, 0.08), BARK, 8, 0.05, BARK_TOP, true)
+			for i in 4:
+				k.tube([Vector3((i - 1.5) * 0.09, 0.08, 0.05), Vector3((i - 1.5) * 0.15, 0.22, 0.05), Vector3((i - 1.5) * 0.19, 0.38, 0.015)], 0.065, 0.012, k.jit(BARK.darkened(0.08), 0.1), 6)
+			return "toes." + word[1]
 	push_error("Chưa có món đồ: " + name)
 	return "head"
+
+
+## Khúc tay chân Mộc Tinh: mấy thớ gỗ xoắn quanh nhau dọc theo xương, từ y0 tới y1.
+static func _limb(k: Kit, y0: float, y1: float, r0: float, r1: float, n: int) -> void:
+	k.rod(Vector3(0, y0, 0), Vector3(0, y1, 0), r0 * 0.85, r1 * 0.85, BARK.darkened(0.25), 8)
+	for i in n:
+		var a := TAU * i / n
+		var pts := []
+		for j in 4:
+			var u := j / 3.0
+			var b := a + u * 1.1
+			pts.append(Vector3(cos(b), 0, sin(b)) * lerpf(r0, r1, u) + Vector3(0, lerpf(y0, y1, u), 0))
+		k.tube(pts, r0 * 0.42, r1 * 0.42, k.jit(BARK if i % 3 else BARK_TOP, 0.12), 5)
+
+
+## Chùm lá đầu cành.
+static func _tuft(k: Kit, at: Vector3, r: float) -> void:
+	for i in 3:
+		var a := i * 2.2 + at.x * 5.0
+		k.ball(at + Vector3(cos(a), 0.25 * (i % 2), sin(a)) * r * 0.55, Vector3(r, r * 0.72, r) * k.rnd(0.68, 0.90), k.jit(MOSS.darkened(0.12), 0.12), 7, 0.16, MOSS.lightened(0.16), true)
 
 
 ## Quai nón từ hai bên vành xuống cằm.

@@ -9,6 +9,7 @@ const Levels = preload("res://scripts/levels.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const Painter = preload("res://scripts/painter.gd")
 const Arts = preload("res://scripts/arts.gd")
+const Spells = preload("res://scripts/spells.gd")
 const Emblems = preload("res://scripts/view/emblems3d.gd")
 const TrailMap = preload("res://scripts/trail_map.gd")
 const Feats = preload("res://scripts/feats.gd")
@@ -37,13 +38,13 @@ const LOOKS := {
 	"sheet": [Woodcut.SHEET, Color("#fff6dc"), false, INK],
 }
 ## Màu giấy nền của từng trang.
-const TINT := {"levels": Color("#c9b07a"), "heroes": Color("#dca84e"), "towers": Color("#9aa863"), "foes": Color("#5a7280"), "feats": Color("#b9583c"), "intro": Color("#c9b07a"), "kit": Color("#b7a26a")}
+const TINT := {"levels": Color("#c9b07a"), "heroes": Color("#dca84e"), "towers": Color("#9aa863"), "spells": Color("#c08a5a"), "foes": Color("#5a7280"), "feats": Color("#b9583c"), "intro": Color("#c9b07a"), "kit": Color("#b7a26a")}
 
 var game
 var _box: Control
 var _shade: ColorRect
 var _show: Showcase
-## Đang ở màn hình nào: "menu", "levels", "heroes", "towers", "pause", "settings", "graphics", "foes", "feats", "intro", "unfinished", "end", "play", "loading".
+## Đang ở màn hình nào: "menu", "levels", "heroes", "spells", "towers", "pause", "settings", "graphics", "foes", "feats", "intro", "unfinished", "end", "play", "loading".
 var page := "loading"
 ## Con quái đang xem trong sổ tay.
 var _foe := ""
@@ -51,9 +52,11 @@ var _foe := ""
 var _look := ""
 ## Thắng xong thì ghé trang Tướng để nâng cấp: đây là màn kế tiếp, cho nút Đi tiếp. -1 là đang không giữa hai màn.
 var _next := -1
+## Chiêu đang xem ở trang Chiêu.
+var _spell := "meteor"
 ## Loại trụ đang xem ở trang Trụ, và dạng đang xem hình (0–2: cấp, 3–4: nhánh).
 var _tower := "archer"
-## Vừa bấm nâng cột thứ mấy (trang Tướng), để dựng lại màn hình thì viền chọn vẫn nằm ở nút đó.
+## Vừa bấm nâng cột thứ mấy (trang Tướng, trang Chiêu), để dựng lại màn hình thì viền chọn vẫn nằm ở nút đó.
 var _raised := -1
 var _region := -1
 ## Màn đang hiện ở tờ giấy bên phải bản đồ.
@@ -412,7 +415,7 @@ func _open_page(title: String, links := []) -> void:
 				game.go_screen(q[0]), look, wide, 19)
 		_put(b, Vector2(x, 9), Vector2(wide, 42))
 		_dress(b, look, "right", Vector2(14, 4))
-		if q[0] == "heroes" and page == "levels":
+		if q[0] in ["heroes", "spells"] and page == "levels":
 			_count(b)
 
 
@@ -423,7 +426,7 @@ func _count(b: Control) -> void:
 		_put(Dot.make(str(n), game.font), Vector2(b.size.x - 26, -8), Vector2(26, 26), b)
 
 
-## Số điểm còn lại và nút lấy lại điểm, ở góc phải trên của trang Tướng.
+## Số điểm còn lại và nút lấy lại điểm, ở góc phải trên của trang Tướng, trang Chiêu.
 func _purse(name: String, spent: int, reset: Callable, right: float) -> void:
 	var left: int = game.save.points()
 	var tag := _sheet(Vector2(right - 178, 11), Vector2(178, 38), 21, GOLD if left > 0 else Woodcut.SHEET, Vector2(8, 4))
@@ -445,7 +448,7 @@ func back() -> bool:
 			_leave_graphics()
 		"unfinished", "kit":
 			show_screen("levels")
-		"levels", "heroes", "towers", "foes", "feats", "intro", "end":
+		"levels", "heroes", "spells", "towers", "foes", "feats", "intro", "end":
 			game.go_screen("menu")
 		_:
 			return false
@@ -455,7 +458,7 @@ func back() -> bool:
 func show_screen(name: String) -> void:
 	_fresh = page != name
 	page = name
-	if not name in ["heroes", "towers"]:
+	if not name in ["heroes", "spells", "towers"]:
 		_next = -1
 	match name:
 		"menu":
@@ -464,6 +467,8 @@ func show_screen(name: String) -> void:
 			_levels()
 		"heroes":
 			_heroes()
+		"spells":
+			_spells()
 		"towers":
 			_towers()
 		"pause":
@@ -481,9 +486,9 @@ func show_screen(name: String) -> void:
 
 
 ## Mọi trang đi tới được từ trang chính; trừ trang đầu, mỗi trang là một biển gỗ trên cột chỉ đường.
-const TABS := [["menu", "Trang chính"], ["levels", "Chọn màn"], ["heroes", "Tướng"], ["towers", "Trụ"], ["foes", "Quái"], ["feats", "Thành tựu"], ["settings", "Cài đặt"]]
+const TABS := [["menu", "Trang chính"], ["levels", "Chọn màn"], ["heroes", "Tướng"], ["spells", "Chiêu"], ["towers", "Trụ"], ["foes", "Quái"], ["feats", "Thành tựu"], ["settings", "Cài đặt"]]
 ## Chỗ đóng biển: hai bên cột, cao thấp và nghiêng khác nhau.
-const BOARDS := [[Rect2(40, 344, 152, 46), -1.6], [Rect2(206, 357, 118, 44), 2.2], [Rect2(74, 400, 118, 44), 1.4], [Rect2(206, 413, 104, 43), -1.8], [Rect2(48, 455, 144, 44), -1.0], [Rect2(206, 468, 124, 43), 1.6]]
+const BOARDS := [[Rect2(40, 344, 152, 46), -1.6], [Rect2(206, 357, 118, 44), 2.2], [Rect2(74, 400, 118, 44), 1.4], [Rect2(206, 413, 104, 43), -1.8], [Rect2(48, 455, 144, 44), -1.0], [Rect2(206, 468, 124, 43), 1.6], [Rect2(70, 511, 122, 43), 1.2]]
 
 
 ## Màn xa nhất đang mở.
@@ -528,7 +533,7 @@ func _main() -> void:
 			b.rotation_degrees += 9.0 if i % 2 == 0 else -9.0
 			var tw := b.create_tween()
 			tw.tween_property(b, "rotation_degrees", BOARDS[i][1], 0.9 + i * 0.07).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-		if q[0] == "heroes":
+		if q[0] in ["heroes", "spells"]:   # hai trang này tiêu chung điểm
 			_count(b)
 	if game.phone:   # điện thoại thoát bằng nút Back hoặc nút Home
 		_focus(play)
@@ -549,7 +554,7 @@ func _levels() -> void:
 	var regions := Levels.regions()
 	if _region < 0:
 		_region = Levels.get_level(_newest()).region
-	_open_page(Lang.t("Chọn màn"), [["towers", Lang.t("Trụ")], ["heroes", Lang.t("Tướng")]])
+	_open_page(Lang.t("Chọn màn"), [["towers", Lang.t("Trụ")], ["spells", Lang.t("Chiêu")], ["heroes", Lang.t("Tướng")]])
 	var wide := 640.0 / regions.size()
 	for r in regions.size():
 		var got := 0
@@ -558,7 +563,7 @@ func _levels() -> void:
 		var on := r == _region
 		var b := _button(regions[r].name, func():
 			_region = r
-			_levels(), "gold" if on else "sheet", 0.0, 16)
+			_levels(), "gold" if on else "sheet", 0.0, 16 if regions[r].name.length() < 12 else 13)
 		_dress(b, "gold" if on else "sheet", "tag", Vector2(4, 3))
 		var y := 62.0 if on else 70.0
 		_put(b, Vector2(24 + r * wide + 2, y), Vector2(wide - 4, 128 - y))
@@ -743,16 +748,16 @@ func _foe_card(k: String, met: bool) -> Button:
 	var b := _card(func():
 		_foe = k
 		_foes(), k == _foe, met, k)
-	b.custom_minimum_size = Vector2(78, 99)
+	b.custom_minimum_size = Vector2(78, 84)
 	b.disabled = not met
-	var pic := _icon(k, 70.0, Color(0, 0, 0, 0) if met else Color("#8d7854"))
-	_put(pic, Vector2(4, 3), Vector2(70, 70), b)
+	var pic := _icon(k, 58.0, Color(0, 0, 0, 0) if met else Color("#8d7854"))
+	_put(pic, Vector2(10, 1), Vector2(58, 58), b)
 	var boss: bool = Data.ENEMIES[k].get("boss", false)
 	var l := _label(Data.ENEMIES[k].name if met else "?", 13 if met else 18, RED if met and boss else (INK if met else SOFT))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_constant_override("line_spacing", -4)
-	_put(l, Vector2(1, 69), Vector2(76, 28), b)
+	_put(l, Vector2(1, 55), Vector2(76, 28), b)
 	return b
 
 
@@ -788,7 +793,8 @@ func _foe_detail() -> void:
 
 ## Kiểu đánh thêm của trùm khi còn nửa máu.
 const RAGES := {"rocks": "ném đá vào chỗ đông quân", "charge": "lao thẳng, không chặn được", "raise": "dựng dậy quái chết gần đó",
-	"venom": "phun vũng độc", "melt": "giảm giáp, làm bỏng quân đứng gần, nện đất khóa trụ"}
+	"venom": "phun vũng độc", "melt": "giảm giáp, làm bỏng quân đứng gần, nện đất khóa trụ",
+	"roots": "rễ trồi lên trói trụ, quật quân đứng gần"}
 
 
 ## Mẹo khắc chế, suy thẳng từ chỉ số nên đổi cân bằng thì chữ tự đúng theo.
@@ -803,10 +809,19 @@ static func foe_tips(d: Dictionary) -> Array:
 		out.append(Lang.t("Đạn nổ phá khiên nhanh gấp đôi"))
 	if d.has("split"):
 		out.append(Lang.t("Tách thành %d %s") % [d.split[1], Lang.t(Data.ENEMIES[d.split[0]].name)])
+	if d.has("rise"):
+		out.append(Lang.t("Gục rồi %s giây sau bật dậy với %d%% máu, đang bỏng thì không") % [Lang.num(d.rise[0]), roundi(d.rise[1] * 100)])
+	if d.has("blink"):
+		out.append(Lang.t("Mỗi %d giây vụt qua lính chặn") % int(d.blink[1]))
+	if d.has("ram"):
+		out.append(Lang.t("Lấy đà rồi lao thẳng, bị choáng thì đứt đà"))
+	if d.get("dry", false):
+		out.append(Lang.t("Sợ lửa: cháy mất máu gấp rưỡi"))
 	if d.has("rage"):
 		out.append(Lang.t("Còn nửa máu: ") + Lang.t(RAGES[d.rage.k]))
 	if d.get("flying", false):
 		out.append(Lang.t("Lính và Máy Bắn Đá không đánh được"))
+		out.append(Lang.t("Chỉ bay ra ban đêm"))
 	if d.armor >= 0.4:
 		out.append(Lang.t("Nên dùng Tháp Pha Lê, Nỏ Thần"))
 	if d.mres >= 0.4:
@@ -824,7 +839,7 @@ static func foe_tips(d: Dictionary) -> Array:
 	if d.has("burst"):
 		out.append(Lang.t("Nổ khi chết"))
 	if d.get("fireproof", false):
-		out.append(Lang.t("Miễn nhiễm cháy"))
+		out.append(Lang.t("Miễn nhiễm cháy, nước gây gấp đôi sát thương"))
 	return out.slice(0, 4)
 
 
@@ -895,7 +910,7 @@ func _heroes() -> void:
 	sv.heroes = Heroes.clean_pick(sv.heroes, stars)
 	if _look == "":
 		_look = sv.heroes[0]
-	_open_page(Lang.t("Tướng"), [["levels", Lang.t("Chọn màn")], ["towers", Lang.t("Trụ")]])
+	_open_page(Lang.t("Tướng"), [["levels", Lang.t("Chọn màn")], ["spells", Lang.t("Chiêu")]])
 	_hero_print(stars)
 	_hero_detail()
 	var h := _row_box(10)
@@ -1054,6 +1069,108 @@ func _raise(i: int) -> void:
 	_raised = -1
 
 
+# ---------------------------------------------------------------- chiêu
+
+## Cột trái là năm chiêu; bên phải là một tờ giấy: hai nhánh nâng của chiêu đang xem, nâng bằng điểm như tướng.
+func _spells() -> void:
+	page = "spells"
+	_open_page(Lang.t("Chiêu"), [["levels", Lang.t("Chọn màn")], ["heroes", Lang.t("Tướng")]])
+	var v := _column_box(10)
+	_put(v, Vector2(24, 64), Vector2(236, 556))
+	for k in Data.ABIL:
+		var b := _spell_card(k)
+		v.add_child(b)
+		if k == _spell:
+			_focus(b)
+	_spell_detail()
+
+
+func _spell_badge(k: String, side: float) -> Control:
+	return SkillBadge.make("reinf_call" if k == "reinf" else k, Color(Data.ABIL[k].col), side)
+
+
+func _spell_card(k: String) -> Button:
+	var sv = game.save
+	var open: bool = sv.spell_open(k)
+	var b := _card(func():
+		_spell = k
+		_spells(), k == _spell, open, k)
+	b.size_flags_vertical = SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(236, 100)
+	var pic := _spell_badge(k, 70.0)
+	pic.modulate = Color.WHITE if open else Color(0.62, 0.55, 0.45)
+	_put(pic, Vector2(12, 16), Vector2(70, 70), b)
+	var t := _column_box(1)
+	t.alignment = BoxContainer.ALIGNMENT_CENTER
+	_put(t, Vector2(94, 2), Vector2(136, 98), b)
+	t.add_child(_left(Data.ABIL[k].name, 19, INK if open else SOFT, true))
+	if not open:
+		t.add_child(_left(Lang.t("Mở ở màn %d") % Data.ABIL[k].from, 15, RED))
+	elif sv.spells.has(k):
+		var q: Array = sv.spells[k]
+		t.add_child(_left(Lang.t(Spells.LIST[k][q[0]].name) + Lang.t(" bậc %d") % q[1], 15, BLUE))
+	else:
+		t.add_child(_left(Lang.t("Chưa nâng"), 15, SOFT))
+	return b
+
+
+func _spell_detail() -> void:
+	var a: Dictionary = Data.ABIL[_spell]
+	var sv = game.save
+	var mine: Array = sv.spells.get(_spell, [-1, 0])
+	_purse(a.name, Spells.cost(mine[1]), func():
+		sv.reset_spell(_spell)
+		_spells(), Data.W - 264.0)
+	var pc := _sheet(Vector2(276, 64), Vector2(Data.W - 24 - 276, 556), 47, Woodcut.SHEET, Vector2(22, 14))
+	var v := _column_box(8)
+	pc.add_child(v)
+	var head := _row_box(12)
+	v.add_child(head)
+	head.add_child(_left(a.name, 28, INK, true))
+	var wait := _left(Lang.t("Hồi chiêu %d giây") % a.cd, 17, RED)
+	wait.size_flags_vertical = SIZE_SHRINK_END
+	head.add_child(wait)
+	v.add_child(_left(a.desc, 18, INK, false, 600))
+	v.add_child(_left(Lang.t("Chọn một trong hai nhánh. Muốn đổi nhánh thì bấm Đặt lại, điểm được hoàn đủ."), 16, SOFT, false, 600))
+	for i in 2:
+		v.add_child(Art.Rule.make(612, i))
+		var q: Dictionary = Spells.LIST[_spell][i]
+		var r: int = sv.spell_rank(_spell, i)
+		var shut: bool = mine[0] == 1 - i   # đã theo nhánh kia
+		var row := _row_box(14)
+		row.size_flags_vertical = SIZE_EXPAND_FILL
+		row.modulate.a = 0.6 if shut else 1.0
+		v.add_child(row)
+		var pic := SkillBadge.make("art_" + q.id, Color(a.col), 76.0)
+		pic.size_flags_vertical = SIZE_SHRINK_CENTER
+		row.add_child(pic)
+		var mid := _column_box(3)
+		mid.size_flags_horizontal = SIZE_EXPAND_FILL
+		mid.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_child(mid)
+		mid.add_child(_left(q.name, 22, INK, true))
+		for n in range(1, Spells.MAX + 1):   # bậc đã có màu mực, bậc kế màu xanh, còn xa thì nhạt
+			mid.add_child(_left(Lang.t("Bậc %d: %s") % [n, Spells.info(q, n)], 16, INK if n <= r else (BLUE if n == r + 1 and not shut else SOFT), false, 325))
+		var side := _column_box(6)
+		side.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_child(side)
+		side.add_child(Pips.make(r, Spells.MAX))
+		var why := ""
+		if not sv.spell_open(_spell):
+			why = Lang.t("Mở ở màn %d") % a.from
+		elif shut:
+			why = Lang.t("Đã theo nhánh kia")
+		side.add_child(_raise_button(i, r, r >= Spells.MAX, why, sv.can_train(_spell, i), _train.bind(i)))
+
+
+func _train(i: int) -> void:
+	if game.save.train(_spell, i):
+		game.sfx.play("levelup", 0.2, 0.0)
+	_raised = i
+	_spells()
+	_raised = -1
+
+
 # ---------------------------------------------------------------- trụ
 
 ## Cột trái là các loại trụ; bên phải là một tờ giấy: năm dạng của trụ xếp hàng theo thứ tự nâng cấp, chỉ số nằm ngay dưới từng dạng.
@@ -1076,11 +1193,14 @@ func _tower_card(k: String) -> Button:
 		_tower = k
 		_towers(), k == _tower, open, k)
 	b.size_flags_vertical = SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(204, 64)
-	_put(_icon(k + "_0", 62.0, Color(0, 0, 0, 0) if open else Color("#8d7854")), Vector2(10, 1), Vector2(62, 62), b)
+	var tall := minf(64.0, (556.0 + 5.0) / Data.TOWERS.size() - 5.0)   # càng nhiều trụ thẻ càng thấp
+	b.custom_minimum_size = Vector2(204, tall)
+	_put(_icon(k + "_0", tall - 2.0, Color(0, 0, 0, 0) if open else Color("#8d7854")), Vector2(10, 1), Vector2(62, tall - 2.0), b)
 	var t := _column_box(0)
 	t.alignment = BoxContainer.ALIGNMENT_CENTER
-	_put(t, Vector2(80, 2), Vector2(122, 60), b)
+	if tall < 56.0:
+		t.add_theme_constant_override("separation", -4)
+	_put(t, Vector2(80, 1), Vector2(122, tall - 2.0), b)
 	t.add_child(_left(Data.TOWERS[k].name, 17, INK if open else SOFT, true))
 	t.add_child(_left(Lang.t("%d vàng") % Data.TOWERS[k].cost[0] if open else Lang.t("Chưa mở khóa"), 15, SOFT if open else RED))
 	return b
@@ -1092,20 +1212,21 @@ func _tower_rows(k: String) -> Array:
 	var army := k == "barracks"
 	if k == "drum" or k == "poison":
 		return _aid_rows(k)
+	var sun := k == "mirror"
 	var forms := []
 	for L in 3:
 		var f := {"name": Lang.t("Cấp %d") % (L + 1), "desc": ""}
-		for key in ["cost", "dmg", "rate", "range", "hp", "armor"]:
+		for key in ["cost", "dmg", "rate", "range", "hp", "armor", "dps", "ramp"]:
 			if d.has(key):
 				f[key] = d[key][L]
 		forms.append(f)
 	forms.append_array(d.branch)
-	var rows := [[""], [Lang.t("Giá")], [Lang.t("Sát thương")], [Lang.t("Máu lính") if army else Lang.t("Tốc độ bắn")], [Lang.t("Giáp") if army else Lang.t("Tầm bắn")], [Lang.t("Đặc tính")]]
+	var rows := [[""], [Lang.t("Giá")], [Lang.t("Máu mỗi giây") if sun else Lang.t("Sát thương")], [Lang.t("Máu lính") if army else (Lang.t("Số tia") if sun else Lang.t("Tốc độ bắn"))], [Lang.t("Giáp") if army else Lang.t("Tầm bắn")], [Lang.t("Đặc tính")]]
 	for f in forms:
 		rows[0].append(f.name)
 		rows[1].append(str(f.cost))
-		rows[2].append("%d-%d" % f.dmg)
-		rows[3].append(str(roundi(f.hp)) if army else Lang.t("%s giây") % Lang.num(f.rate))
+		rows[2].append("%d-%d" % ([roundi(f.dps), roundi(f.dps * f.ramp)] if sun else f.dmg))
+		rows[3].append(str(roundi(f.hp)) if army else str(f.get("shots", 1)) if sun else Lang.t("%s giây") % Lang.num(f.rate))
 		rows[4].append("%d%%" % roundi(f.armor * 100) if army else str(roundi(f.range)))
 		rows[5].append(f.desc)
 	return rows
@@ -1183,7 +1304,8 @@ const STORY := [
 	"Thua ở ruộng, quái vòng qua rừng tre. Trong rừng có thêm {assassin}, chạy nhanh và hay né đòn. Cuối rừng là ổ của {wolfking}.",
 	"{king} đóng quân trên đỉnh núi. Đường lên có nhiều {shield} và {necro}.",
 	"{king} đã chết, nhưng dưới đầm còn {serpent}. Nước ở đây lên xuống theo đợt. Lúc ngập, quái sẽ đổi đường.",
-	"{golem} ở trong núi lửa. Núi hay ném đá xuống đường, trúng cả quái lẫn lính. Đây là vùng cuối cùng.",
+	"{golem} ở trong núi lửa. Núi hay ném đá xuống đường, trúng cả quái lẫn lính.",
+	"{golem} đổ rồi, sau núi là rừng già. Trong đó {corpse} chết đi còn bật dậy, {wisp} vụt qua hàng lính. {treant} ở giữa rừng. Đây là vùng cuối cùng.",
 ]
 
 
@@ -1375,7 +1497,8 @@ func _kit_houses(m: Dictionary, foes: Array) -> void:
 	pc.add_child(v)
 	v.add_child(_kit_head(Lang.t("Nhà"), _kit.towers.size(), most))
 	var grid := GridContainer.new()
-	grid.columns = 4 if list.size() > 4 else 2
+	var many := list.size() > 8
+	grid.columns = 5 if many else (4 if list.size() > 4 else 2)
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	v.add_child(grid)
@@ -1387,14 +1510,15 @@ func _kit_houses(m: Dictionary, foes: Array) -> void:
 		b.custom_minimum_size = Vector2(w, 138)
 		b.tooltip_text = Lang.t(d.desc)
 		grid.add_child(b)
-		_put(_icon(k + "_0", 78.0), Vector2(4, 2), Vector2(78, 78), b)
-		_put(_left(Lang.t("%d vàng") % d.cost[0], 15, SOFT), Vector2(80, 14), Vector2(w - 84, 20), b)
+		var side := 66.0 if many else 78.0
+		_put(_icon(k + "_0", side), Vector2(1 if many else 4, 2 if not many else 10), Vector2(side, side), b)
+		_put(_left(Lang.t("%d vàng") % d.cost[0], 13 if many else 15, SOFT), Vector2(side + 1.0, 14 if not many else 18), Vector2(w - side - 4.0, 20), b)
 		var good: Array = foes.filter(func(e): return Levels.counters(k, e))
 		for j in mini(good.size(), 4):   # quái mà nhà này trị tốt
-			_put(_icon(good[j], 26.0), Vector2(78 + (j % 2) * 26, 32 + (j / 2) * 24), Vector2(26, 26), b)
+			_put(_icon(good[j], 26.0 if not many else 23.0), Vector2(side + (j % 2) * (26 if not many else 23), (32 if not many else 36) + (j / 2) * 24 - (0 if not many else j / 2 * 3)), Vector2(26, 26) if not many else Vector2(23, 23), b)
 		var name := _label(Lang.t(d.name), 17, INK, true)
 		_put(name, Vector2(2, 78), Vector2(w - 4, 22), b)
-		var about := _label(Lang.t(d.desc), 13, SOFT)
+		var about := _label(Lang.t(d.desc), 13 if not many else 12, SOFT)
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		about.add_theme_constant_override("line_spacing", -4)
 		_put(about, Vector2(4, 100), Vector2(w - 8, 34), b)
@@ -1414,11 +1538,14 @@ func _kit_spells(m: Dictionary) -> void:
 		var on: bool = _kit.spells.has(k)
 		var b := _card(func(): _pick("spells", k, most, m), on, true, k)
 		b.custom_minimum_size = Vector2(238, 52)
+		var up: Array = game.save.spells.get(k, [])
+		var way: Dictionary = Spells.LIST[k][up[0]] if not up.is_empty() else {}
+		b.tooltip_text = Lang.t("Chưa nâng. Nâng ở trang Chiêu ngoài menu.") if up.is_empty() else Lang.t(way.name) + Lang.t(" bậc %d") % up[1]
 		v.add_child(b)
-		_put(SkillBadge.make("reinf_call" if k == "reinf" else k, Color(a.col), 44.0), Vector2(5, 4), Vector2(44, 44), b)
+		_put(_spell_badge(k, 44.0), Vector2(5, 4), Vector2(44, 44), b)
 		_put(_left(Lang.t(a.name), 16, INK, true), Vector2(56, 1), Vector2(120, 20), b)
 		_put(_label(Lang.t("%d giây") % a.cd, 13, SOFT), Vector2(176, 3), Vector2(44, 18), b)
-		var about := _left(Lang.t(a.desc), 12, SOFT, false, 178.0)
+		var about := _left(Lang.t(a.desc) if up.is_empty() else "%s: %s" % [Lang.t(way.name), Spells.info(way, up[1])], 12, SOFT, false, 178.0)
 		about.add_theme_constant_override("line_spacing", -4)
 		_put(about, Vector2(56, 20), Vector2(178, 30), b)
 		if on:
@@ -1796,21 +1923,23 @@ class Tick extends Control:
 ## Bậc nâng: năm đồng tiền, đạt bậc nào thì đồng đó có màu, kèm chữ "Bậc 2/5".
 class Pips extends Control:
 	var n := 0
+	var most := 0
 
-	static func make(rank: int) -> Pips:
+	static func make(rank: int, top := Heroes.SKILL_MAX) -> Pips:
 		var c := Pips.new()
 		c.n = rank
+		c.most = top
 		c.custom_minimum_size = Vector2(128, 18)
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		return c
 
 	func _draw() -> void:
-		for i in Heroes.SKILL_MAX:
+		for i in most:
 			var c := Vector2(8.0 + i * 16.0, 9.0)
 			draw_circle(c, 6.6, GOLD if i < n else Color("#e6d2a2"), true, -1.0, true)
 			draw_arc(c, 6.6, 0, TAU, 20, INK if i < n else Color(INK, 0.45), 1.5, true)
 			draw_rect(Rect2(c - Vector2(1.8, 1.8), Vector2(3.6, 3.6)), INK if i < n else Color(INK, 0.4))
-		Ink.write(self, get_theme_default_font(), Lang.t("Bậc %d/%d") % [n, Heroes.SKILL_MAX], Vector2(Heroes.SKILL_MAX * 16.0 + 5, 9), 15, SOFT)
+		Ink.write(self, get_theme_default_font(), Lang.t("Bậc %d/%d") % [n, most], Vector2(most * 16.0 + 5, 9), 15, SOFT)
 
 
 ## Con số trong dấu tròn đỏ.
@@ -1833,10 +1962,10 @@ class Dot extends Control:
 
 ## Bản đồ thu nhỏ vẽ thẳng từ dữ liệu màn chơi: mảng màu phẳng, viền mực.
 class MiniMap extends Control:
-	const GRASS := [Color("#a8a653"), Color("#7f9a5c"), Color("#dfe4e4"), Color("#7b8c5e"), Color("#8a6a5a")]
-	const ROAD := [Color("#e7c487"), Color("#dfbb80"), Color("#b9bcc0"), Color("#cdb380"), Color("#c0a68c")]
+	const GRASS := [Color("#a8a653"), Color("#7f9a5c"), Color("#dfe4e4"), Color("#7b8c5e"), Color("#8a6a5a"), Color("#5f7f6a")]
+	const ROAD := [Color("#e7c487"), Color("#dfbb80"), Color("#b9bcc0"), Color("#cdb380"), Color("#c0a68c"), Color("#c4ab84")]
 	## Nước, vùng tuyết là băng, vùng núi lửa là dung nham.
-	const WET := [Color("#4f8a92"), Color("#4f8a92"), Color("#9cc4d8"), Color("#4a7a72"), Color("#d8592a")]
+	const WET := [Color("#4f8a92"), Color("#4f8a92"), Color("#9cc4d8"), Color("#4a7a72"), Color("#d8592a"), Color("#3f7076")]
 	var m: Dictionary
 	var open := true
 

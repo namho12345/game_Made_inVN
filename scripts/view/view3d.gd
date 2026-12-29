@@ -33,6 +33,7 @@ const WATER_HIGH := -1.7
 var _lotus: Array[MeshInstance3D] = []   # sen nổi theo mực nước
 const PEAK := Vector2(765, 22)
 const PEAK_S := 0.52
+const ELDER := Vector2(485, 318)   # gốc đa giữa màn trùm Rừng Già
 
 ## Bảng màu ánh sáng theo chủ đề bản đồ.
 const MOOD := [
@@ -41,12 +42,13 @@ const MOOD := [
 	{"sun": Color("#fff0dc"), "sun_e": 0.86, "amb": Color("#9db8ea"), "amb_e": 0.44, "sky": Color("#cfdcf0"), "fog": Color("#d5e1f4"), "fog_d": 0.016},
 	{"sun": Color("#ffe9b8"), "sun_e": 0.92, "amb": Color("#86a9a4"), "amb_e": 0.50, "sky": Color("#93a596"), "fog": Color("#a0b09c"), "fog_d": 0.02},
 	{"sun": Color("#ffc79a"), "sun_e": 1.10, "amb": Color("#a08cae"), "amb_e": 0.55, "sky": Color("#5a3a3c"), "fog": Color("#7a4a42"), "fog_d": 0.016},
+	{"sun": Color("#f6d2bb"), "sun_e": 0.74, "amb": Color("#7f9bd0"), "amb_e": 0.60, "sky": Color("#62777f"), "fog": Color("#86a2a8"), "fog_d": 0.021},
 ]
 
 ## Đêm trăng: thay cho bảng màu theo chủ đề ở những màn đánh đêm.
 const NIGHT := {"sun": Color("#a9c0ff"), "sun_e": 0.8, "amb": Color("#7f97d6"), "amb_e": 0.62, "sky": Color("#1b2645"), "fog": Color("#2c3a63"), "fog_d": 0.016}
 ## Ánh sáng đẹp: nắng và ánh trời nhân lên từng này theo vùng, bù cho bóng khe và tán lá sẫm để cả cảnh vẫn sáng như cũ.
-const RICH_LIGHT := [Vector2(1.16, 1.00), Vector2(1.20, 1.10), Vector2(1.10, 1.05), Vector2(1.25, 1.15), Vector2(1.20, 1.10)]
+const RICH_LIGHT := [Vector2(1.16, 1.00), Vector2(1.20, 1.10), Vector2(1.10, 1.05), Vector2(1.25, 1.15), Vector2(1.20, 1.10), Vector2(1.28, 1.15)]
 const RICH_NIGHT := Vector2(0.50, 0.60)
 ## Trăng và ánh trời ngả lam hẳn khi có đèn đêm, để quầng đèn ấm nổi lên.
 const MOON := {"sun": Color("#86a6ff"), "amb": Color("#5f7fd8")}
@@ -113,6 +115,7 @@ var _level := WATER
 ## Các vụ nổ đang lay cây: (x, z, tầm, số giây đã qua), mới nhất ở cuối.
 var _blasts: Array[Vector4] = []
 var _huts: Array = []    # chỗ các mái nhà tranh, để thả khói bếp
+var _glows: Array = []   # chỗ nấm tự sáng ở Rừng Già, để đêm có đèn
 var _trees: Array = []   # gốc các cây có lá, để thả lá rụng
 var _tree_shadows: Array[MultiMeshInstance3D] = []
 var _extra: Array[Node] = []   # cỏ sỏi thêm và tấm bóng khe, chỉ hiện khi rich
@@ -481,7 +484,7 @@ func _meadow(th: int) -> void:
 		for x in w:
 			var p := ROOM.position + Vector2(x, y) * CELL
 			near.append(minf(_road_near(p) - 25.0, minf(_slot_near(p) - 31.0, _water_near(p) - 7.0)))
-	var many: int = [15000, 13000, 1500, 13000, 700][th]
+	var many: int = [15000, 13000, 1500, 13000, 700, 13000][th]
 	var xs := []
 	for i in many * 3:
 		if xs.size() >= many:
@@ -507,8 +510,8 @@ func _meadow(th: int) -> void:
 		_windy.append(_blade)
 	var m := _blade
 	m.set_shader_parameter("color_map", _bakes[level].ct)
-	m.set_shader_parameter("tip", [Color("#c9cf62"), Color("#93b04a"), Color("#c0ad78"), Color("#97a552"), Color("#8a5f44")][th])
-	m.set_shader_parameter("tip_mix", [0.24, 0.24, 0.72, 0.24, 0.55][th])
+	m.set_shader_parameter("tip", [Color("#c9cf62"), Color("#93b04a"), Color("#c0ad78"), Color("#97a552"), Color("#8a5f44"), Color("#7fa06a")][th])
+	m.set_shader_parameter("tip_mix", [0.24, 0.24, 0.72, 0.24, 0.55, 0.26][th])
 	var n := get_child_count()
 	_many(Plants.blades(), xs, false)
 	for c in get_children().slice(n):
@@ -573,8 +576,8 @@ func _lights() -> void:
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = mood.fog
-	env.fog_depth_begin = 39.0
-	env.fog_depth_end = 60.0
+	env.fog_depth_begin = 39.0 if not map.fog else 29.0   # màn sương: cả cảnh nhạt đi, càng xa càng mờ
+	env.fog_depth_end = 60.0 if not map.fog else 58.0
 	env.fog_density = 0.85
 	env.glow_enabled = glow
 	_env = env
@@ -669,6 +672,8 @@ func _hearths() -> Array:
 		for q in map.water:
 			for k in 3:
 				out.append([q[0].lerp(q[1], k / 2.0), q[2] * 2.6 + 40.0, Color(0.34, 0.10, 0.02)])
+	for p in _glows:   # nấm rừng già
+		out.append([p, 64.0, Color(0.05, 0.26, 0.24)])
 	return out
 
 
@@ -888,6 +893,11 @@ func _terrain() -> void:
 	elif map.theme == 4:
 		wmat.set_shader_parameter("lava", 1.0)
 		wmat.set_shader_parameter("flow", Vector2(0.0, 0.22))
+	elif map.theme == 5:
+		if not map.bridges.is_empty():
+			wmat.set_shader_parameter("flow", Vector2(0.0, 0.4))
+		wmat.set_shader_parameter("deep", Color("#1c3a3f"))
+		wmat.set_shader_parameter("shallow", Color("#56786e"))
 	wm.material = wmat
 	var wi := MeshInstance3D.new()
 	wi.mesh = wm
@@ -937,6 +947,11 @@ func place(m: Mesh, p: Vector2, yaw := 0.0, scl := 1.0, up := 0.0) -> MeshInstan
 	return mi
 
 
+## Đa cổ thụ của rừng già, lá sẫm hơn đa đầu làng.
+static func _elder(k: Kit) -> void:
+	Plants.banyan(k, Color("#34523a"))
+
+
 ## Nhà kiểu số n của vùng này. Vùng núi lửa không có nhà, chỉ còn tháp Chăm đổ.
 func _house(n: int, p: Vector2, yaw: float, scl := 1.0) -> void:
 	var kind: Array = [
@@ -945,6 +960,7 @@ func _house(n: int, p: Vector2, yaw: float, scl := 1.0) -> void:
 		[["house_earth", Houses.earthen, 1.26]],
 		[["house_leaf", Houses.leaf_house, 1.28]],
 		[["cham", Houses.cham, 0.0]],
+		[["shrine", Houses.shrine, 0.0]],
 	][map.theme]
 	var q: Array = kind[n % kind.size()]
 	var mi := place(model(q[0], q[1], 0.0, 17), p, yaw, scl)
@@ -1105,6 +1121,12 @@ func _scenery() -> void:
 				kinds.append([model("dead_ash%d" % i, func(k): Plants.dead_tree(k, Color("#332c2d"), i > 0), 0.0, 61 + i), 1.2])
 			for i in 2:
 				kinds.append([model("basalt%d" % i, Props.basalt, 0.0, 65 + i), 1.35])
+		5:
+			kinds.append([model("banyan", _elder, 0.008, 71), 1.12])
+			kinds.append([model("tree5_0", func(k): Plants.tree(k, Color("#2c4a3a"), Plants.BROAD, 1.25, 1.12), 0.010, 72), 1.12])
+			kinds.append([model("tree5_1", func(k): Plants.tree(k, Color("#3c5740"), Plants.SMALL, 1.35, 0.92), 0.010, 73), 1.05])
+			kinds.append([model("dead_moss", func(k): Plants.dead_tree(k, Color("#5d6350")), 0.0, 74), 1.2])
+			kinds.append([model("shrooms", Props.shrooms, 0.0, 75), 1.15])
 		_:
 			for i in 2:
 				kinds.append([model("pine%d" % i, func(k): Plants.pine(k, true), 0.006, 41 + i), 1.1])
@@ -1116,7 +1138,7 @@ func _scenery() -> void:
 	if map.made < 0:
 		_landmarks(th, rng, used)
 	for i in 9000:
-		if used.size() >= [170, 230, 170, 210, 130][th]:
+		if used.size() >= [170, 230, 170, 210, 130, 190][th]:
 			break
 		var p := Vector2(rng.randf_range(-190, 1150), rng.randf_range(-330, 770))
 		var s := rng.randf_range(0.78, 1.18)
@@ -1124,6 +1146,8 @@ func _scenery() -> void:
 		if _slot_near(p) < 66.0 or _slot_near(p - Vector2(0, 55)) < 50.0 or _water_near(p) < 30.0 or _road_near(p) < 50.0 or _road_near(p - Vector2(0, 45)) < 34.0:   # hỏi đường sau cùng vì lâu nhất
 			continue
 		if th == 4 and p.distance_to(PEAK) < 105.0:
+			continue
+		if th == 5 and (_slot_near(p - Vector2(0, 88)) < 58.0 or _road_near(p - Vector2(0, 85)) < 26.0 or map.made >= 0 and p.distance_to(ELDER) < 90.0):   # cây rừng già cao, tán rộng
 			continue
 		if p.distance_to(map.gate[0]) < 125.0 or used.any(func(q): return q.distance_to(p) < (44.0 if inside else 32.0)):
 			continue
@@ -1140,7 +1164,12 @@ func _scenery() -> void:
 		lots[kd].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.92, 1.12), s)), flat(p, h - 0.03)))
 	for i in kinds.size():
 		_many(kinds[i][0], lots[i])
-		if i < 4:   # (loại thứ năm là chuối, sậy: không rụng lá)
+		if th == 5 and i == 4:   # nấm tự sáng: soi luôn đất quanh nó
+			for x in lots[i]:
+				if _in_frame(x.origin):
+					_glows.append(Vector2(x.origin.x, x.origin.z) / PX + CENTER)
+			_glows = _glows.slice(0, 26)
+		if i < 4:   # (loại thứ năm là chuối, sậy, nấm: không rụng lá)
 			for x in lots[i]:
 				if _in_frame(x.origin):
 					_trees.append(x.origin)
@@ -1180,13 +1209,15 @@ func _scenery() -> void:
 		if key[0] != "t" and key != "rice" and _in_paddy(p, 0.0 if key[0] == "f" else 7.0):
 			continue
 		bits[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), flat(p, h - 0.005)))
-	var gc: Color = [Color("#8b8d4b"), Color("#667645"), Color("#9a9878"), Color("#6d7a45"), Color("#7a5f4a")][th]
+	var gc: Color = [Color("#8b8d4b"), Color("#667645"), Color("#9a9878"), Color("#6d7a45"), Color("#7a5f4a"), Color("#56704c")][th]
 	_many(model("rock%d" % th, Props.basalt if th == 4 else (func(k): Props.rock(k, th == 2)), 0.0, 3), bits.rock)
-	_many(model("bush%d" % th, func(k): Plants.bush(k, [Color("#69803c"), Color("#4b683b"), Color("#dfe9f8"), Color("#4d6338"), Color("#5a4038")][th]), 0.02, 4), bits.bush)
+	_many(model("bush%d" % th, func(k): Plants.bush(k, [Color("#69803c"), Color("#4b683b"), Color("#dfe9f8"), Color("#4d6338"), Color("#5a4038"), Color("#3d5b3f")][th]), 0.02, 4), bits.bush)
 	var n := get_child_count()
 	_many(model("tuft%d" % th, func(k): Plants.tuft(k, gc), 0.9, 5), bits.tuft, false)
 	_many(model("tuftb%d" % th, func(k): Plants.tuft(k, gc.lightened(0.16)), 0.9, 6), bits.tuft2, false)
 	var fc := [Color("#ffd94a"), Color("#ff8db0"), Color("#fdfaf0")] if th != 4 else [Color("#ff9a3a"), Color("#e0503a"), Color("#ffc46a")]
+	if th == 5:
+		fc = [Color("#b79cf5"), Color("#8fe6d2"), Color("#f1e8ff")]
 	for i in 3:
 		_many(model("fl%d_%d" % [th, i], func(k): Plants.tuft(k, gc, fc[i]), 0.5, 7 + i), bits["f%d" % i], false)
 	if not lite:
@@ -1249,6 +1280,14 @@ func _scenery() -> void:
 		if _clear_at(Vector2(840, 150)):
 			_house(0, Vector2(840, 150), -0.7)
 			_yard(Vector2(840, 150), -0.7, rng)
+	elif th == 5:
+		place(model("banyan", _elder, 0.008, 71), ELDER, 0.6, 1.4)
+		for q in [[440, 300, 0.85], [534, 306, 0.75], [486, 352, 0.85]]:
+			place(model("shrooms", Props.shrooms, 0.0, 75), Vector2(q[0], q[1]), rng.randf() * TAU, q[2])
+			_glows.append(Vector2(q[0], q[1]))
+		for q in [[300, 560, 0.3], [880, 440, -0.7]]:
+			if _clear_at(Vector2(q[0], q[1]), 16.0):
+				_house(0, Vector2(q[0], q[1]), q[2])
 
 
 ## Nhà, trâu, đống rơm cho màn sinh sẵn: tự tìm chỗ trống. Chỗ đã đặt ghi vào used để cây né ra.
@@ -1259,6 +1298,7 @@ func _landmarks(th: int, rng: RandomNumberGenerator, used: Array) -> void:
 		[["hut", 2, 40.0]],
 		[["hut", 2, 40.0], ["buffalo", 2, 20.0]],
 		[["hut", 2, 34.0]],
+		[["hut", 2, 32.0], ["elder", 2, 40.0]],
 	][th]
 	for w in want:
 		var left: int = w[1]
@@ -1266,7 +1306,7 @@ func _landmarks(th: int, rng: RandomNumberGenerator, used: Array) -> void:
 			if left == 0:
 				break
 			var p := Vector2(rng.randf_range(50, 910), rng.randf_range(60, 600))
-			if not _clear_at(p, w[2]) or _water_near(p) < 46.0 or (w[0] == "hut" and _hides(p, 90.0 if th == 4 else 50.0)) or p.distance_to(map.gate[0]) < 150.0 or used.any(func(q): return q.distance_to(p) < 74.0):
+			if not _clear_at(p, w[2]) or _water_near(p) < 46.0 or (w[0] == "hut" and _hides(p, 90.0 if th == 4 else 50.0)) or (w[0] == "elder" and _hides(p, 95.0)) or p.distance_to(map.gate[0]) < 150.0 or used.any(func(q): return q.distance_to(p) < 74.0):
 				continue
 			if w[0] != "buffalo" and _in_paddy(p, w[2]) and i < 330:   # nhà, đống rơm đừng đứng giữa ruộng; hết chỗ thì đành chịu
 				continue
@@ -1284,6 +1324,9 @@ func _landmarks(th: int, rng: RandomNumberGenerator, used: Array) -> void:
 				var yaw := rng.randf_range(-0.6, 0.6)
 				_house(left, p, yaw)
 				_yard(p, yaw, rng)
+				continue
+			if w[0] == "elder":
+				place(model("banyan", _elder, 0.008, 71), p, rng.randf() * TAU, 1.5)
 				continue
 			if w[0] == "buffalo":
 				add_child(Buffalo.new(self, p, rng.randf() * TAU, 0.95))

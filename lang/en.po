@@ -891,8 +891,8 @@ msgstr "The {king} camps on the summit. Expect many foes of two kinds on the way
 msgid "{king} đã chết, nhưng dưới đầm còn {serpent}. Nước ở đây lên xuống theo đợt. Lúc ngập, quái sẽ đổi đường."
 msgstr "The {king} is dead, but the {serpent} still lives in the swamp. The water rises and falls with the waves. When it floods, foes change roads."
 
-msgid "{golem} ở trong núi lửa. Núi hay ném đá xuống đường, trúng cả quái lẫn lính. Đây là vùng cuối cùng."
-msgstr "The {golem} lives inside the volcano. Rocks rain on the road and hit foes and soldiers alike. This is the last region."
+msgid "{golem} ở trong núi lửa. Núi hay ném đá xuống đường, trúng cả quái lẫn lính."
+msgstr "The {golem} lives inside the volcano. Rocks rain on the road and hit foes and soldiers alike."
 
 msgid "Vào trận"
 msgstr "To battle"
@@ -1562,3 +1562,276 @@ msgstr "%d/%d chosen"
 
 msgid "bay"
 msgstr "flies"
+
+msgid "Mưa Sao Băng"
+msgstr "Star Shower"
+
+msgid "%s tảng đá, vòng rộng thêm %s%%"
+msgstr "%s meteors, circle %s%% wider"
+
+msgid "Đất Cháy"
+msgstr "Scorched Earth"
+
+msgid "Mặt đất cháy %s giây, mỗi giây mất %s máu"
+msgstr "Ground burns for %s s, %s damage per second"
+
+msgid "Đông Quân"
+msgstr "Big Crew"
+
+msgid "Mỗi lần gọi %s dân quân"
+msgstr "Calls %s militia each time"
+
+msgid "Dày Dạn"
+msgstr "Veterans"
+
+msgid "Máu và sức đánh +%s%%, ở lại %s giây"
+msgstr "+%s%% health and damage, stay %s s"
+
+msgid "Thúc Dồn"
+msgstr "Battle Call"
+
+msgid "Đánh nhanh thêm %s%% trong %s giây"
+msgstr "Attack %s%% faster for %s s"
+
+msgid "Khiếp Vía"
+msgstr "Dread Call"
+
+msgid "Mọi quái trên sân chậm thêm %s%% trong %s giây"
+msgstr "All foes are also %s%% slower for %s s"
+
+msgid "Hoàn Hồn"
+msgstr "Revival"
+
+msgid "Tướng và lính ngất trong vòng tỉnh lại với %s%% máu"
+msgstr "Fallen heroes and soldiers in the circle rise with %s%% health"
+
+msgid "Da Trâu"
+msgstr "Thick Hide"
+
+msgid "Người trong vòng bớt %s%% sát thương trong %s giây"
+msgstr "Allies in the circle take %s%% less damage for %s s"
+
+msgid "Đông Cứng"
+msgstr "Deep Freeze"
+
+msgid "Đóng băng quái trong vòng %s giây"
+msgstr "Freezes foes in the circle for %s s"
+
+msgid "Thổi Ngược"
+msgstr "Blow Back"
+
+msgid "Thổi lùi quái trong vòng %s bước, trừ trùm"
+msgstr "Pushes foes in the circle back %s steps, except bosses"
+
+msgid "Vòi Rồng"
+msgstr "Waterspout"
+
+msgid "Hất tung %s quái, choáng 1,5 giây, mỗi con %s sát thương"
+msgstr "Tosses %s foes, stuns 1.5 s, %s damage each"
+
+msgid "Mưa Rào"
+msgstr "Downpour"
+
+msgid "Mọi quái trong tầm bị ướt 5 giây, chịu thêm %s%% sát thương"
+msgstr "Soaks every foe in range for 5 s, they take %s%% more damage"
+
+msgid "Rửa Phép"
+msgstr "Spell Rinse"
+
+msgid "Quái trong tầm không hồi máu, không dùng phép trong %s giây"
+msgstr "Foes in range cannot heal or cast for %s s"
+
+msgid "Chói Mắt"
+msgstr "Dazzle"
+
+msgid "%s quái gần thành nhất bị lóa, choáng %s giây"
+msgstr "Blinds the %s foes closest to the gate for %s s"
+
+msgid "Xuyên Nắng"
+msgstr "Sun Lance"
+
+msgid "Tia nắng xuyên thẳng, mọi quái trên đường tia mất %s máu"
+msgstr "A piercing ray, every foe in its path loses %s health"
+
+msgid "Dồn Nắng"
+msgstr "Full Focus"
+
+msgid "Tia mạnh hết cỡ ngay trong %s giây"
+msgstr "The ray is at full strength for %s s"
+
+msgid "Mỗi giây %d-%d → %d-%d"
+msgstr "Per second %d-%d → %d-%d"
+
+msgid "Mỗi giây %d máu, bám đủ %d giây thì %d"
+msgstr "%d per second, after %d s on target %d"
+
+msgid "Sương mù, trụ nhìn gần hơn %d%%"
+msgstr "Fog, tower range -%d%%"
+
+msgid "rễ trồi lên trói trụ, quật quân đứng gần"
+msgstr "roots bind towers and lash troops nearby"
+
+msgid "Gục rồi %s giây sau bật dậy với %d%% máu, đang bỏng thì không"
+msgstr "Falls, then rises after %s s with %d%% health, unless burning"
+
+msgid "Mỗi %d giây vụt qua lính chặn"
+msgstr "Flits past blockers every %d s"
+
+msgid "Lấy đà rồi lao thẳng, bị choáng thì đứt đà"
+msgstr "Winds up and charges, a stun breaks the charge"
+
+msgid "Sợ lửa: cháy mất máu gấp rưỡi"
+msgstr "Fears fire: burns hurt 50% more"
+
+msgid "Miễn nhiễm cháy, nước gây gấp đôi sát thương"
+msgstr "Immune to burning, water deals double damage"
+
+msgid "Máu mỗi giây"
+msgstr "Damage per second"
+
+msgid "Số tia"
+msgstr "Rays"
+
+msgid "{golem} đổ rồi, sau núi là rừng già. Trong đó {corpse} chết đi còn bật dậy, {wisp} vụt qua hàng lính. {treant} ở giữa rừng. Đây là vùng cuối cùng."
+msgstr "The {golem} has fallen. Behind the mountain lies the old forest, where the {corpse} gets up again after death and the {wisp} flits past soldiers. The {treant} waits in the middle. This is the last region."
+
+msgid "Cọn Nước"
+msgstr "Water Wheel"
+
+msgid "Đẩy lùi quái, quái ướt chịu thêm sát thương"
+msgstr "Pushes foes back, wet foes take more damage"
+
+msgid "Cọn Lũ"
+msgstr "Flood Wheel"
+
+msgid "Con nước cuốn cả đoàn quái lùi lại"
+msgstr "A wave sweeps the whole pack back"
+
+msgid "Cọn Sương"
+msgstr "Mist Wheel"
+
+msgid "Phun rộng, quái ướt chịu thêm 28% sát thương"
+msgstr "Wide spray, wet foes take 28% more damage"
+
+msgid "Gương Đồng"
+msgstr "Bronze Mirror"
+
+msgid "Tia nắng bám một con, chiếu càng lâu càng đau"
+msgstr "A sunray locks on one foe, burning harder over time"
+
+msgid "Gương Mặt Trời"
+msgstr "Sun Mirror"
+
+msgid "Tia rất mạnh, chiếu đủ lâu thì quái bốc cháy"
+msgstr "A mighty ray that finally sets foes on fire"
+
+msgid "Gương Mặt Trăng"
+msgstr "Moon Mirror"
+
+msgid "Ba tia cùng lúc, làm quái chậm"
+msgstr "Three rays at once, slows foes"
+
+msgid "Quỷ Nhập Tràng"
+msgstr "Risen Corpse"
+
+msgid "Gục rồi bật dậy một lần"
+msgstr "Gets up once after falling"
+
+msgid "Ma Trơi"
+msgstr "Will-o'-Wisp"
+
+msgid "Vụt qua hàng lính"
+msgstr "Flits past soldiers"
+
+msgid "Trâu Điên"
+msgstr "Mad Buffalo"
+
+msgid "Lao thẳng, húc văng lính"
+msgstr "Charges and gores soldiers"
+
+msgid "Mộc Tinh"
+msgstr "Tree Demon"
+
+msgid "Trùm, rễ trói trụ, gọi Quỷ Nhập Tràng"
+msgstr "Boss, binds towers, calls Risen Corpses"
+
+msgid "Rừng Già"
+msgstr "Old Forest"
+
+msgid "Cửa Rừng"
+msgstr "Forest Edge"
+
+msgid "Xác chết dọc đường mòn cứ gục xuống lại bật dậy."
+msgstr "Corpses on the trail fall down and get up again."
+
+msgid "Đốm Lửa Xanh"
+msgstr "Green Flames"
+
+msgid "Nửa đêm, ma trơi lập lòe, vụt qua cả hàng lính."
+msgstr "At midnight wisps flicker and flit past your soldiers."
+
+msgid "Sương Đầu Suối"
+msgstr "Headwater Mist"
+
+msgid "Sương phủ kín ba nhịp cầu, trụ nhìn không xa."
+msgstr "Fog covers all three bridges, towers cannot see far."
+
+msgid "Lối Trâu Húc"
+msgstr "Buffalo Run"
+
+msgid "Trâu điên lao thẳng một mạch trong đêm, lính đứng chắn là văng."
+msgstr "Mad buffaloes charge through the night, tossing any soldier."
+
+msgid "Chỉ bay ra ban đêm"
+msgstr "Only flies at night"
+
+msgid "Miếu Bỏ Hoang"
+msgstr "Lost Shrine"
+
+msgid "Đêm mù sương, giặc qua hai cây cầu gỗ mục."
+msgstr "A foggy night, foes cross two rotten bridges."
+
+msgid "Hẻm Rễ Cây"
+msgstr "Root Alley"
+
+msgid "Một lối độc đạo giữa rễ cây, giặc tới dồn dập."
+msgstr "A single path between the roots, waves come fast."
+
+msgid "Ngã Ba Cây Đa"
+msgstr "Banyan Fork"
+
+msgid "Sương dày, thành sứt mẻ chỉ còn 10 mạng."
+msgstr "Thick fog, a cracked gate with only 10 lives."
+
+msgid "Rừng Mất Lối"
+msgstr "Lost Woods"
+
+msgid "Đêm đen, đường vòng một cung lớn, giữa chừng có lối tắt."
+msgstr "Pitch dark, a long bend with a shortcut halfway."
+
+msgid "Gốc Cây Ngàn Năm"
+msgstr "Thousand-Year Roots"
+
+msgid "Ba mũi giặc dồn về cổng nam trong màn sương."
+msgstr "Three columns push to the south gate through the fog."
+
+msgid "Cây Đa Ngàn Năm"
+msgstr "Thousand-Year Banyan"
+
+msgid "Bốn lối vòng quanh gốc đa khổng lồ. Mộc Tinh ở ngay trong đó."
+msgstr "Four paths around a giant banyan. The Tree Demon lives inside."
+
+msgid "Chưa nâng"
+msgstr "Not upgraded"
+
+msgid "Mở ở màn %d"
+msgstr "Unlocks at level %d"
+
+msgid "Đã theo nhánh kia"
+msgstr "Other branch chosen"
+
+msgid "Chọn một trong hai nhánh. Muốn đổi nhánh thì bấm Đặt lại, điểm được hoàn đủ."
+msgstr "Choose one of two branches. To switch, press Reset: all points are refunded."
+
+msgid "Chưa nâng. Nâng ở trang Chiêu ngoài menu."
+msgstr "Not upgraded. Upgrade on the Spells page in the menu."

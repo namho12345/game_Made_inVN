@@ -4,6 +4,7 @@ extends RefCounted
 
 const Data = preload("res://scripts/data.gd")
 const Heroes = preload("res://scripts/heroes.gd")
+const Spells = preload("res://scripts/spells.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Feats = preload("res://scripts/feats.gd")
 const Keep = preload("res://scripts/keep.gd")
@@ -17,6 +18,8 @@ var stars := {}
 var last_level := 0
 ## Mã tướng -> bậc ba kỹ năng. Điểm còn lại không ghi vào tệp mà tính lại từ số sao, mức Khó và thành tựu (xem earned), nên không cày lại màn cũ để lấy thêm được.
 var ranks := {}
+## Mã chiêu -> [nhánh, bậc], chỉ ghi chiêu đã nâng. Tiêu chung điểm với tướng.
+var spells := {}
 ## Hai tướng chọn gần nhất.
 var heroes := ["phong", "nguyet"]
 var sfx_vol := 0.8
@@ -112,11 +115,17 @@ func _init() -> void:
 		for id in rk:
 			if Heroes.HEROES.has(id) and rk[id] is Array and rk[id].size() == 3:
 				ranks[id] = range(3).map(func(i): return clampi(_int(rk[id][i]), 1 if i == 0 else 0, Heroes.SKILL_MAX))
+	var sp = c.get_value("tien_trinh", "chieu", {})
+	if sp is Dictionary:
+		for id in sp:
+			if Spells.LIST.has(id) and sp[id] is Array and sp[id].size() == 2 and _int(sp[id][1]) > 0:
+				spells[id] = [clampi(_int(sp[id][0]), 0, 1), mini(_int(sp[id][1]), Spells.MAX)]
 	# phải đọc hai thứ này trước khi soát điểm ở dưới, vì chúng cho thêm điểm
 	hard = _dict(c, "muc_kho")
 	feats = _dict(c, "thanh_tuu")
 	if points() < 0:
 		ranks = {}   # tệp hỏng hoặc bị sửa tay: trả lại hết điểm
+		spells = {}
 	sfx_vol = clampf(float(c.get_value("cai_dat", "am_thanh", sfx_vol)), 0.0, 1.0)
 	music_vol = clampf(float(c.get_value("cai_dat", "nhac_nen", music_vol)), 0.0, 1.0)
 	mute = bool(c.get_value("cai_dat", "tat_tieng", mute))
@@ -173,6 +182,7 @@ func store() -> void:
 	c.set_value("tien_trinh", "man_gan_nhat", Levels.get_level(last_level).id)
 	c.set_value("tien_trinh", "tuong", heroes)
 	c.set_value("tien_trinh", "ky_nang", ranks)
+	c.set_value("tien_trinh", "chieu", spells)
 	c.set_value("cai_dat", "am_thanh", sfx_vol)
 	c.set_value("cai_dat", "nhac_nen", music_vol)
 	c.set_value("cai_dat", "tat_tieng", mute)
@@ -355,6 +365,8 @@ func points() -> int:
 	var used := 0
 	for r in ranks.values():
 		used += Heroes.cost(r)
+	for q in spells.values():
+		used += Spells.cost(q[1])
 	return earned() - used
 
 
@@ -377,6 +389,36 @@ func raise_skill(id: String, i: int) -> bool:
 ## Trả lại toàn bộ điểm đã dùng cho một tướng.
 func reset_skills(id: String) -> void:
 	ranks.erase(id)
+	store()
+
+
+## Đã chơi tới màn mở chiêu này chưa.
+func spell_open(id: String) -> bool:
+	return Data.ABIL[id].from <= open_count()
+
+
+## Bậc đang có của nhánh i ở chiêu id.
+func spell_rank(id: String, i: int) -> int:
+	return spells[id][1] if spells.has(id) and spells[id][0] == i else 0
+
+
+## Đã theo nhánh kia thì phải đặt lại mới đổi được.
+func can_train(id: String, i: int) -> bool:
+	var r := spell_rank(id, i)
+	return spell_open(id) and (r > 0 or not spells.has(id)) and r < Spells.MAX and points() >= r + 1
+
+
+## Chọn nhánh i cho chiêu id, hoặc nâng nhánh đang theo thêm một bậc.
+func train(id: String, i: int) -> bool:
+	if not can_train(id, i):
+		return false
+	spells[id] = [i, spell_rank(id, i) + 1]
+	store()
+	return true
+
+
+func reset_spell(id: String) -> void:
+	spells.erase(id)
 	store()
 
 

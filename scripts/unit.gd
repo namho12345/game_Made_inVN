@@ -135,6 +135,24 @@ func setup_reinf(g, p: Vector2) -> void:
 	life = 15.0
 
 
+## Dân quân đã nâng nhánh Dày Dạn.
+func toughen(k: float, sec: float) -> void:
+	max_hp *= k
+	hp = max_hp
+	dmg = dmg.map(func(x): return roundi(x * k))
+	life = sec
+
+
+## Đang ngất thì tỉnh lại ngay tại chỗ với chừng này phần máu.
+func rouse(part: float) -> void:
+	dead = false
+	respawn = 0.0
+	hp = max_hp * part
+	calm = 0.0
+	game.fx.burst(position, Color("#ffe07a"), 14, 100.0, 0.5)
+	game.sfx.play("hero_respawn" if kind == "hero" else "respawn", 0.2, 0.0)
+
+
 func apply_level() -> void:
 	max_hp = tower.stat("hp")
 	dmg = tower.stat("dmg")

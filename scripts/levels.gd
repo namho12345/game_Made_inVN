@@ -1,12 +1,12 @@
 extends RefCounted
 ## Danh sách màn chơi. Phần lớn do tools/make_levels.py sinh sẵn vào data/levels.json;
-## năm màn trùm vẽ tay nằm trong MAPS ở dưới (đợt quái của chúng ở waves.gd). Toạ độ theo mặt phẳng logic 960×640.
+## sáu màn trùm vẽ tay nằm trong MAPS ở dưới (đợt quái của chúng ở waves.gd). Toạ độ theo mặt phẳng logic 960×640.
 
 const Lang = preload("res://scripts/lang.gd")
 const Data = preload("res://scripts/data.gd")
 const Waves = preload("res://scripts/waves.gd")
 const FILE := "res://data/levels.json"
-const ALL_TOWERS := ["archer", "barracks", "mage", "artillery", "drum", "poison", "spike", "kite"]
+const ALL_TOWERS := ["archer", "barracks", "mage", "artillery", "drum", "poison", "spike", "kite", "wheel", "mirror"]
 
 static var _list: Array = []
 static var _regions: Array = []
@@ -48,6 +48,8 @@ static func rules(m: Dictionary) -> Array:
 		out.append(Lang.t("Nước ngập %s") % Lang.t(m.flood.name))
 	if m.has("erupt"):
 		out.append(Lang.t("Núi lửa phun"))
+	if m.fog:
+		out.append(Lang.t("Sương mù, trụ nhìn gần hơn %d%%") % roundi((1.0 - Data.FOG) * 100))
 	if m.gap < Data.WAVE_GAP:
 		out.append(Lang.t("Nghỉ %d giây giữa các đợt") % int(m.gap))
 	if m.lives < Data.START_LIVES:
@@ -84,12 +86,15 @@ static func spells_in(m: Dictionary) -> Array:
 	return Data.ABIL.keys().filter(func(k): return Data.ABIL[k].from <= m.num)
 
 
-## Các loại quái sẽ ra ở màn m và số con: {loại: số con}. Con được gọi thêm, tách ra thì số con là 0.
+## Các loại quái sẽ ra ở màn m và số con, kể cả con chui từ mồ: {loại: số con}. Con được gọi thêm, tách ra thì số con là 0.
 static func foes(m: Dictionary) -> Dictionary:
 	var out := {}
 	for w in m.waves:
 		for g in w:
 			out[g.t] = out.get(g.t, 0) + int(g.n)
+	if m.has("graves"):
+		for k in m.graves.who:
+			out[k] = out.get(k, 0) + m.graves.at.size() * m.graves.waves.size()
 	for k in out.keys():
 		var d: Dictionary = Data.ENEMIES[k]
 		for q in [d.get("summon", []), d.get("split", [])]:
@@ -117,6 +122,10 @@ static func counters(kind: String, foe: String) -> bool:
 			return d.has("dig") or d.has("split") or (not air and d.has("summon") and not d.get("boss", false)) or (not air and d.spd >= 55.0 and d.hp <= 100.0 and not d.has("dodge"))
 		"kite":
 			return air
+		"wheel":
+			return d.get("fireproof", false) or d.has("ram")
+		"mirror":
+			return d.get("boss", false) or d.has("ward") or d.hp >= 400.0
 	return false
 
 
@@ -137,6 +146,8 @@ static func advise(m: Dictionary) -> Array:
 		for e in foe:
 			if counters(k, e):
 				score[k] += _threat(e, foe[e]) / all
+		if k == "mirror" and m.boss:   # trùm đứng lâu trong tầm, tia nắng kịp mạnh hết cỡ
+			score[k] += 0.5
 		if k == "kite":   # chỉ đáng mang khi quái bay kéo tới cả đàn
 			for e in foe:
 				if Data.ENEMIES[e].get("flying", false):
@@ -180,7 +191,7 @@ static func _read() -> void:
 			m.merge({"made": k, "waves": Waves.WAVES[k], "gold": Waves.START_GOLD[k], "hp": Waves.HP_MUL[k], "hp_step": Waves.HP_STEP[k]})
 		else:
 			m = _from_json(q)
-		m.merge({"night": false, "gap": Data.WAVE_GAP, "lives": Data.START_LIVES, "towers": towers_in(r), "poor": false})
+		m.merge({"night": false, "gap": Data.WAVE_GAP, "lives": Data.START_LIVES, "towers": towers_in(r), "poor": false, "fog": false})
 		m.boss = m.waves.any(func(w): return w.any(func(g): return Data.ENEMIES[g.t].get("boss", false)))
 		m.id = q.id
 		m.region = r
@@ -213,6 +224,8 @@ static func _from_json(q: Dictionary) -> Dictionary:
 		m.towers = q.towers
 	if q.has("poor"):
 		m.poor = true
+	if q.has("fog"):
+		m.fog = true
 	if q.has("flood"):
 		m.ford = q.ford.map(_v)
 		m.flood = {"lane": int(q.flood.lane), "to": int(q.flood.to), "waves": q.flood.waves.map(func(w): return int(w)), "name": q.flood.name, "alt": q.flood.alt}
@@ -248,6 +261,7 @@ const MAPS := [
 	},
 	{
 		"name": "Rừng Tre Sông Vắng", "theme": 1,
+		"night": true, "graves": {"at": [Vector2(519, 134), Vector2(616, 555), Vector2(266, 129)], "waves": [3, 6, 9, 12], "who": ["goblin", "goblin", "goblin"]},
 		"desc": "Sông cắt ngang rừng tre, giặc qua hai cây cầu và tràn từ núi xuống.",
 		"paths": [[
 			Vector2(-40, 480), Vector2(150, 480), Vector2(230, 400), Vector2(230, 240),
@@ -270,6 +284,7 @@ const MAPS := [
 	},
 	{
 		"name": "Đỉnh Sương Tuyết", "theme": 2,
+		"night": true, "graves": {"at": [Vector2(368, 357), Vector2(423, 172), Vector2(528, 463)], "waves": [3, 6, 9, 12], "who": ["goblin", "goblin", "orc"]},
 		"desc": "Bốn ngả đường núi nhập làm một. Phải giữ mọi phía.",
 		"paths": [[
 			Vector2(-40, 140), Vector2(160, 140), Vector2(240, 220), Vector2(240, 330),
@@ -337,5 +352,26 @@ const MAPS := [
 		"gate": [Vector2(35, 300), -1.0], "bridges": [],
 		# every: bao nhiêu giây phun một lần, n: số tảng đá, warn: báo trước mấy giây
 		"erupt": {"every": 26.0, "n": 5, "warn": 2.6, "r": 52.0, "dmg": [70, 9], "ally": 38.0},
+	},
+	{
+		"name": "Cây Đa Ngàn Năm", "theme": 5, "fog": true,
+		"night": true, "graves": {"at": [Vector2(496, 97), Vector2(277, 248), Vector2(782, 453)], "waves": [3, 6, 9, 12], "who": ["corpse", "goblin", "corpse"]},
+		"desc": "Bốn lối vòng quanh gốc đa khổng lồ. Mộc Tinh ở ngay trong đó.",
+		"paths": [
+			# vòng phía bắc gốc đa
+			[Vector2(-40, 150), Vector2(590, 150), Vector2(640, 200), Vector2(640, 390), Vector2(590, 440), Vector2(530, 440), Vector2(480, 490), Vector2(480, 665)],
+			# vòng phía tây
+			[Vector2(-40, 150), Vector2(280, 150), Vector2(330, 200), Vector2(330, 390), Vector2(380, 440), Vector2(430, 440), Vector2(480, 490), Vector2(480, 665)],
+			# từ rừng phía đông
+			[Vector2(1000, 180), Vector2(860, 180), Vector2(790, 250), Vector2(790, 370), Vector2(720, 440), Vector2(590, 440), Vector2(530, 440), Vector2(480, 490), Vector2(480, 665)],
+			# từ đèo phía bắc xuống
+			[Vector2(760, -210), Vector2(760, 70), Vector2(640, 200), Vector2(640, 390), Vector2(590, 440), Vector2(530, 440), Vector2(480, 490), Vector2(480, 665)]],
+		"slots": [
+			Vector2(228, 218), Vector2(704, 344), Vector2(739, 197), Vector2(123, 218), Vector2(431, 372), Vector2(585, 505),
+			Vector2(641, 92), Vector2(858, 288), Vector2(571, 365), Vector2(375, 505), Vector2(837, 113), Vector2(697, 505),
+			Vector2(270, 428), Vector2(830, 421), Vector2(396, 225), Vector2(571, 225)],
+		"hero": Vector2(420, 440),
+		"water": [[Vector2(165, 330), Vector2(215, 345), 44.0], [Vector2(905, 500), Vector2(950, 540), 44.0]],
+		"gate": [Vector2(480, 600), 0.0], "bridges": [],
 	},
 ]

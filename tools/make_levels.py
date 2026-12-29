@@ -23,21 +23,22 @@ REGIONS = [
     {"name": "Núi Tuyết", "theme": 2},
     {"name": "Đầm Lầy", "theme": 3},
     {"name": "Núi Lửa", "theme": 4},
+    {"name": "Rừng Già", "theme": 5},
 ]
 
 # (tên, mô tả, kiểu đường, tuỳ chọn). "made": k = bản đồ vẽ tay thứ k trong scripts/levels.gd
-# Tuỳ chọn: flip lật ngang · seed đổi nếu dáng chưa đẹp · night đêm: số mồ hoang ven đường · gap giây nghỉ giữa hai đợt · lives số mạng · gold hệ số vàng · towers tháp được dùng
+# Tuỳ chọn: flip lật ngang · seed đổi nếu dáng chưa đẹp · night đêm: số mồ hoang ven đường · gap giây nghỉ giữa hai đợt · lives số mạng · gold hệ số vàng · fog sương mù, trụ nhìn gần hơn · towers tháp được dùng
 # flood (ngả ngập, đổi sang ngả nào, tên ngả ngập, tên ngả thay) · erupt (mấy giây phun một lần, mấy tảng đá)
 # id: số trong mã màn khi khác thứ tự. File lưu ghi sao theo mã, nên màn đã phát hành phải giữ mã cũ (hai màn trùm v4_01, v5_01).
-A, B, M, S, D, P, C, K = "archer", "barracks", "mage", "artillery", "drum", "poison", "spike", "kite"
+A, B, M, S, D, P, C, K, W, G = "archer", "barracks", "mage", "artillery", "drum", "poison", "spike", "kite", "wheel", "mirror"
 LEVELS = [
     [
         ("Đầu Làng", "Một con đường đất chạy quanh ruộng lúa.", "ran", {"towers": [A, B], "waves": 5, "slots": 9}),
         ("Bờ Ruộng", "Đường làng uốn theo bờ ruộng, sói bắt đầu kéo tới.", "chu_s", {"towers": [A, B], "waves": 6, "slots": 10, "flip": 1}),
         ("Ngã Ba Đình", "Hai lối nhập một ở ngã ba đầu đình.", "chu_y", {"towers": [A, B, M], "waves": 6, "slots": 11}),
-        ("Ao Sen", "Giặc từ trên đồi tràn xuống, vòng qua ao sen.", "tren_xuong", {"towers": [A, B, M], "waves": 7, "slots": 11}),
+        ("Ao Sen", "Đêm trăng, dơi từ trên đồi sà xuống ao sen.", "tren_xuong", {"towers": [A, B, M], "waves": 7, "slots": 11, "night": 2}),
         ("Đồi Rơm", "Đường rẽ đôi ôm lấy đồi rơm rồi nhập lại.", "kim_cuong", {"waves": 7, "slots": 12}),
-        ("Dốc Bậc Thang", "Đường tụt từng bậc theo ruộng lúa.", "bac_thang", {"waves": 8, "slots": 12, "flip": 1}),
+        ("Dốc Bậc Thang", "Trời tối dần, đường tụt từng bậc theo ruộng lúa.", "bac_thang", {"waves": 8, "slots": 12, "flip": 1, "night": 2}),
         ("Xóm Trên", "Hai con dốc phía bắc đổ xuống cùng lúc.", "bac_tran", {"waves": 8, "slots": 12}),
         ("Canh Đêm", "Giặc lợi dụng đêm tối để tập kích.", "vong_cung", {"waves": 8, "slots": 12, "night": 2}),
         ("Đường Về Thành", "Giặc kẹp từ hai phía dồn vào cổng nam.", "gong_kim", {"waves": 9, "slots": 13}),
@@ -45,25 +46,25 @@ LEVELS = [
     ],
     [
         ("Bìa Rừng", "Hai lối mòn chạy song song bên bìa rừng.", "song_hanh", {"waves": 8, "slots": 12}),
-        ("Suối Cạn", "Con đường ngoằn ngoèo từ khe suối phía nam đi lên.", "nam_len", {"waves": 8, "slots": 12}),
+        ("Suối Cạn", "Đêm xuống, giặc lần theo khe suối phía nam đi lên.", "nam_len", {"waves": 8, "slots": 12, "night": 2}),
         ("Cầu Tre", "Sông chắn ngang, giặc chỉ qua được hai cây cầu.", "hai_cau", {"waves": 9, "slots": 13}),
-        ("Lối Mòn", "Thích khách men theo đường rừng, tới rất nhanh.", "ran", {"waves": 9, "slots": 11, "flip": 1, "gap": 9}),
+        ("Lối Mòn", "Thích khách lợi dụng đêm tối men theo đường rừng, tới rất nhanh.", "ran", {"waves": 9, "slots": 11, "flip": 1, "gap": 9, "night": 2}),
         ("Ba Nhịp Cầu", "Một con đường ba lần vượt sông.", "ba_cau", {"waves": 9, "slots": 13}),
         ("Rừng Đêm", "Ba hướng dồn về giữa rừng, tối như mực.", "chu_thap", {"waves": 9, "slots": 13, "night": 2}),
         ("Bến Vắng", "Bến sông vắng người, kho vàng cũng cạn.", "hai_cau", {"waves": 9, "slots": 13, "flip": 1, "gold": 0.6, "seed": 5}),
         ("Khúc Quanh", "Đêm không trăng, đường vòng một cung lớn, giữa chừng có lối tắt.", "vong_cung", {"waves": 10, "slots": 13, "seed": 3, "night": 3}),
-        ("Đường Thợ Săn", "Không có Máy Bắn Đá, phải trông vào nỏ và phép.", "ba_hang", {"waves": 10, "slots": 14, "towers": [A, B, M, D, C]}),
+        ("Đường Thợ Săn", "Không có Máy Bắn Đá, phải trông vào nỏ và phép.", "ba_hang", {"waves": 10, "slots": 14, "towers": [A, B, M, D, C, W]}),
         {"made": 1},
     ],
     [
         ("Chân Núi", "Giặc từ hai đèo cao đổ xuống chân núi.", "bac_tran", {"waves": 10, "slots": 13, "flip": 1, "seed": 2}),
-        ("Rừng Thông", "Hai lối nhập một giữa rừng thông.", "chu_y", {"waves": 10, "slots": 13, "flip": 1, "seed": 4}),
+        ("Rừng Thông", "Đêm lạnh, hai lối nhập một giữa rừng thông.", "chu_y", {"waves": 10, "slots": 13, "flip": 1, "seed": 4, "night": 3}),
         ("Hồ Băng", "Đường ôm quanh hồ băng, quái giáp dày kéo tới.", "kim_cuong", {"waves": 10, "slots": 13, "flip": 1, "seed": 6}),
-        ("Đèo Gió", "Giặc kéo tới dồn dập, gần như không kịp nghỉ.", "tren_xuong", {"waves": 11, "slots": 13, "flip": 1, "gap": 8, "seed": 2}),
+        ("Đèo Gió", "Giặc kéo tới dồn dập suốt đêm, gần như không kịp nghỉ.", "tren_xuong", {"waves": 11, "slots": 13, "flip": 1, "gap": 8, "seed": 2, "night": 3}),
         ("Gọng Kìm Tuyết", "Ba mũi giặc cùng chụm vào cổng nam.", "gong_kim", {"waves": 11, "slots": 14, "flip": 1, "seed": 7}),
         ("Đêm Trắng", "Đêm trên núi, ba lối chạy song song.", "ba_hang", {"waves": 11, "slots": 14, "flip": 1, "night": 3, "seed": 3}),
         ("Sườn Dốc", "Thành sắp vỡ: chỉ còn 8 mạng để giữ.", "bac_thang", {"waves": 11, "slots": 14, "lives": 8, "seed": 5}),
-        ("Khe Lạnh", "Pha lê đóng băng, không dựng được Tháp Pha Lê.", "chu_thap", {"waves": 12, "slots": 14, "flip": 1, "towers": [A, B, S, D, P, C, K], "seed": 4}),
+        ("Khe Lạnh", "Pha lê đóng băng, không dựng được Tháp Pha Lê.", "chu_thap", {"waves": 12, "slots": 14, "flip": 1, "towers": [A, B, S, D, P, C, K, W], "seed": 4}),
         ("Cửa Đèo", "Trận cuối trước đỉnh núi, trời đã tối.", "nam_len", {"waves": 12, "slots": 14, "flip": 1, "night": 3, "seed": 6}),
         {"made": 2},
     ],
@@ -78,8 +79,20 @@ LEVELS = [
         ("Đồng Tro", "Hai lối băng qua đồng tro, núi lửa bắt đầu ném đá.", "chu_y", {"id": 11, "waves": 12, "slots": 13, "seed": 4, "erupt": (34, 3)}),
         ("Khe Đá", "Nửa đêm, giặc từ khe núi phía bắc và cửa tây kéo xuống.", "tren_xuong", {"id": 12, "waves": 13, "slots": 14, "seed": 6, "night": 4, "erupt": (32, 3)}),
         ("Vách Đen", "Đường hẹp giữa vách đá, giặc tới dồn dập.", "nam_len", {"id": 13, "waves": 13, "slots": 14, "seed": 3, "gap": 9, "erupt": (30, 4)}),
-        ("Sườn Lửa", "Ba mũi giặc dồn xuống cổng nam, chỉ có 10 mạng.", "gong_kim", {"id": 14, "waves": 13, "slots": 15, "seed": 3, "lives": 10, "erupt": (28, 4)}),
+        ("Sườn Lửa", "Đêm đỏ lửa, ba mũi giặc dồn xuống cổng nam, chỉ có 10 mạng.", "gong_kim", {"id": 14, "waves": 13, "slots": 15, "seed": 3, "lives": 10, "night": 3, "erupt": (28, 4)}),
         {"made": 4, "id": 1},
+    ],
+    [
+        ("Cửa Rừng", "Xác chết dọc đường mòn cứ gục xuống lại bật dậy.", "song_hanh", {"waves": 12, "slots": 14, "seed": 3}),
+        ("Đốm Lửa Xanh", "Nửa đêm, ma trơi lập lòe, vụt qua cả hàng lính.", "chu_thap", {"waves": 12, "slots": 14, "seed": 2, "night": 3}),
+        ("Sương Đầu Suối", "Sương phủ kín ba nhịp cầu, trụ nhìn không xa.", "ba_cau", {"waves": 13, "slots": 14, "seed": 4, "fog": 1}),
+        ("Lối Trâu Húc", "Trâu điên lao thẳng một mạch trong đêm, lính đứng chắn là văng.", "bac_thang", {"waves": 13, "slots": 14, "seed": 3, "flip": 1, "night": 3}),
+        ("Miếu Bỏ Hoang", "Đêm mù sương, giặc qua hai cây cầu gỗ mục.", "hai_cau", {"waves": 13, "slots": 14, "seed": 3, "night": 3, "fog": 1}),
+        ("Hẻm Rễ Cây", "Một lối độc đạo giữa rễ cây, giặc tới dồn dập.", "ran", {"waves": 13, "slots": 13, "seed": 6, "gap": 9}),
+        ("Ngã Ba Cây Đa", "Sương dày, thành sứt mẻ chỉ còn 10 mạng.", "chu_y", {"waves": 13, "slots": 14, "seed": 7, "lives": 10, "fog": 1}),
+        ("Rừng Mất Lối", "Đêm đen, đường vòng một cung lớn, giữa chừng có lối tắt.", "vong_cung", {"waves": 14, "slots": 14, "seed": 9, "night": 4}),
+        ("Gốc Cây Ngàn Năm", "Ba mũi giặc dồn về cổng nam trong màn sương.", "gong_kim", {"waves": 14, "slots": 15, "seed": 5, "fog": 1}),
+        {"made": 5},
     ],
 ]
 
@@ -337,7 +350,7 @@ def build(name, desc, kind, opt, region, num, glob_no):
     gold = 280 + 11 * glob_no if glob_no < 10 else (380 + 12 * (glob_no - 9) if glob_no < 20 else 500 + 4 * (glob_no - 19))
     lv = {"id": f"v{region + 1}_{num:02d}", "name": name, "desc": desc, "paths": paths, "slots": slots, "hero": hero, "water": water,
           "gate": gate, "bridges": bridges, "gold": int(round(gold * opt.get("gold", 1.0) / 10) * 10),
-          "waves": waves(rng, opt["waves"], glob_no, len(paths), opt.get("towers"), region)}
+          "waves": waves(rng, opt["waves"], glob_no, len(paths), "night" in opt, region)}
     if ford:
         lane, to, wet_name, dry_name = opt["flood"]
         lv["ford"] = ford
@@ -346,6 +359,8 @@ def build(name, desc, kind, opt, region, num, glob_no):
         lv["erupt"] = {"every": opt["erupt"][0], "n": opt["erupt"][1], "warn": 2.6, "r": 52, "dmg": [70, 9], "ally": 38}
     if "gold" in opt:
         lv["poor"] = 1
+    if "fog" in opt:
+        lv["fog"] = 1
     if "night" in opt:
         lv["night"] = 1
         lv["graves"] = {"at": graves(opt["night"], paths, segs, slots, wet, gate[0], bridges, region),
@@ -357,7 +372,7 @@ def build(name, desc, kind, opt, region, num, glob_no):
 
 
 # Mỗi mồ mở ra thì mấy con này chui lên, theo vùng.
-RISE = [["goblin"] * 2, ["goblin"] * 3, ["goblin", "goblin", "orc"], ["goblin", "drowned", "goblin"], ["goblin", "orc", "goblin"]]
+RISE = [["goblin"] * 2, ["goblin"] * 3, ["goblin", "goblin", "orc"], ["goblin", "drowned", "goblin"], ["goblin", "orc", "goblin"], ["corpse", "goblin", "corpse"]]
 
 
 def graves(n, paths, segs, slots, wet, gate, bridges, region):
@@ -397,13 +412,13 @@ def graves(n, paths, segs, slots, wet, gate, bridges, region):
 # ---------------------------------------------------------------- đợt quái
 
 HP = {"goblin": 22, "wolf": 32, "orc": 120, "bat": 28, "shaman": 60, "assassin": 80, "shield": 240, "necro": 200, "ogre": 640,
-      "drowned": 110, "imp": 75, "digger": 110, "witch": 230, "warder": 420, "yeti": 480}
+      "drowned": 110, "imp": 75, "digger": 110, "witch": 230, "warder": 420, "yeti": 480, "corpse": 150, "wisp": 75, "bull": 300}
 GAP = {"goblin": 0.65, "wolf": 0.6, "orc": 1.4, "bat": 0.85, "shaman": 1.5, "assassin": 1.0, "shield": 1.6, "necro": 4.5, "ogre": 6.0,
-       "drowned": 1.2, "imp": 0.95, "digger": 1.2, "witch": 5.0, "warder": 4.0, "yeti": 3.2}
+       "drowned": 1.2, "imp": 0.95, "digger": 1.2, "witch": 5.0, "warder": 4.0, "yeti": 3.2, "corpse": 1.2, "wisp": 1.0, "bull": 2.6}
 FIRST = {"goblin": 0, "wolf": 1, "orc": 2, "bat": 3, "ogre": 4, "shaman": 5, "assassin": 10, "shield": 12, "necro": 14,
-         "drowned": 30, "imp": 35, "digger": 15, "witch": 20, "warder": 22, "yeti": 24}
+         "drowned": 30, "imp": 35, "digger": 15, "witch": 20, "warder": 22, "yeti": 24, "corpse": 40, "wisp": 41, "bull": 43}
 CAP = {"goblin": 26, "wolf": 22, "orc": 16, "bat": 18, "shaman": 9, "assassin": 16, "shield": 12, "necro": 5, "ogre": 5,
-       "drowned": 18, "imp": 18, "digger": 10, "witch": 4, "warder": 4, "yeti": 6}
+       "drowned": 18, "imp": 18, "digger": 10, "witch": 4, "warder": 4, "yeti": 6, "corpse": 16, "wisp": 16, "bull": 8}
 MIX = [["goblin"], ["goblin", "wolf"], ["orc", "goblin"], ["bat", "wolf"], ["shaman", "orc"], ["wolf", "goblin", "bat"], ["assassin", "goblin"],
        ["shield", "shaman"], ["necro", "orc"], ["ogre", "goblin"], ["shield", "bat"], ["assassin", "wolf"], ["orc", "shaman", "bat"], ["ogre", "assassin"], ["necro", "shield"],
        ["digger", "goblin"], ["digger", "bat"], ["witch", "orc"], ["witch", "wolf", "digger"], ["warder", "assassin"], ["warder", "shaman", "orc"], ["yeti", "wolf"], ["yeti", "witch"]]
@@ -413,15 +428,36 @@ LAST = [["ogre", "witch", "assassin"], ["ogre", "warder", "assassin"], ["yeti", 
 # đầm lầy và núi lửa: quái băng tuyết ở lại vùng tuyết, quái của vùng ra thường xuyên
 AWAY = {"witch", "warder", "yeti"}
 HOME = {3: [["drowned", "goblin"], ["drowned", "wolf"], ["drowned", "bat"], ["shield", "drowned"], ["necro", "drowned"], ["digger", "drowned"], ["ogre", "drowned"]],
-        4: [["imp", "goblin"], ["imp", "orc"], ["imp", "bat"], ["shield", "imp"], ["necro", "imp"], ["digger", "imp"], ["ogre", "imp", "wolf"]]}
-HOME_LAST = {3: [["ogre", "drowned", "assassin"], ["ogre", "shield", "drowned"]], 4: [["ogre", "imp", "assassin"], ["ogre", "shield", "imp"]]}
+        4: [["imp", "goblin"], ["imp", "orc"], ["imp", "bat"], ["shield", "imp"], ["necro", "imp"], ["digger", "imp"], ["ogre", "imp", "wolf"]],
+        5: [["corpse", "goblin"], ["corpse", "shaman"], ["wisp", "corpse"], ["wisp", "bat"], ["wisp", "assassin"], ["bull", "corpse"], ["bull", "wisp"], ["bull", "wolf"], ["shield", "wisp"], ["necro", "corpse"], ["ogre", "wisp"]]}
+HOME_LAST = {3: [["ogre", "drowned", "assassin"], ["ogre", "shield", "drowned"]], 4: [["ogre", "imp", "assassin"], ["ogre", "shield", "imp"]],
+             5: [["ogre", "wisp", "corpse"], ["bull", "shield", "corpse"]]}
 
 
-def waves(rng, n, no, n_paths, towers, region):
+# Dơi chỉ ra ban đêm. Màn ngày bốc trúng dơi thì quái của vùng đó thế chỗ, không thì sói, yêu tinh.
+DAY = {3: ["drowned"], 4: ["imp"], 5: ["wisp", "corpse"]}
+
+
+def by_day(mix, no, region):
+    who = next(k for k in DAY.get(region, []) + ["wolf", "goblin", "orc"] if k not in mix and FIRST[k] <= no)
+    return [who if k == "bat" else k for k in mix]
+
+
+def swarm(groups, budget, u, n_paths, rng):
+    """Thêm một đàn dơi vào đợt của màn đêm."""
+    c = max(4, min(CAP["bat"] - 4, round(budget * 0.25 / HP["bat"])))
+    g = {"t": "bat", "n": c, "i": round(GAP["bat"] * (1.15 - 0.25 * u), 2), "d": rng.choice([4.0, 6.0, 8.0])}
+    if n_paths > 1:
+        g["p"] = -1 if u > 0.6 else rng.randrange(n_paths)
+    groups.append({k: v for k, v in g.items() if k != "p" or v})
+
+
+def waves(rng, n, no, n_paths, night, region):
+    dark = random.Random(f"doi {no}")   # đàn dơi bốc số riêng, kẻo các đợt sẵn có bị xáo hết
     new = [k for k, v in FIRST.items() if v == no]
     pool = [m for m in MIX if all(FIRST[k] <= no for k in m)]
     if region in HOME:
-        pool = [m for m in pool if len(m) > 1 and not AWAY & set(m)] + HOME[region]
+        pool = [m for m in pool if len(m) > 1 and not AWAY & set(m)] + [m for m in HOME[region] if all(FIRST[k] <= no for k in m)]
     first, last = 150 + 7 * no, 620 + 125 * no
     out, prev = [], None
     for w in range(n):
@@ -444,6 +480,8 @@ def waves(rng, n, no, n_paths, towers, region):
             if region in HOME_LAST:
                 mix = HOME_LAST[region][no % 2]
         prev = mix
+        if not night and "bat" in mix:
+            mix = by_day(mix, no, region)
         share = [1.0, 0.7, 0.55][:len(mix)]
         groups = []
         for j, k in enumerate(mix):
@@ -465,6 +503,9 @@ def waves(rng, n, no, n_paths, towers, region):
                 if p:
                     g["p"] = p
             groups.append(g)
+        # đêm: cứ cách một đợt lại có dơi, kể cả đợt cuối
+        if night and w > 1 and (n - 1 - w) % 2 == 0 and "bat" not in mix:
+            swarm(groups, budget, u, n_paths, dark)
         out.append(groups)
     return out
 
@@ -490,6 +531,8 @@ def check(lv):
         err.append(f"chỉ đặt được {len(lv['graves']['at'])} mồ")
     if lv["id"][1] == "5" and road_dist(PEAK, segs) < 125:
         err.append("đường chạy vào chân núi lửa")
+    if any(w["t"] == "bat" for x in lv["waves"] for w in x) != ("night" in lv):
+        err.append("dơi phải ra ban đêm, và chỉ ban đêm")
     if len({w["t"] for x in lv["waves"] for w in x} & {"bat"}) and "towers" in lv and not {"archer", "mage"} & set(lv["towers"]):
         err.append("có dơi mà không có tháp bắn được")
     return err
@@ -500,7 +543,7 @@ def picture(levels, path):
     w, h = 320, 214
     im = Image.new("RGB", (w * 5, (h + 16) * ((len(levels) + 4) // 5)), "#222")
     for i, lv in enumerate(levels):
-        t = Image.new("RGB", (960, 640), ["#7d8547", "#5b7146", "#dfe6f0", "#5a6a48", "#4a3a38"][int(lv["id"][1]) - 1])
+        t = Image.new("RGB", (960, 640), ["#7d8547", "#5b7146", "#dfe6f0", "#5a6a48", "#4a3a38", "#35503f"][int(lv["id"][1]) - 1])
         d = ImageDraw.Draw(t)
         for a, b, r in lv["water"]:
             d.line([tuple(a), tuple(b)], fill="#4a90a0", width=int(r * 2))

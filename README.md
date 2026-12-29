@@ -1,6 +1,6 @@
 # Thành Lũy Cuối Cùng (Godot 4)
 
-Game thủ thành 3D góc nhìn nghiêng: 40 màn chơi trên 5 vùng đất, 5 tướng (mỗi ván chọn 2), 8 loại nhà (mỗi loại 3 cấp, 2 nhánh cuối, 3 chiêu tự dùng), 5 chiêu của người chơi, 21 loại quái, trong đó 5 trùm.
+Game thủ thành 3D góc nhìn nghiêng: 50 màn chơi trên 6 vùng đất, 5 tướng (mỗi ván chọn 2), 10 loại nhà (mỗi loại 3 cấp, 2 nhánh cuối, 3 chiêu tự dùng), 5 chiêu của người chơi, 25 loại quái, trong đó 6 trùm.
 
 ## Chơi ngay
 **[Tải game cho Windows](https://github.com/namho12345/game_Made_inVN/releases/latest/download/ThanhLuyCuoiCung-windows.zip)**, giải nén rồi bấm đúp `ThanhLuyCuoiCung.exe`. Cần Windows 64-bit, không cần cài Godot.
@@ -43,11 +43,21 @@ Bấm vào một màn thì hiện trang chuẩn bị: hàng trên là các loạ
 | Thuốc Nam | màn 5 | Tướng và lính trong vòng hồi 60% máu |
 | Gió Bấc | màn 7 | Quái trong vòng chậm 55% trong 5 giây, cả quái bay |
 
+**Nâng chiêu ở trang Chiêu ngoài menu:** mỗi chiêu có hai nhánh, chọn một rồi nâng tới 3 bậc, giữ mãi cho các ván sau. Trả bằng điểm nâng cấp, chung với tướng: lên bậc mấy tốn mấy điểm. Bấm Đặt lại thì hoàn đủ điểm để đổi nhánh. Trong trận không nâng được.
+
+| Chiêu | Nhánh một | Nhánh hai |
+|---|---|---|
+| Thiên Thạch | **Mưa Sao Băng**: 4 / 5 / 6 tảng đá, vòng rộng thêm 10 / 20 / 30% | **Đất Cháy**: mặt đất cháy 4 / 5 / 6 giây |
+| Dân Quân | **Đông Quân**: gọi 3 / 4 / 5 người | **Dày Dạn**: máu và sức đánh +60 / 110 / 170%, ở lại lâu hơn |
+| Tù Và | **Thúc Dồn**: đánh nhanh thêm 50 / 60 / 70%, kéo dài hơn | **Khiếp Vía**: mọi quái trên sân chậm thêm 25 / 35 / 45% |
+| Thuốc Nam | **Hoàn Hồn**: tướng và lính ngất trong vòng tỉnh lại với 40 / 60 / 80% máu | **Da Trâu**: bớt 30 / 45 / 60% sát thương trong 6 / 7 / 8 giây |
+| Gió Bấc | **Đông Cứng**: đóng băng 1 / 1,4 / 1,8 giây | **Thổi Ngược**: thổi lùi quái, trừ trùm |
+
 ## Tướng và chiêu
 Mỗi ván mang **2 tướng**. Mỗi tướng có 1 chiêu chủ động (tướng tự ra chiêu khi quái tụ đông, vòng quanh chân dung là thời gian hồi) và 2 chiêu bị động, mỗi chiêu 5 bậc.
 
-- **Nâng chiêu sau khi thắng màn**: mỗi sao mới giành được là **1 điểm nâng cấp**; thắng mức Khó và vài thành tựu cũng cho điểm. Tiêu điểm ở trang **Tướng**; nâng xong giữ mãi cho các ván sau.
-- Lên bậc N tốn N điểm. Cả game có 170 điểm (120 từ sao, 40 từ mức Khó, 10 từ thành tựu), một tướng nâng hết cần 44 điểm, nên phải chọn. Bấm **Đặt lại** để lấy lại toàn bộ điểm, không mất gì.
+- **Nâng chiêu sau khi thắng màn**: mỗi sao mới giành được là **1 điểm nâng cấp**; thắng mức Khó và vài thành tựu cũng cho điểm. Tiêu điểm ở trang **Tướng** hoặc trang **Chiêu**; nâng xong giữ mãi cho các ván sau.
+- Lên bậc N tốn N điểm. Cả game có 210 điểm (150 từ sao, 50 từ mức Khó, 10 từ thành tựu), một tướng nâng hết cần 44 điểm, nên phải chọn. Bấm **Đặt lại** để lấy lại toàn bộ điểm, không mất gì.
 - **Cấp tướng chỉ tăng ở ngoài trận**: nâng chiêu nào lên một bậc thì tướng cũng lên một cấp (từ 1 tới 15), thêm máu, giáp và sức đánh, giữ mãi. Trong trận tướng không lên cấp. Trang **Tướng** ghi chỉ số ở cấp đang có và cấp kế.
 - **Thắng màn xong** thì vào trang **Tướng**, nâng xong bấm **Đi tiếp** là sang màn kế.
 
@@ -70,6 +80,8 @@ Mỗi ván mang **2 tướng**. Mỗi tướng có 1 chiêu chủ động (tư�
 | Lò Thuốc Độc | vùng 3 (màn 21) | Độc bỏ qua giáp, kháng phép chỉ đỡ một nửa, quái trúng độc không hồi máu | Vạc Khói Độc (khói đọng trên đường), Cổ Độc (độc mạnh, chết thì lây 3 con gần) |
 | Lò Chông Tre | vùng 2 (màn 11) | Rải chông xuống đường, đâm cả quái chui đất, không đụng quái bay | Hố Chông (rộng, làm chậm nhiều), Chông Tẩm Độc |
 | Nhà Diều Sáo | vùng 3 (màn 21) | Tầm xa, đánh quái bay đau gấp hơn hai lần | Diều Cánh Cắt (chém lan), Diều Sáo Ba (làm chậm cả đám) |
+| Cọn Nước | vùng 2 (màn 11) | Phun nước đẩy lùi quái, quái ướt chịu thêm sát thương, dội Quỷ Lửa và Ma Trơi đau gấp đôi | Cọn Lũ (con nước cuốn cả đoàn lùi lại), Cọn Sương (phun rộng, quái ướt chịu thêm 28%) |
+| Gương Đồng | vùng 4 (màn 31) | Tia nắng bám một con, chiếu càng lâu càng đau, hợp để đánh trùm và quái trâu | Gương Mặt Trời (rất mạnh, làm quái bốc cháy), Gương Mặt Trăng (ba tia, làm chậm) |
 
 **Chiêu của nhà:** chọn nhánh cuối xong thì mua thêm được ba chiêu, mỗi chiêu 3 bậc, trả bằng vàng trong trận. Mua rồi nhà tự dùng, không phải bấm.
 
@@ -83,11 +95,13 @@ Mỗi ván mang **2 tướng**. Mỗi tướng có 1 chiêu chủ động (tư�
 | Lò Thuốc Độc | Sương Độc, Ăn Mòn, Bung Độc |
 | Lò Chông Tre | Bãi Chông, Chông Bật, Bẫy Thòng Lọng |
 | Nhà Diều Sáo | Bổ Nhào, Cuốn Gió, Sáo Ru |
+| Cọn Nước | Vòi Rồng, Mưa Rào, Rửa Phép |
+| Gương Đồng | Chói Mắt, Xuyên Nắng, Dồn Nắng |
 
 Màn nào cấm riêng trụ nào thì ghi "Khóa ..." ở luật màn.
 
 ## Trang Trụ
-Trang **Trụ** ghi giá và chỉ số từng cấp, hai nhánh cuối và ba chiêu của 8 loại nhà (hồi chiêu, giá từng bậc). Trang này chỉ để xem: nhà và chiêu của nhà đều nâng trong trận, bằng vàng.
+Trang **Trụ** ghi giá và chỉ số từng cấp, hai nhánh cuối và ba chiêu của 10 loại nhà (hồi chiêu, giá từng bậc). Trang này chỉ để xem: nhà và chiêu của nhà đều nâng trong trận, bằng vàng.
 
 ## Bản đồ hành trình
 Trang **Chọn màn** là bản đồ của từng vùng, mỗi nút tròn là một màn, nút có sừng là màn trùm. Trỏ vào nút thì bảng bên phải ghi số đợt, số đường, số ô xây, luật riêng, kỷ lục và các loại quái; bấm nút là sang trang chọn nhà. Lần đầu vào một vùng có vài câu mở đầu, chỉ hiện một lần.
@@ -100,22 +114,27 @@ Trang **Thành tựu** có 21 mục kèm tiến độ. Mười mục khó cho m�
 
 ## Mức Khó, Vô tận và sổ tay quái
 Thắng một màn thì mở thêm hai cách chơi của màn đó, chọn ở cuối trang **Chọn màn**:
-- **Khó**: quái trâu hơn khoảng 10%, vàng khởi đầu ít hơn 10%, trùm nổi giận từ lúc còn ba phần tư máu. Từ đợt hai có quái **tinh nhuệ** (to hơn, viên thoi vàng ở thanh máu, máu gấp 2,2 lần, cho gấp ba vàng), nửa sau trận mỗi đợt có hai con; quái đi gần tinh nhuệ chạy nhanh hơn 20% cho tới khi nó gục. Thắng thì sao của màn đổi sang màu đỏ cam. Lần đầu thắng mức Khó ở mỗi màn được thêm 1 điểm nâng cấp.
+- **Khó**: quái trâu hơn khoảng 10%, vàng khởi đầu ít hơn 10%, trùm nổi giận từ lúc còn ba phần tư máu. Từ đợt hai có quái **tinh nhuệ** (to hơn, viên thoi vàng ở thanh máu, máu gấp 2,2 lần, riêng vùng Rừng Già chỉ 1,1 đến 2 lần, cho gấp ba vàng), nửa sau trận mỗi đợt có hai con; quái đi gần tinh nhuệ chạy nhanh hơn 20% cho tới khi nó gục. Thắng thì sao của màn đổi sang màu đỏ cam. Lần đầu thắng mức Khó ở mỗi màn được thêm 1 điểm nâng cấp.
 - **Vô tận**: hết các đợt có sẵn thì quái vẫn ra tiếp, mỗi đợt một đông và trâu hơn, cứ 5 đợt có một trùm. Game nhớ đợt xa nhất của từng màn.
 
 Trang **Quái** ghi chỉ số và cách khắc chế của những loại quái đã gặp.
 
-## Quái núi tuyết và trùm
+## Quái núi tuyết, rừng già và trùm
 - **Tê Tê Tinh** (từ màn 16) chui xuống đất chạy qua hàng lính, lúc ở dưới thì không bắn, không chặn được.
 - **Ma Tuyết** (từ màn 21) đóng băng một trụ 3,5 giây. Trụ vừa tan băng thì 7 giây sau mới đóng băng lại được; trại lính bị đóng băng thì lính đang có vẫn đánh, chỉ chưa có lính ra thay.
 - **Quỷ Khiên Băng** (từ màn 23) đỡ đòn bắn cho quái đi sau tới khi vỡ khiên.
 - **Quỷ Hai Đầu** (từ màn 25) chết thì tách thành hai Quỷ Một Đầu.
-- Năm trùm còn nửa máu thì đứng gầm rồi có thêm một kiểu đánh riêng. Chiêu nguy hiểm có vòng báo trước trên mặt đất.
+- **Quỷ Nhập Tràng** (từ màn 41) gục rồi bật dậy một lần với nửa máu. Đang cháy thì không dậy được, và cháy thì mất máu gấp rưỡi.
+- **Ma Trơi** (từ màn 42) bị chặn hoặc bị đau là vụt lên một quãng. Không bắt lửa, sợ nước.
+- **Trâu Điên** (từ màn 44) thấy quân chắn thì cào đất lấy đà rồi lao thẳng, húc văng ai đứng trên đường. Làm choáng lúc nó lấy đà thì đứt đà.
+- **Mộc Tinh** (màn trùm 50) tự hồi máu, gọi Quỷ Nhập Tràng, còn nửa máu thì cho rễ trồi lên trói ba trụ gần nhất.
+- Sáu trùm còn nửa máu thì đứng gầm rồi có thêm một kiểu đánh riêng. Chiêu nguy hiểm có vòng báo trước trên mặt đất.
 
 ## Màn có cơ chế riêng
-- **Màn đêm** (8, 16, 18, 26, 29, 32, 34, 37): ven đường có mồ hoang. Tới đợt có báo trước thì mồ mở, quái chui lên ngay giữa đường. Đạn đá bắn trúng làm mồ nứt dần, một lần Thiên Thạch là vỡ hẳn và được vàng. Bật Ánh sáng đẹp thì trụ, nhà, cổng thành, vụ nổ đều toả sáng xuống mặt đất.
+- **Màn đêm** (4, 6, 8, 12, 14, 16, 18, 20, 22, 24, 26, 29, 30, 32, 34, 37, 39, 42, 44, 45, 48, 50): dơi chỉ bay ra ban đêm, cứ vài đợt lại có một đàn. Ven đường có mồ hoang. Tới đợt có báo trước thì mồ mở, quái chui lên ngay giữa đường. Đạn đá bắn trúng làm mồ nứt dần, một lần Thiên Thạch là vỡ hẳn và được vàng. Bật Ánh sáng đẹp thì trụ, nhà, cổng thành, vụ nổ đều toả sáng xuống mặt đất.
 - **Đầm Lầy U Minh** (vài màn trong vùng và màn trùm 35): một số đợt nước dâng ngập mất một ngả, quái đổi sang ngả khác; con nào còn lội dưới nước thì chậm một nửa, trừ Thuỷ Quỷ.
 - **Hoả Diệm Sơn** (vài màn trong vùng và màn trùm 40): núi lửa định kỳ ném đá xuống đường, chỗ rơi hiện vòng đỏ báo trước; đá làm đau cả quái lẫn quân mình.
+- **Rừng Già** (màn 41 tới 50): một nửa số màn có **sương mù**, tầm của mọi trụ ngắn đi 12%.
 
 ## Mở để sửa
 Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** để chạy.
@@ -125,14 +144,15 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/data.gd` | Con số cân bằng: tháp, nhánh nâng cấp, quái, kỹ năng, câu hô |
 | `scripts/heroes.gd` | Năm tướng: chỉ số, chiêu, số sao để mở khoá, cấp |
 | `scripts/arts.gd` | Ba chiêu của từng loại nhà: giá, hồi chiêu, con số và luật từng chiêu |
+| `scripts/spells.gd` | Hai nhánh nâng của từng chiêu người chơi: con số và số điểm phải trả |
 | `scripts/view/emblems3d.gd`, `icons.gd` | Biểu tượng 3D của mọi chiêu và nút lệnh / chụp chúng thành ảnh lúc mở game |
 | `data/levels.json` | 35 màn sinh sẵn: đường đi, ô tháp, đợt quái, luật riêng (không sửa tay, xem mục Thêm màn chơi) |
-| `scripts/levels.gd` | Đọc danh sách màn; chứa năm màn trùm vẽ tay (10, 20, 30, 35, 40), nước dâng, núi lửa |
-| `scripts/waves.gd` | Đợt quái, vàng khởi đầu, độ trâu của năm màn vẽ tay, sói chậm lại ở mấy màn đầu (`CALM`) |
+| `scripts/levels.gd` | Đọc danh sách màn; chứa sáu màn trùm vẽ tay (10, 20, 30, 35, 40, 50), nước dâng, núi lửa |
+| `scripts/waves.gd` | Đợt quái, vàng khởi đầu, độ trâu của sáu màn vẽ tay, sói chậm lại ở mấy màn đầu (`CALM`) |
 | `scripts/game.gd` | Điều phối ván chơi: `step(dt)`, xử lý chuột, chuyển màn hình |
 | `scripts/road.gd` | Mạng đường cho tướng: chỗ đứng gần nhất, lối đi giữa các ngả |
 | `scripts/tower.gd`, `enemy.gd`, `unit.gd` | Luật của tháp / quái / lính và tướng (không vẽ gì) |
-| `scripts/rage.gd` | Giai đoạn hai của năm trùm |
+| `scripts/rage.gd` | Giai đoạn hai của sáu trùm |
 | `scripts/hud.gd`, `menus.gd` | Giao diện trong trận / các màn menu |
 | `scripts/menu_art.gd`, `ink.gd` | Các mảnh trang trí ngoài trận (nền, logo, cột biển gỗ, sổ, tranh cuộn, triện) / nét mực dùng chung |
 | `scripts/woodcut.gd` | Khung nút, bảng kiểu khắc gỗ in giấy dó: màu, chất liệu, độ run nét viền |
@@ -154,8 +174,9 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/view/wolf.gd` | Sói: bộ xương 27 khúc, da liền, chọn đi / kiệu / phi theo tốc độ, chọn kiểu ngã |
 | `scripts/view/serpent.gd` | Thuồng luồng: 27 xương, trườn theo vệt đã đi, 9 kiểu gục tính thẳng lúc chơi |
 | `scripts/view/bat.gd` | Dơi: bộ xương 29 khúc, màng cánh căng giữa các ngón, 20 kiểu rơi (đúc bằng `tools/bake_bat.gd`) |
+| `scripts/view/wisp.gd` | Ma Trơi: ngọn lửa xanh có mặt, lơ lửng và uốn theo đường bay |
 | `scripts/view/crew.gd` | Người trong tháp: lính nỏ, pháp sư niệm phép, thợ nạp đá, thợ kéo tời, pháo thủ, người đánh trống, thầy thuốc (chỉ là hình, không đổi sức mạnh tháp) |
-| `scripts/view/towers3d.gd`, `aid_towers3d.gd`, `field_towers3d.gd` | Mô hình tháp / trống và lò thuốc độc / lò chông và nhà diều |
+| `scripts/view/towers3d.gd`, `aid_towers3d.gd`, `field_towers3d.gd`, `craft_towers3d.gd` | Mô hình tháp / trống và lò thuốc độc / lò chông và nhà diều / cọn nước và gương đồng |
 | `scripts/view/plants3d.gd`, `houses3d.gd`, `props3d.gd` | Cây cỏ / nhà từng vùng, cổng thành, tháp Chăm / đá, cầu, ô xây |
 | `shaders/leaf.gdshader`, `textures/leaves.png` | Tấm lá dùng chung cho cây cỏ, ảnh vẽ bằng `tools/make_leaves.py` |
 | `scripts/view/cast.gd` | Trang phục, vũ khí, màu của từng nhân vật |
@@ -205,7 +226,7 @@ godot --headless --path . --script res://tests/levels_check.gd                  
 ```
 
 ## Test tự động
-Đẩy code lên GitHub thì `.github/workflows/kiem-tra.yml` tự chạy năm bài test không cần hình, đủ cả 40 màn. Bài nào gặp lỗi script cũng tính là hỏng.
+Đẩy code lên GitHub thì `.github/workflows/kiem-tra.yml` tự chạy năm bài test không cần hình, đủ cả 50 màn. Bài nào gặp lỗi script cũng tính là hỏng.
 Máy mới lấy code về thì phải nạp tài nguyên một lần trước khi chạy test: `godot --headless --path . --import`.
 ```
 godot --headless --path . --script res://tests/smoke.gd -- 9      (số thứ tự màn, 0 đến 39)

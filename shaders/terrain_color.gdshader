@@ -34,7 +34,7 @@ void fragment() {
 	c = mix(c, dc, smoothstep(1.2, -1.2, r) * smoothstep(-2.0, 6.0, wd));
 	// chỗ lội: bùn ướt sẫm màu để người chơi nhận ra
 	c = mix(c, vec3(0.30, 0.27, 0.19) * (0.8 + 0.4 * noise(p * 0.25)), ford_near(p) * 0.62);
-	vec3 sand = theme == 4 ? vec3(0.62, 0.22, 0.07) : theme == 3 ? vec3(0.36, 0.33, 0.21) : theme == 2 ? vec3(0.80, 0.87, 0.95) : (theme == 1 ? vec3(0.52, 0.45, 0.32) : vec3(0.85, 0.74, 0.50));
+	vec3 sand = theme == 5 ? vec3(0.31, 0.32, 0.25) : theme == 4 ? vec3(0.62, 0.22, 0.07) : theme == 3 ? vec3(0.36, 0.33, 0.21) : theme == 2 ? vec3(0.80, 0.87, 0.95) : (theme == 1 ? vec3(0.52, 0.45, 0.32) : vec3(0.85, 0.74, 0.50));
 	c = mix(c, sand * (0.84 + 0.3 * noise(p * 0.4)), smoothstep(15.0, 8.0, wd));
 	c = mix(c, sand * vec3(0.35, 0.45, 0.45), smoothstep(3.0, -12.0, wd));
 	float sd = slot_dist(p);

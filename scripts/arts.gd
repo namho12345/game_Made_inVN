@@ -51,6 +51,16 @@ const LIST := {
 		{"id": "gust", "name": "Cuốn Gió", "info": "Thổi lùi %s quái, ưu tiên quái bay, trừ trùm", "cd": 13.0, "cost": [110, 120, 140], "n": [3, 5, 7], "back": [70, 90, 110], "show": ["n"]},
 		{"id": "lull", "name": "Sáo Ru", "info": "%s quái ngủ gật 1,6 giây", "cd": 13.0, "cost": [110, 120, 140], "n": [3, 5, 7], "show": ["n"]},
 	],
+	"wheel": [
+		{"id": "geyser", "name": "Vòi Rồng", "info": "Hất tung %s quái, choáng 1,5 giây, mỗi con %s sát thương", "cd": 13.0, "cost": [120, 130, 150], "n": [2, 3, 4], "val": [40, 62, 90], "show": ["n", "val"]},
+		{"id": "shower", "name": "Mưa Rào", "info": "Mọi quái trong tầm bị ướt 5 giây, chịu thêm %s%% sát thương", "cd": 14.0, "cost": [110, 130, 150], "val": [20, 28, 36]},
+		{"id": "rinse", "name": "Rửa Phép", "info": "Quái trong tầm không hồi máu, không dùng phép trong %s giây", "cd": 12.0, "cost": [100, 110, 130], "val": [4, 5, 6]},
+	],
+	"mirror": [
+		{"id": "glare", "name": "Chói Mắt", "info": "%s quái gần thành nhất bị lóa, choáng %s giây", "cd": 13.0, "cost": [110, 120, 140], "n": [3, 4, 5], "stun": [1.2, 1.5, 1.8], "show": ["n", "stun"]},
+		{"id": "lance", "name": "Xuyên Nắng", "info": "Tia nắng xuyên thẳng, mọi quái trên đường tia mất %s máu", "cd": 12.0, "cost": [130, 140, 160], "val": [70, 110, 160]},
+		{"id": "focus", "name": "Dồn Nắng", "info": "Tia mạnh hết cỡ ngay trong %s giây", "cd": 14.0, "cost": [120, 130, 150], "val": [4, 5, 6.5]},
+	],
 }
 
 
@@ -293,4 +303,60 @@ static func _use(g, tw, a: Dictionary, r: int) -> bool:
 				e.stun(1.6)
 				g.fx.text(e.position, "z z", Color("#cfd8ff"), e.up() + 0.5)
 			g.sfx.play("heal", 0.0, 0.05, -4.0)
+		"geyser":
+			list = list.filter(func(e): return not e.boss and e.stun_t <= 0.0)
+			if list.size() < 2 and (list.is_empty() or list[0].hp < 60.0):
+				return false
+			for e in list.slice(0, a.n[r]):
+				g.fx.geyser(e.position)
+				e.soak(0.15, 3.0)
+				e.stun(1.5)
+				e.hurt(val * k, "water", 0.0, {"cause": "water", "from": e.position, "heavy": true, "by": tw})
+			g.sfx.play("splash", 0.0, 0.05)
+		"shower":
+			if list.size() < 3 and not list[0].def.get("big", false):
+				return false
+			for e in list:
+				e.soak(val / 100.0, 5.0)
+			g.fx.shower(at, R)
+			g.sfx.play("splash", 0.0, 0.05, -3.0)
+		"rinse":
+			list = list.filter(func(e): return e.hush_t <= 0.0 and ["heal", "regen", "summon", "freeze", "blink"].any(func(q): return e.def.has(q)))
+			if list.is_empty():
+				return false
+			for e in list:
+				e.hush(val)
+				g.fx.ring(e.position, e.r + 12.0, Color("#9fe8ff"), 0.6)
+				g.fx.splash(e.position, 18.0)
+			g.sfx.play("splash", 0.0, 0.1, -4.0)
+		"glare":
+			list = list.filter(func(e): return e.stun_t <= 0.0)
+			if list.size() < 2:
+				return false
+			for e in list.slice(0, a.n[r]):
+				e.stun(a.stun[r])
+				g.fx.burst(e.position, Color("#fff2b0"), 10, 80.0, e.up() + 0.3)
+			g.fx.ring(at, R, Color("#fff2b0"), 0.5)
+			g.sfx.play("zap", 0.0, 0.1, -6.0)
+		"lance":
+			var way := Vector2.ZERO
+			var best := []
+			for e in list.slice(0, 8):   # hướng nào xuyên được nhiều con nhất
+				var end: Vector2 = at + at.direction_to(e.position) * R * 1.25
+				var hit := _near(g, at, R * 1.3, ground).filter(func(q): return Geometry2D.get_closest_point_to_segment(q.position, at, end).distance_to(q.position) < 13.0 + q.r)
+				if hit.size() > best.size():
+					best = hit
+					way = end
+			if best.size() < 2 and not best[0].def.get("big", false):
+				return false
+			g.fx.sunbeam(at, way)
+			for e in best:
+				e.hurt(val * k, "sun", 0.0, {"cause": "burn", "from": at, "by": tw})
+			g.sfx.play("zap", 0.0, 0.05)
+		"focus":
+			if tw.beams.is_empty() or not tw.beams.any(func(q): return is_instance_valid(q.e) and q.e.hp > 120.0):
+				return false
+			tw.rush_t = val
+			g.fx.burst(at, Color("#ffd95a"), 16, 110.0, 1.7)
+			g.sfx.play("mage_cast", 0.0, 0.05)
 	return true

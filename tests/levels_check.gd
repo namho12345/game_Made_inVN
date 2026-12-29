@@ -106,6 +106,7 @@ func _level() -> void:
 		_check((g.slots[0].tower != null) == m.towers.has(k), who + "tháp bị cấm phải không xây được, tháp được phép phải xây được (%s)" % k)
 		if g.slots[0].tower != null:
 			g.sell(g.slots[0].tower)
+	_check(m.waves.any(func(w): return w.any(func(q): return Data.ENEMIES[q.t].get("flying", false))) == m.night, who + "dơi phải ra ban đêm, và chỉ ban đêm")
 	if m.night:
 		_graves(who)
 	else:
@@ -173,7 +174,7 @@ func _graves(who: String) -> void:
 ## Trụ nào mở từ màn nào; chữ "Khóa ..." chỉ kể trụ bị cấm riêng ở màn đó, trụ chưa tới lượt mở thì không kể.
 func _unlocks() -> void:
 	_check(Levels.opens_at("drum") == 10 and Levels.opens_at("poison") == 20, "Trống Trận mở ở màn 11, Lò Thuốc Độc ở màn 21: %d %d" % [Levels.opens_at("drum"), Levels.opens_at("poison")])
-	_check(Levels.get_level(0).towers.size() < 4 and Levels.get_level(12).towers.size() == 6 and Levels.get_level(22).towers.size() == 8, "màn không ghi trụ thì được dùng mọi trụ đã mở tới vùng đó")
+	_check(Levels.get_level(0).towers.size() < 4 and Levels.get_level(12).towers.size() == 7 and Levels.get_level(22).towers.size() == 9 and Levels.get_level(32).towers.size() == 10, "màn không ghi trụ thì được dùng mọi trụ đã mở tới vùng đó")
 	for i in Levels.count():
 		var m: Dictionary = Levels.get_level(i)
 		var said: Array = Levels.rules(m).filter(func(s): return s.begins_with("Khóa "))
@@ -202,7 +203,7 @@ func _screens() -> void:
 
 
 func _saves() -> void:
-	_check(Levels.count() == 40 and Levels.regions().size() == 5, "phải có 40 màn, 5 vùng")
+	_check(Levels.count() == 50 and Levels.regions().size() == 6, "phải có 50 màn, 6 vùng")
 	var ids := {}
 	for i in Levels.count():
 		ids[Levels.get_level(i).id] = true

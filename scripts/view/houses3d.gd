@@ -315,6 +315,36 @@ static func cham(k: Kit) -> void:
 
 
 ## Cờ ngũ sắc: năm ô vuông lồng nhau, diềm răng cưa.
+## Miếu nhỏ bỏ hoang giữa rừng: bệ đá sứt, mái ngói rêu lệch một góc, bát hương còn đỏ, rễ cây bò lên.
+static func shrine(k: Kit) -> void:
+	var stone := Color("#7c8378")
+	var moss := Color("#5f7d3e")
+	for q in [[1.10, 0.10, 0.05], [0.90, 0.10, 0.15]]:
+		k.box(Vector3(0, q[2], 0), Vector3(q[0], q[1], q[0] * 0.82), k.jit(stone, 0.06), 0.02)
+	k.box(Vector3(0, 0.46, -0.18), Vector3(0.66, 0.52, 0.10), k.jit(Color("#9a8f7c"), 0.06), 0.01)
+	for s in [-1.0, 1.0]:
+		k.box(Vector3(s * 0.31, 0.46, -0.02), Vector3(0.08, 0.52, 0.32), k.jit(Color("#8f8573"), 0.06), 0.01)
+		k.rod(Vector3(s * 0.33, 0.20, 0.27), Vector3(s * 0.33, 0.72, 0.27), 0.045, 0.040, Color("#7d3b2b"), 8)
+	k.box(Vector3(0, 0.30, 0.0), Vector3(0.46, 0.18, 0.26), Color("#6d4a30"), 0.01)
+	k.lathe(Vector3(0, 0.39, 0.05), [[0.05, 0.0, CLAY_POT], [0.085, 0.05, CLAY_POT], [0.075, 0.09, CLAY_POT.lightened(0.1)]], 9)
+	for i in 3:
+		var p := Vector3((i - 1) * 0.03, 0.46, 0.05)
+		k.rod(p, p + Vector3((i - 1) * 0.02, 0.13, 0), 0.006, 0.006, Color("#b0452e"), 4)
+		k.ball(p + Vector3((i - 1) * 0.02, 0.135, 0), Vector3.ONE * 0.013, Color(1.0, 0.42, 0.12, 0.05), 5)
+	k.push(Vector3(0.02, 0, 0), Vector3(0, 0, -0.07))
+	_gable(k, 0.72, 1.12, Vector2(0.56, 0.48), Color("#7a4c3a"), Color("#8f8573"), Color("#5d5a50"))
+	for i in 9:   # rêu phủ mái
+		k.ball(Vector3(k.rnd(-0.48, 0.48), 0.80 + k.rnd(0.0, 0.20), k.rnd(0.12, 0.34)), Vector3(k.rnd(0.07, 0.15), 0.035, k.rnd(0.06, 0.12)), k.jit(moss, 0.12), 7, 0.16, moss.lightened(0.15), true)
+	k.pop()
+	for i in 5:   # rễ ôm lấy bệ
+		var x := -0.52 + i * 0.26
+		k.tube([Vector3(x * 0.8, 0.70 - 0.08 * (i % 2), -0.30), Vector3(x * 1.05, 0.34, -0.36 if i % 2 else 0.40), Vector3(x * 1.25, -0.03, -0.46 if i % 2 else 0.52)], 0.022, 0.042, k.jit(Color("#5d4e3c"), 0.1), 5)
+	k.shade_ground(0.2, 0.3)
+
+
+const CLAY_POT := Color("#8a5a3e")
+
+
 static func _festival_flag(k: Kit, at: Vector3, s: float) -> void:
 	k.rod(at, at + Vector3(0, s * 2.2, 0), 0.016, 0.012, Color("#8a6a40"), 6)
 	k.ball(at + Vector3(0, s * 2.22, 0), Vector3.ONE * 0.026, Color("#e8dfc8"), 7)

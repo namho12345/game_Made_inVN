@@ -18,6 +18,7 @@ vec3 dirt(vec2 p, float d) {
 	if (theme == 0) { a = vec3(0.56, 0.40, 0.25); b = vec3(0.79, 0.62, 0.42); }
 	else if (theme == 1) { a = vec3(0.44, 0.32, 0.21); b = vec3(0.70, 0.54, 0.36); }
 	else if (theme == 3) { a = vec3(0.36, 0.29, 0.20); b = vec3(0.60, 0.49, 0.33); }
+	else if (theme == 5) { a = vec3(0.33, 0.265, 0.225); b = vec3(0.565, 0.475, 0.385); }
 	else if (theme == 4) { a = vec3(0.47, 0.35, 0.29); b = vec3(0.70, 0.55, 0.44); }
 	else { a = vec3(0.50, 0.48, 0.50); b = vec3(0.74, 0.72, 0.74); }
 	vec3 c = mix(a, b, smoothstep(0.2, 0.75, n * 0.75 + 0.32 * smoothstep(24.0, 2.0, d)));

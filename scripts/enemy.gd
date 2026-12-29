@@ -15,6 +15,10 @@ const DIG_MAX := 5.0
 const DIG_END := 130.0
 ## Tinh nhuệ (mức Khó): máu gấp mấy lần, to hơn mấy lần, vàng gấp mấy lần; đồng bọn cách nó chừng này thì chạy nhanh thêm bấy nhiêu.
 const ELITE := {"hp": 2.2, "size": 1.28, "gold": 3, "r": 85.0, "lead": 0.2}
+## Trâu Điên: chạy lấy đà bao lâu, lao bao lâu, nhanh cỡ nào.
+const RAM := {"wind": 0.55, "run": 0.75, "spd": 190.0}
+## Ma Trơi còn cách thành chừng này thì thôi vụt.
+const BLINK_END := 150.0
 const ATTACK_SFX := {"goblin": "atk_stab", "shaman": "atk_stab", "orc": "atk_axe", "wolf": "atk_bite", "ogre": "atk_smash"}
 
 var game
@@ -77,6 +81,20 @@ var poison_src = null   # dòng thống kê, xem stats.gd
 var poison_spread := 0
 ## Còn bấy nhiêu giây chưa choáng vì trống được nữa.
 var deaf_t := 0.0
+## Ướt: còn mấy giây, chịu thêm bao nhiêu phần sát thương. brace_t: chưa bị nước đẩy lại được. hush_t: chưa dùng phép, chưa hồi máu được.
+var wet_t := 0.0
+var wet_k := 0.0
+var brace_t := 0.0
+var hush_t := 0.0
+## Quỷ Nhập Tràng: đang nằm chờ bật dậy còn mấy giây, đã dậy lần nào chưa.
+var down_t := 0.0
+var risen := false
+## Ma Trơi: bao lâu nữa vụt được. Trâu Điên: bao lâu nữa húc được, đang lấy đà, đang lao còn mấy giây, đã húc trúng ai.
+var blink_cd := 2.0
+var ram_cd := 1.0
+var ram_wind := 0.0
+var ram_t := 0.0
+var bumped: Array = []
 ## Đang bị phá giáp: còn mấy giây, mất bao nhiêu phần giáp và kháng phép.
 var sunder_t := 0.0
 var sunder_k := 0.0
@@ -127,7 +145,7 @@ func setup(g, k: String, hp_mul: float, path_idx := 0) -> void:
 ## Thành tinh nhuệ. Gọi ngay sau setup.
 func promote() -> void:
 	elite = true
-	max_hp = roundf(max_hp * ELITE.hp)
+	max_hp = roundf(max_hp * float(game.Waves.ELITE_HP.get(game.map.id, ELITE.hp)))
 	hp = max_hp
 	gold *= ELITE.gold
 
@@ -153,14 +171,16 @@ func up() -> float:
 
 
 func is_stopped() -> bool:
-	return stopped or stun_t > 0.0 or root_t > 0.0
+	return stopped or stun_t > 0.0 or root_t > 0.0 or down_t > 0.0
 
 
 func speed() -> float:
 	if rage != null and rage.run > 0.0:
 		return Rage.CHARGE_SPD
-	if stun_t > 0.0 or root_t > 0.0:
+	if stun_t > 0.0 or root_t > 0.0 or down_t > 0.0:
 		return 0.0
+	if ram_t > 0.0:
+		return RAM.spd
 	return spd * (DIG_SPEED if under else 1.0) * (1.0 - slow_k if slow_t > 0.0 else 1.0) * (1.4 if haste_t > 0.0 else (1.0 + ELITE.lead if led_t > 0.0 else 1.0)) * (0.5 if not flying and not def.get("wade", false) and game.in_flood(position) else 1.0)
 
 
@@ -180,16 +200,30 @@ func hurt(amount: float, dtype: String, pierce := 0.0, how := {}) -> void:
 		m = 1.0 - mres * soft
 	elif dtype == "poison":
 		m = 1.0 - mres * soft * Data.POISON_RES
+	elif dtype == "sun":
+		m = 1.0 - mres * soft
+	elif dtype == "water":   # nước dội vào quái lửa thì đau gấp đôi
+		m = (1.0 - mres * soft) * (2.0 if def.get("fireproof", false) else 1.0)
+	elif dtype == "burn" and def.get("dry", false):
+		m = Data.DRY
+	if wet_t > 0.0:
+		m *= 1.0 + wet_k
 	if dtype != "burn" and dtype != "poison" and how.get("cause", "") != "blade":
-		m *= _walled(amount * m, how.get("cause", "") == "blast")
+		m *= _walled(amount * m, how.get("cause", "") == "blast" or dtype == "sun")
 	game.stats.add(burn_by if dtype == "burn" else how.get("by"), minf(amount * m, hp))
 	hp -= amount * m
-	if dtype != "burn" and dtype != "poison":
+	var gentle := dtype == "burn" or dtype == "poison" or dtype == "sun"   # rỉ máu đều đều, không giật người
+	var falls: bool = hp <= 0.0 and def.has("rise") and not risen and burn_t <= 0.0 and dtype != "burn"
+	if falls:
+		hp = 1.0
+	if not gentle:
 		hit_n += 1
 		_log_hit(amount * m, how)
 	elif hp <= 0.0:
-		_log_hit(amount * m, {"cause": dtype})
-	if hp <= 0.0:
+		_log_hit(amount * m, {"cause": dtype if dtype != "sun" else "burn"})
+	if falls:
+		_drop()
+	elif hp <= 0.0:
 		dead = true
 		game.on_enemy_killed(self)
 		if def.has("burst"):
@@ -198,6 +232,31 @@ func hurt(amount: float, dtype: String, pierce := 0.0, how := {}) -> void:
 			game.split(self)
 	elif rage != null:
 		rage.check()
+
+
+## Quỷ Nhập Tràng gục lần đầu: nằm im một lúc rồi bật dậy. Đang nằm thì chỉ đòn trúng cả dưới đất mới đụng tới được.
+func _drop() -> void:
+	risen = true
+	under = true
+	down_t = def.rise[0]
+	hp = maxf(1.0, max_hp * def.rise[1])
+	poison_t = 0.0
+	slow_t = 0.0
+	stun_t = 0.0
+	if blocker != null and is_instance_valid(blocker):
+		blocker.release()
+	blocker = null
+	stopped = false
+	game.sfx.play("die_" + snd, 0.05, 0.1, -3.0)
+
+
+func _get_up() -> void:
+	under = false
+	root_t = 0.6
+	skill_n += 1
+	game.fx.ring(position, 26.0, Color("#8fffc8"), 0.6)
+	game.fx.dust(position, 8, 16.0)
+	game.sfx.play("summon", 0.3, 0.1, -4.0)
 
 
 ## Khiên băng của con đi trước (hoặc của chính nó) đỡ bớt đòn bắn tới. Trả về phần sát thương còn lọt qua.
@@ -239,10 +298,12 @@ func hp_seen() -> float:
 	return minf(x, max_hp)
 
 
+## Làm chậm không cộng dồn: đang dính cái mạnh hơn thì cái yếu không được thay, cũng không kéo dài.
 func slow(k: float, sec: float) -> void:
-	if under:
+	k *= 0.5 if boss else 1.0
+	if under or slow_t > 0.0 and k < slow_k:
 		return
-	slow_k = k * (0.5 if boss else 1.0)
+	slow_k = k
 	slow_t = maxf(slow_t, sec)
 
 
@@ -273,6 +334,28 @@ func sunder(k: float, sec: float) -> void:
 	sunder_t = maxf(sunder_t, sec)
 
 
+## Dính nước. Cũng như làm chậm: cái yếu không kéo dài cái mạnh.
+func soak(k: float, sec: float) -> void:
+	if under or wet_t > 0.0 and k < wet_k:
+		return
+	wet_k = k
+	wet_t = maxf(wet_t, sec)
+
+
+## Bị phép khóa: trong sec giây không hồi máu, không gọi quân, không dùng phép. Trùm chỉ chịu một nửa.
+func hush(sec: float) -> void:
+	hush_t = maxf(hush_t, sec * (0.5 if boss else 1.0))
+
+
+## Bị nước đẩy: trùm đứng vững, quái to chỉ lùi nửa đường. Trả về false nếu không nhúc nhích.
+func wash(back: float, brace: float) -> bool:
+	if boss or under or brace_t > 0.0 or d < 40.0:
+		return false
+	brace_t = brace
+	shove(back * (0.5 if def.get("big", false) or r >= 15.0 else 1.0))
+	return true
+
+
 ## Bị thổi lùi lại một quãng trên đường.
 func shove(back: float) -> void:
 	d = maxf(20.0, d - back)
@@ -296,6 +379,14 @@ func update(dt: float) -> void:
 	root_t -= dt
 	deaf_t -= dt
 	sunder_t -= dt
+	wet_t -= dt
+	brace_t -= dt
+	hush_t -= dt
+	if down_t > 0.0:
+		down_t -= dt
+		if down_t <= 0.0:
+			_get_up()
+		return
 	if poison_t > 0.0:
 		poison_t -= dt
 		if not is_instance_valid(poison_by):   # trụ đã bán
@@ -314,6 +405,10 @@ func update(dt: float) -> void:
 			return
 	if def.has("dig"):
 		_dig(dt)
+	if def.has("blink"):
+		_blink(dt)
+	if def.has("ram") and _ram(dt):
+		return
 	if elite and not under:
 		const ELITE_R2 := ELITE.r * ELITE.r
 		for e in game.enemies:
@@ -352,13 +447,13 @@ func update(dt: float) -> void:
 				game.sfx.play("stomp", 0.3, 0.05, -3.0)
 				game.shake = maxf(game.shake, 1.2)
 				game.fx.dust(position, 5)
-	if def.has("regen") and poison_t <= 0.0:
+	if def.has("regen") and poison_t <= 0.0 and hush_t <= 0.0:
 		hp = minf(max_hp, hp + float(def.regen) * dt)
-	if def.has("heal"):
+	if def.has("heal") and hush_t <= 0.0:
 		_try_heal(dt)
-	if def.has("freeze"):
+	if def.has("freeze") and hush_t <= 0.0:
 		_try_freeze(dt)
-	if d > 40.0 and stun_t <= 0.0 and root_t <= 0.0 and (def.has("summon") or def.has("stomp")):
+	if d > 40.0 and hush_t <= 0.0 and stun_t <= 0.0 and root_t <= 0.0 and (def.has("summon") or def.has("stomp")):
 		skill_cd -= dt
 		if skill_cd <= 0.0:
 			_skill()
@@ -376,7 +471,7 @@ func _try_heal(dt: float) -> void:
 		return
 	var healed := false
 	for e in game.enemies:
-		if e.dead or e == self or e.hp >= e.max_hp or e.poison_t > 0.0:
+		if e.dead or e == self or e.down_t > 0.0 or e.hp >= e.max_hp or e.poison_t > 0.0:
 			continue
 		if e.position.distance_to(position) <= HEAL_RADIUS:
 			e.hp = minf(e.max_hp, e.hp + def.heal)
@@ -435,6 +530,77 @@ func _dig(dt: float) -> void:
 		blocker = null
 		game.fx.dust(position, 14, 24.0)
 		game.sfx.play("stomp", 0.1, 0.1, -4.0)
+
+
+## Ma Trơi: bị chặn hoặc bị bắn thì tắt phụt, hiện ra một quãng phía trước.
+func _blink(dt: float) -> void:
+	blink_cd -= dt
+	if blink_cd > 0.0 or stun_t > 0.0 or hush_t > 0.0 or d < 40.0 or left() < BLINK_END + def.blink[0] or (blocker == null and hp >= max_hp * 0.85):
+		return
+	blink_cd = def.blink[1]
+	skill_n += 1
+	var from := position
+	d += def.blink[0]
+	if blocker != null and is_instance_valid(blocker):
+		blocker.release()
+	blocker = null
+	stopped = false
+	_place()
+	game.fx.burst(from, col, 12, 80.0, up())
+	game.fx.streak(from, position, col)
+	game.fx.ring(position, 24.0, col, 0.45)
+	game.sfx.play("poof", 0.1, 0.15, -5.0)
+
+
+## Trâu Điên: thấy quân chắn trước mặt thì cào đất lấy đà rồi lao, húc văng ai đứng trên đường. Trả về true lúc đang lao.
+func _ram(dt: float) -> bool:
+	if ram_t > 0.0:
+		ram_t -= dt
+		if stun_t > 0.0 or root_t > 0.0:
+			ram_t = 0.0
+			return false
+		d += speed() * dt
+		_place()
+		game.fx.dust(position, 1, 12.0)
+		for u in game.units:
+			if not u.dead and not bumped.has(u) and u.position.distance_to(position) < r + u.r + 7.0:
+				bumped.append(u)
+				u.stun_t = maxf(u.stun_t, def.ram[2])
+				u.hurt(def.ram[1], null, {"cause": "blast", "from": position, "heavy": true})
+				game.sfx.play("clash_heavy", 0.05, 0.1, -3.0)
+				game.shake = maxf(game.shake, 3.0)
+		if d >= path.total:
+			ram_t = 0.0
+			return false
+		return true
+	if ram_wind > 0.0:
+		ram_wind -= dt
+		root_t = maxf(root_t, dt * 1.5)
+		if stun_t > 0.0:
+			ram_wind = 0.0
+		elif ram_wind <= 0.0:
+			root_t = 0.0
+			ram_t = RAM.run
+			bumped.clear()
+			if blocker != null and is_instance_valid(blocker):
+				blocker.release()
+			blocker = null
+			stopped = false
+			game.sfx.play("roar", 0.2, 0.15, -8.0)
+		return false
+	ram_cd -= dt
+	if ram_cd > 0.0 or stun_t > 0.0 or d < 40.0 or left() < 170.0:
+		return false
+	var ahead: Vector2 = path.dir_at(d)
+	for u in game.units:
+		var to: Vector2 = u.position - position
+		if not u.dead and to.length() < def.ram[0] and (to.dot(ahead) > 0.0 or blocker == u):
+			ram_cd = def.ram[3]
+			ram_wind = RAM.wind
+			skill_n += 1
+			game.fx.dust(position, 8, 16.0)
+			return false
+	return false
 
 
 ## Chiêu riêng: gọi thêm quân, tru lên, giậm đất.

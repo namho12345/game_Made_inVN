@@ -17,6 +17,7 @@ const TRAILS := [
 	[Vector2(0.12, 1.04), Vector2(0.12, 0.84), Vector2(0.34, 0.78), Vector2(0.58, 0.86), Vector2(0.82, 0.82), Vector2(0.88, 0.62), Vector2(0.68, 0.52), Vector2(0.44, 0.56), Vector2(0.2, 0.56), Vector2(0.12, 0.38), Vector2(0.3, 0.26), Vector2(0.52, 0.32), Vector2(0.76, 0.24)],
 	[Vector2(1.03, 0.8), Vector2(0.88, 0.8), Vector2(0.7, 0.68), Vector2(0.84, 0.42), Vector2(0.72, 0.18), Vector2(0.5, 0.22), Vector2(0.52, 0.5), Vector2(0.42, 0.8), Vector2(0.18, 0.76), Vector2(0.13, 0.5), Vector2(0.24, 0.24)],
 	[Vector2(-0.03, 0.82), Vector2(0.12, 0.82), Vector2(0.36, 0.86), Vector2(0.6, 0.82), Vector2(0.85, 0.8), Vector2(0.89, 0.56), Vector2(0.68, 0.52), Vector2(0.42, 0.6), Vector2(0.16, 0.54), Vector2(0.14, 0.27), Vector2(0.36, 0.24), Vector2(0.6, 0.27)],
+	[Vector2(0.5, 1.04), Vector2(0.48, 0.86), Vector2(0.24, 0.84), Vector2(0.1, 0.66), Vector2(0.2, 0.44), Vector2(0.12, 0.2), Vector2(0.36, 0.16), Vector2(0.62, 0.17), Vector2(0.87, 0.2), Vector2(0.89, 0.48), Vector2(0.84, 0.76), Vector2(0.66, 0.68), Vector2(0.53, 0.47)],
 ]
 ## Màu của từng vùng: nền trên, nền dưới, mảng đậm, mảng nhạt, viền đường, lòng đường.
 const TINT := [
@@ -25,6 +26,7 @@ const TINT := [
 	[Color("#c3d3e4"), Color("#e6eef6"), Color("#a5bcd4"), Color("#f7fbff"), Color("#77879c"), Color("#b3bfcd")],
 	[Color("#3e5a48"), Color("#2c4438"), Color("#213830"), Color("#597452"), Color("#3a2f20"), Color("#94835a")],
 	[Color("#5b3a36"), Color("#3a2828"), Color("#281b1d"), Color("#7a4a3c"), Color("#1f1516"), Color("#8f7060")],
+	[Color("#35564f"), Color("#23403d"), Color("#1a3231"), Color("#5a7d62"), Color("#2b2420"), Color("#9a8566")],
 ]
 
 var theme_id := 0
@@ -176,6 +178,9 @@ func _draw() -> void:
 				_lake(P, Vector2(q[0], q[1]), q[2], q[3], Color("#1d3b3a"), Color("#4e7f73"))
 		4:
 			_river(P, [Vector2(0.72, 0.12), Vector2(0.77, 0.3), Vector2(0.76, 0.52), Vector2(0.72, 0.68), Vector2(0.765, 0.88), Vector2(0.72, 1.05)], 15.0, Color("#e2501c"), Color("#ffc14a"), true)
+		5:
+			for q in [[0.36, 0.52, 50.0, 26.0], [0.72, 0.38, 46.0, 20.0], [0.92, 0.93, 60.0, 22.0]]:
+				_lake(P, Vector2(q[0], q[1]), q[2], q[3], Color("#173338"), Color("#5f9a94"))
 	_trail(P, T)
 	match theme_id % TINT.size():
 		0:
@@ -199,13 +204,18 @@ func _draw() -> void:
 			_plant(P, 6, 40.0, 46.0, _crag)
 			_plant(P, 22, 16.0, 28.0, _dead_tree)
 			_plant(P, 60, 11.0, 12.0, _rock)
+		5:
+			_plant(P, 26, 34.0, 40.0, _old_tree)
+			_plant(P, 40, 13.0, 14.0, _bush)
+			_plant(P, 26, 11.0, 12.0, _shroom)
+			_plant(P, 40, 9.0, 8.0, _tuft)
 	# vẽ từ xa tới gần để cái ở dưới đè lên cái ở trên
 	_props.sort_custom(func(a, b): return a[0].y < b[0].y)
 	for q in _props:
 		P.lit = true
 		q[1].call(P, q[0])
 	P.lit = false
-	if theme_id % TINT.size() == 3:   # sương trên mặt đầm
+	if theme_id % TINT.size() in [3, 5]:   # sương trên mặt đầm, trong rừng già
 		for i in 9:
 			P.poly(_blob(P, Vector2(P.rnd(0, WIDE), P.rnd(30, TALL)), P.rnd(70, 150), P.rnd(6, 13)), Color(0.8, 0.92, 0.85, 0.07))
 
@@ -392,6 +402,27 @@ func _tree(P, p: Vector2) -> void:
 		P.circle(p + Vector2(q[0], q[1]), q[2], col)
 
 
+## Đa cổ thụ: thân nhiều rễ, tán rộng.
+func _old_tree(P, p: Vector2) -> void:
+	_shadow(P, p, 17.0)
+	var bark := Color("#5b4c3a")
+	for x in [-7.0, -3.0, 3.0, 7.0]:
+		P.line(p + Vector2(x, 0), p + Vector2(x * 0.35, -14), bark, 2.4)
+	P.line(p, p - Vector2(0, 18), bark, 5.0)
+	for x in [-13.0, 12.0]:
+		P.line(p + Vector2(x, -1), p + Vector2(x, -18), bark.lightened(0.1), 1.3)
+	var col: Color = P.jitter(Color("#33583f"), 0.14)
+	for q in [[-12.0, -20.0, 8.5], [12.0, -20.5, 8.5], [-5.0, -25.0, 9.5], [6.0, -26.0, 9.0], [0.0, -31.0, 7.5]]:
+		P.circle(p + Vector2(q[0], q[1]), q[2], col)
+
+
+func _shroom(P, p: Vector2) -> void:
+	P.glow(p - Vector2(0, 5), 13.0, Color(0.35, 0.95, 0.85, 0.22))
+	for q in [[-3.0, 5.0, 3.4], [2.5, 8.0, 4.4]]:
+		P.line(p + Vector2(q[0], 0), p + Vector2(q[0], -q[1]), Color("#d8d0b4"), 1.6)
+		P.ellipse(p + Vector2(q[0], -q[1]), q[2], q[2] * 0.62, Color("#58c9b8"))
+
+
 func _bush(P, p: Vector2) -> void:
 	_shadow(P, p, 8.0)
 	var col: Color = P.jitter(Color("#3e6b3b"), 0.14)
@@ -468,7 +499,7 @@ func _mount(P, p: Vector2, w: float, h: float, col: Color, cap: Color) -> void:
 
 
 func _rock(P, p: Vector2) -> void:
-	var col: Color = P.jitter([Color("#8f8a70"), Color("#7d8a78"), Color("#93a4b8"), Color("#5e6c5c"), Color("#54444a")][theme_id % TINT.size()], 0.14)
+	var col: Color = P.jitter([Color("#8f8a70"), Color("#7d8a78"), Color("#93a4b8"), Color("#5e6c5c"), Color("#54444a"), Color("#5b6e68")][theme_id % TINT.size()], 0.14)
 	var s: float = P.rnd(0.7, 1.25)
 	_shadow(P, p, 7.0 * s)
 	P.poly(PackedVector2Array([p + Vector2(-6, 0) * s, p + Vector2(-5, -5) * s, p + Vector2(-1, -8) * s, p + Vector2(4, -6) * s, p + Vector2(7, 0) * s, p + Vector2(0, 1.5) * s]), col)

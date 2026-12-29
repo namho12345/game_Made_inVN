@@ -8,7 +8,7 @@ const MoteShader = preload("res://shaders/mote.gdshader")
 const BirdShader = preload("res://shaders/bird.gdshader")
 
 ## Bóng mây trên mặt đất đậm cỡ nào theo vùng (núi lửa và ban đêm thì không có).
-const CLOUD := [0.26, 0.24, 0.17, 0.22, 0.0]
+const CLOUD := [0.26, 0.24, 0.17, 0.22, 0.0, 0.14]
 
 var view
 ## Bộ ngẫu nhiên riêng, để cây cối của màn vẫn nằm y chỗ cũ.
@@ -26,6 +26,8 @@ func setup(v, trees: Array, huts: Array) -> void:
 	var th: int = view.map.theme
 	var night: bool = view.map.night
 	_smoke(huts, night)
+	if view.map.fog:
+		_banks(night)
 	match th:
 		0, 1:
 			if night:
@@ -44,6 +46,11 @@ func setup(v, trees: Array, huts: Array) -> void:
 				_soar(4, Color("#23232b"), Color("#2e2e3a"), 0.55, 1.9, -0.5, 7.5)
 		4:
 			_embers()
+		5:
+			_mist()
+			_fireflies(34, 26.0, 1.0 if night else 0.75)
+			if not night:
+				_leaves(trees, th)
 
 
 # ---------------------------------------------------------------- hạt trôi
@@ -99,7 +106,7 @@ func _smoke(huts: Array, night: bool) -> void:
 
 ## Lá rời khỏi cành rồi chao xuống ngay quanh gốc, nên không bay ra giữa đường.
 func _leaves(trees: Array, th: int) -> void:
-	var cols: Array = [[Color("#d9a63a"), Color("#c9c04e"), Color("#d8843a")], [Color("#c7cf62"), Color("#dcc65a"), Color("#a9bf5c")]][th]
+	var cols: Array = [[Color("#d9a63a"), Color("#c9c04e"), Color("#d8843a")], [Color("#c7cf62"), Color("#dcc65a"), Color("#a9bf5c")], [Color("#8aa052"), Color("#b58a4a"), Color("#6f8f4c")]][mini(th, 2)]
 	var xs := []
 	for i in mini(trees.size(), 26 if th == 0 else 40):
 		var p: Vector3 = trees[rng.randi() % trees.size()]
@@ -140,6 +147,15 @@ func _mist() -> void:
 			if view.path_near(p) > 52.0:
 				xs.append([view.flat(p, 0.12), rng.randf_range(0.5, 0.85), Color(0.86, 0.92, 0.88, 0.17)])
 	_motes(xs, {"life": 13.0, "travel": Vector3(0.7, 0.1, 0.0), "grow": 0.35, "soft": 1.0, "pose": 2, "sway": 0.1, "sway_w": 0.3})
+
+
+## Màn sương mù: mấy dải sương lớn trôi ngang rất chậm, nhạt để vẫn thấy quái.
+func _banks(night: bool) -> void:
+	var xs := []
+	var col := Color(0.50, 0.58, 0.78, 0.11) if night else Color(0.80, 0.90, 0.92, 0.13)
+	for i in 16:
+		xs.append([Vector3(rng.randf_range(-14.0, 11.0), rng.randf_range(0.5, 1.4), -8.5 + 17.0 * (i + rng.randf()) / 16.0), rng.randf_range(1.9, 3.0), col])
+	_motes(xs, {"life": 26.0, "travel": Vector3(4.0, 0.1, 0.0), "grow": 0.25, "soft": 1.0, "pose": 2, "sway": 0.2, "sway_w": 0.2})
 
 
 ## Tàn lửa bốc lên từ hồ dung nham, tro xám rơi lất phất khắp nơi.

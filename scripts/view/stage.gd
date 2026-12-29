@@ -9,6 +9,7 @@ const Moves = preload("res://scripts/view/moves.gd")
 const Crew = preload("res://scripts/view/crew.gd")
 const Aid = preload("res://scripts/view/aid_towers3d.gd")
 const Field = preload("res://scripts/view/field_towers3d.gd")
+const Craft = preload("res://scripts/view/craft_towers3d.gd")
 const Props = preload("res://scripts/view/props3d.gd")
 
 const DECALS := 24
@@ -75,6 +76,8 @@ class Rec:
 
 var game
 var trails: Array = []
+## Tia của Gương Đồng trong khung hình này: [điểm đầu, điểm cuối, độ nóng 0–1, dáng trụ].
+var _beams: Array = []
 var _actors := {}     # id thực thể → Rec
 var _dying: Array = []   # Rec
 ## Đã hết máu nhưng lưỡi đao chưa chạm tới trên hình: còn đứng đó (hud vẫn vẽ thanh máu).
@@ -267,7 +270,20 @@ func _sync_actors(dt: float) -> void:
 		r.a.look_at_yaw(face if fights and (r.major or not Actor.thrift) else NAN)
 		if r.a.key != e.look():
 			r.a.change(e.look())
-		if e.under or r.sunk > 0.0:
+		if e.down_t > 0.0:   # Quỷ Nhập Tràng gục lần đầu: nằm đó chờ bật dậy
+			r.hit = e.hit_n
+			r.atk = e.atk_n
+			r.skill = e.skill_n
+			r.hp = e.hp
+			r.wait.clear()
+			r.a.tick_fainted(dt)
+			if game.fx.rng.randf() < dt * (4.0 + 14.0 * float(e.down_t < 0.9)):
+				game.fx._add("glow", game.view.at(e.position + Vector2(game.fx.rng.randf_range(-14, 14), game.fx.rng.randf_range(-8, 8)), 0.12), Vector3(0, game.fx.rng.randf_range(0.4, 0.9), 0), 0.10, 0.7, Color(0.45, 1.0, 0.72, 0.8), 0.0, -0.4)
+			continue
+		if r.a.fainted:
+			r.a.wake()
+			r.tint = Color.WHITE
+		if (e.under and not e.def.has("rise")) or r.sunk > 0.0:
 			_burrow(r, e, dt)
 		var iced: bool = e.stun_t > 0.0 and e.slow_t > 0.0
 		if iced and r.a._come == "":
@@ -279,11 +295,15 @@ func _sync_actors(dt: float) -> void:
 			if e.def.has("dodge"):
 				r.a.dodge()
 			else:
-				r.a.act(Moves.STOMP[0] if e.def.has("stomp") else "cast", Moves.STOMP[2])
+				r.a.act(Moves.STOMP[0] if e.def.has("stomp") else ("taunt" if e.def.has("ram") else "cast"), Moves.STOMP[2])
 		if e.rage != null and e.rage.on:
 			_furious(r, e, dt)
 		if e.elite and not e.under:
 			_gilded(e, dt)
+		if e.kind == "wisp" and game.fx.rng.randf() < dt * (9.0 if not Actor.thrift else 4.0):   # tàn lửa xanh rơi lại phía sau
+			game.fx._add("glow", game.view.at(e.position, game.fx.rng.randf_range(0.15, 0.6)), Vector3(0, game.fx.rng.randf_range(0.2, 0.6), 0), game.fx.rng.randf_range(0.07, 0.14), 0.55, Color(0.35, 1.0, 0.72, 0.8), 0.0, -0.5)
+		if e.ram_t > 0.0 and r.a.scl > 0.0:
+			game.fx.dust(e.position - e.path.dir_at(e.d) * 12.0, 1, 8.0)
 		var tint := Color.WHITE if e.rage == null or not e.rage.on else Color(1.25, 0.86, 0.80).lerp(e.rage.color(), 0.15 + 0.12 * sin(_t * 5.0))
 		if iced:
 			tint = Color(0.8, 1.15, 1.75)   # đông cứng: xanh băng, không phải vàng choáng
@@ -291,6 +311,8 @@ func _sync_actors(dt: float) -> void:
 			tint = Color(1.25, 1.2, 0.8)
 		elif e.poison_t > 0.0:
 			tint = Color(0.70, 1.18, 0.46)
+		elif e.wet_t > 0.0 and e.burn_t <= 0.0:
+			tint = Color(0.70, 0.92, 1.22)
 		elif e.slow_t > 0.0:
 			tint = Color(0.62, 0.85, 1.5)
 		elif e.burn_t > 0.0:
@@ -416,7 +438,7 @@ func _burrow(r: Rec, e, dt: float) -> void:
 
 
 static func _soil(theme: int) -> Color:
-	return Color("#8a6a50") if theme == 2 else (Color("#5a4c4a") if theme == 4 else Color("#9a6f45"))
+	return Color("#8a6a50") if theme == 2 else (Color("#5a4c4a") if theme == 4 else (Color("#6b523c") if theme == 5 else Color("#9a6f45")))
 
 
 ## Ụ đất: đất đùn lên thành gò, nứt làm nhiều tảng, vệt đất xới kéo ra sau.
@@ -722,6 +744,8 @@ func _sync_lamps() -> void:
 				r += 12.0
 			"poison":
 				c = Color(0.26, 0.48, 0.12)
+			"mirror":
+				c = Color(0.72, 0.52, 0.18) if look < 4 else Color(0.34, 0.46, 0.70)
 		if tw.frozen_t > 0.0:
 			c = Color(0.16, 0.30, 0.46)
 		out.append([tw.position, r, Color(c, 1.0)])
@@ -736,7 +760,9 @@ func _sync_lamps() -> void:
 	for e in game.enemies:
 		if e.dead or e.under:
 			continue
-		if e.burn_t > 0.0 or e.def.get("fireproof", false):
+		if e.kind == "wisp":
+			out.append([e.position, 62.0, Color(0.06, 0.40, 0.26)])
+		elif e.burn_t > 0.0 or e.def.get("fireproof", false):
 			out.append([e.position, 105.0 if e.boss else 52.0, Color(0.42, 0.17, 0.04)])
 	for p in game.projectiles:
 		var at := Vector3.INF
@@ -788,7 +814,7 @@ func _sync_shells(dt: float) -> void:
 			if tw.frozen_by == "ice":
 				game.fx.shatter(game.view.at(tw.position, 0.8), 2.6)
 			else:
-				game.fx.debris(tw.position, false, 14)
+				game.fx.debris(tw.position, tw.frozen_by == "root", 14)
 			game.sfx.play("ice" if tw.frozen_by == "ice" else "boom", 0.1, 0.1, -6.0)
 	for id in _shells.keys():
 		if not is_instance_id_valid(id) or not game.towers.has(instance_from_id(id)):
@@ -799,6 +825,21 @@ func _sync_shells(dt: float) -> void:
 func _make_shell(by: String) -> Node3D:
 	var n := MeshInstance3D.new()
 	add_child(n)
+	if by == "root":   # rễ cây quấn quanh trụ
+		n.mesh = V.model("shell_root", func(m):
+			for i in 8:
+				var a := TAU * i / 8.0
+				var bark: Color = m.jit(Color("#5a4632"), 0.14)
+				var pts := []
+				for j in 7:
+					var u := j / 6.0
+					var b := a + u * (1.5 if i % 2 else -1.3)
+					pts.append(Vector3(sin(b), 0, cos(b)) * (1.05 - 0.38 * u) + Vector3(0, u * (1.15 + 0.35 * (i % 3)), 0))
+				m.tube(pts, 0.115, 0.022, bark, 7)
+				m.ball(pts[0], Vector3(0.17, 0.10, 0.17), bark.darkened(0.2), 7, 0.1)
+				for j in [3, 5]:   # lá non và gai phát sáng
+					m.ball(pts[j] + Vector3(0, 0.05, 0), Vector3.ONE * 0.055, Color(0.55, 0.95, 0.30, 0.45), 6))
+		return n
 	if by != "ice":
 		n.mesh = V.model("shell_ash", func(m):
 			for i in 11:
@@ -936,6 +977,13 @@ func _animate(tw, r: Dictionary, dt: float) -> void:
 			r.n.rotation.z = _sway(since) * 0.03
 		"kite":
 			Crew.fly(tw, r, dt, since, _t)
+		"wheel":
+			Crew.pump(tw, r, dt, fired, since)
+		"mirror":
+			for q in Crew.shine(tw, r, dt):
+				_beams.append(q + [r.look])
+				if dt > 0.0:
+					game.fx.sunspot(q[1], q[2], r.look == 4)
 
 
 # ---------------------------------------------------------------- đạn
@@ -973,6 +1021,8 @@ func _shot_mesh(k: String) -> Mesh:
 			return V.model("shot_spikes", func(m): Field.caltrop(m, 7, 0.24, Field.CUT, false))
 		"gust":
 			return V.model("shot_gust", Field.gust_shot)
+		"jet":
+			return V.model("shot_jet", Craft.jet_shot)
 		"rock":
 			return V.model("shot_rock", func(m): m.boulder(Vector3(0, -0.25, 0), Vector3(0.34, 0.5, 0.34), Color("#6f675c"), Color("#a59c8c"), 7))
 		"venom":
@@ -999,11 +1049,29 @@ func _get_shot_mm(k: String) -> MultiMesh:
 	return q.mm
 
 
+## Tia gương: lõi trắng trong quầng màu, càng nóng càng dày và rực, rung nhẹ theo nhịp.
+func _draw_beams() -> void:
+	for q in _beams:
+		var hot: float = q[2]
+		var moon: bool = q[3] == 4
+		var c := Color(0.62, 0.80, 1.0) if moon else Color(1.0, 0.84 - 0.34 * hot, 0.34 - 0.20 * hot)
+		var w: float = (0.045 + 0.085 * hot) * (1.0 + 0.10 * sin(_t * 31.0))
+		var d: Vector3 = q[1] - q[0]
+		# streak vẽ dải nhọn dần về cuối, nên kéo quá đích một đoạn cho tia còn dày lúc chạm quái
+		trails.append([q[0], q[1] + d * 0.12, w * 3.2, Color(c, 0.26 + 0.20 * hot)])
+		trails.append([q[0], q[1] + d * 0.12, w * 1.5, Color(c, 0.60 + 0.25 * hot)])
+		trails.append([q[0], q[1] + d * 0.05, w * 0.55, Color(1.0, 0.98, 0.92, 0.95)])
+	_beams.clear()
+
+
 func _sync_shots(dt: float) -> void:
 	trails.clear()
+	_draw_beams()
 	var counts := {}
 	_shot_n = 0
 	for p in game.projectiles:
+		if p.k == "surge":   # con nước vẽ bằng hạt, xem fx.surge
+			continue
 		if (p.k == "meteor" or p.k == "rain" or p.k == "lava" or p.k == "rock" or p.k == "venom") and p.t <= 0.0 or p.get("t", 0.0) < 0.0:
 			continue
 		var fresh: bool = not p.has("_pos")
@@ -1011,7 +1079,7 @@ func _sync_shots(dt: float) -> void:
 		var b: Basis = p.get("_basis", Basis.IDENTITY)
 		var at: Vector3
 		if p.has("tgt"):
-			var arc: float = sin(p.k01 * PI) * float({"arrow": 0.35, "jar": 0.75, "gust": 0.25}.get(p.k, 0.0))
+			var arc: float = sin(p.k01 * PI) * float({"arrow": 0.35, "jar": 0.75, "gust": 0.25, "jet": 0.45}.get(p.k, 0.0))
 			at = game.view.at(p.p, 0.0)
 			var a0: float = game.view.ground(p.p)
 			var h1: float = p.h1
@@ -1057,7 +1125,12 @@ func _sync_shots(dt: float) -> void:
 				mv = to - at
 			if mv.length() > 0.001 and absf(mv.normalized().y) < 0.99:
 				b = Basis.looking_at(-mv.normalized())
-			if not fresh and p.k == "gust":
+			if p.k == "jet":
+				if not fresh:
+					trails.append([at + b.z * 0.05, at - b.z * 0.85, 0.12, Color(0.72, 0.92, 1.0, 0.65)])
+				if dt > 0.0:
+					game.fx.droplet(at, Vector3.ZERO)
+			elif not fresh and p.k == "gust":
 				trails.append([at - b.z * 0.1, at - b.z * 0.9, 0.09, Color(1.0, 0.86, 0.62, 0.55)])
 			elif not fresh and (p.k == "arrow" or p.k == "heavy"):
 				trails.append([at - b.z * 0.1, at - b.z * (0.7 if p.k == "arrow" else 1.5), 0.022 if p.k == "arrow" else 0.05, Color(1.0, 0.95, 0.8, 0.5) if p.k == "arrow" else Color(1.0, 0.8, 0.4, 0.8)])
@@ -1091,7 +1164,8 @@ func _sync_traps(dt: float) -> void:
 			_trap_n.append(n)
 		var n: MeshInstance3D = _trap_n[i]
 		var pit: bool = q.R > 45.0
-		n.visible = q.k != "oil"
+		var hot: bool = q.k == "oil" or q.k == "fire"
+		n.visible = not hot
 		if n.visible:
 			var key := "trap_%s_%d" % [q.k, int(pit)]
 			n.mesh = V.model(key, func(m): Field.caltrop(m, 17 if pit else 12, 0.80 if pit else 0.52, Field.CUT if q.k == "spike" else Color(0.52, 0.86, 0.22, 0.6), pit))
@@ -1099,7 +1173,7 @@ func _sync_traps(dt: float) -> void:
 			n.rotation.y = q.p.x
 			var k := clampf(minf((q.T - q.t) * 6.0, q.t * 2.5), 0.05, 1.0)
 			n.scale = Vector3(1.0, k, 1.0) * (q.R / (50.0 if pit else 34.0))
-		elif dt > 0.0 and game.fx.rng.randf() < dt * 26.0:
+		elif dt > 0.0 and game.fx.rng.randf() < dt * (26.0 if q.k == "oil" else 60.0):
 			var o: Vector2 = Vector2.from_angle(game.fx.rng.randf() * TAU) * q.R * 0.85 * sqrt(game.fx.rng.randf())
 			game.fx._add("glow", game.view.at(q.p + o, 0.10), Vector3(0, game.fx.rng.randf_range(0.7, 1.4), 0), game.fx.rng.randf_range(0.14, 0.26), 0.45, Color("#ff9a2a") if game.fx.rng.randf() < 0.6 else Color("#ffd060"), 0.0, -0.4)
 
@@ -1158,7 +1232,7 @@ func _sync_ground() -> void:
 						_add_decal(game.near_path(m.p).pos, 65.0, 0.0, blue)
 				else:
 					var d: Dictionary = Data.TOWERS[hb.icon]
-					var R: float = d.range[0] if hb.look < 3 else d.branch[hb.look - 3].range
+					var R: float = (d.range[0] if hb.look < 3 else d.branch[hb.look - 3].range) * game.sight()
 					if hb.icon == "drum":
 						_mark_heard(m.p, R)
 					_add_decal(m.p, R, 0.0, Color(0.6, 1.0, 0.65, 0.95))
@@ -1168,7 +1242,7 @@ func _sync_ground() -> void:
 			_add_decal(game.mouse_ground, 16.0, 2.0, blue)
 			flag_at = rt.rally
 		if game.ability != "":
-			var R: float = Data.ABIL[game.ability].r
+			var R: float = game.spell_r(game.ability)
 			_add_decal(game.mouse_ground, R, 2.0, {"meteor": Color(1.0, 0.55, 0.2, 1.0), "herbs": Color(0.5, 1.0, 0.5, 1.0)}.get(game.ability, blue))
 		elif game.hero_sel != null:
 			var foe = game.foe_at(game.mouse)
@@ -1207,7 +1281,7 @@ func _sync_ground() -> void:
 	for q in game.clouds:
 		_add_decal(q.p, q.R * 1.05, 1.0, Color(0.20, 0.42, 0.05, 0.75 * clampf(q.t, 0.0, 1.0)))
 	for q in game.traps:
-		if q.k == "oil":
+		if q.k == "oil" or q.k == "fire":
 			_add_decal(q.p, q.R * 1.05, 1.0, Color(0.10, 0.05, 0.02, 0.85 * clampf(q.t, 0.0, 1.0)))
 	for q in game.projectiles:
 		if q.k == "rock" or q.k == "venom":

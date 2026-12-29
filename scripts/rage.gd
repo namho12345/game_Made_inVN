@@ -6,6 +6,7 @@ extends RefCounted
 ##   raise   Vua Xương dựng dậy quái vừa gục gần mình
 ##   venom   Thuồng Luồng phun vũng độc, đứng trong vũng thì mất máu dần
 ##   melt    Hoả Thần nứt vỏ: giáp giảm, người nóng rát, nện đất làm trụ gần đó ngừng bắn
+##   roots   Mộc Tinh cắm rễ xuống đất: rễ trói mấy trụ gần nhất, quất ngã quân đứng quanh
 
 const Data = preload("res://scripts/data.gd")
 
@@ -97,7 +98,7 @@ func _begin() -> bool:
 			wind = q.warn
 			e.root_t = q.warn
 			g.sfx.play("howl", 0.3, 0.1, -4.0)
-		"melt":
+		"melt", "roots":
 			wind = q.warn
 			e.root_t = q.warn
 			g.sfx.play("summon", 0.3)
@@ -130,6 +131,9 @@ func _strike() -> void:
 		g.sfx.play("roar", 0.2, 0.1, -2.0)
 		return
 	hit_units(g, e.position, q.r, q.dmg, q.stun)
+	if q.k == "roots":
+		_roots()
+		return
 	for tw in g.towers:
 		if tw.position.distance_to(e.position) <= q.r:
 			tw.freeze(q.jam, "ash")
@@ -137,6 +141,27 @@ func _strike() -> void:
 	g.fx.ring(e.position, q.r, color(), 0.6)
 	g.sfx.play("meteor_boom", 0.0, 0.05)
 	g.shake = maxf(g.shake, 10.0)
+
+
+## Rễ mọc lên quanh mình và dưới chân mấy trụ gần nhất chưa bị trói.
+func _roots() -> void:
+	var g = e.game
+	for tw in gripped():
+		tw.freeze(q.jam, "root")
+		g.fx.streak(e.position, tw.position, color())
+		g.fx.ring(tw.position, 46.0, color(), 0.6)
+		g.fx.dust(tw.position, 10, 30.0)
+	g.fx.ring(e.position, q.r, color(), 0.6)
+	g.fx.dust(e.position, 24, q.r * 0.7)
+	g.sfx.play("stomp", 0.0, 0.05, 2.0)
+	g.shake = maxf(g.shake, 8.0)
+
+
+## Mấy trụ sắp bị trói.
+func gripped() -> Array:
+	var near: Array = e.game.towers.filter(func(tw): return tw.can_freeze() and tw.position.distance_to(e.position) <= q.reach)
+	near.sort_custom(func(a, b): return a.position.distance_squared_to(e.position) < b.position.distance_squared_to(e.position))
+	return near.slice(0, q.n)
 
 
 func _charge(dt: float) -> void:
@@ -172,6 +197,8 @@ func warnings() -> Array:
 		return []
 	if q.k == "melt":
 		return [[e.position, q.r]]
+	if q.k == "roots":
+		return [[e.position, q.r]] + gripped().map(func(tw): return [tw.position, 40.0])
 	var out := []
 	for i in 6:
 		out.append([e.path.pos_at(e.d + q.len * (i + 1) / 6.0), e.r])

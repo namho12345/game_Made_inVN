@@ -13,7 +13,7 @@ const Unit = preload("res://scripts/unit.gd")
 ## Đổi cách ghi, hoặc đổi luật tới mức ván cũ không đánh tiếp được, thì tăng số này: ván lưu từ bản trước sẽ bị bỏ.
 const VERSION := 1
 ## Biến của ván (game.gd) được chép nguyên.
-const GAME := ["gold", "lives", "wave", "t", "countdown", "cd", "speed", "old_best", "erupt_t", "spawn_queue", "_summoned", "projectiles", "clouds", "traps", "horn_t", "pools", "graves"]
+const GAME := ["gold", "lives", "wave", "t", "countdown", "cd", "speed", "old_best", "erupt_t", "spawn_queue", "_summoned", "projectiles", "clouds", "traps", "horn_t", "horn_k", "pools", "graves"]
 const STATS := ["kills", "built", "spells", "faints"]
 ## Biến không chép: dựng lại được từ dữ liệu game, hoặc chỉ để vẽ.
 const SKIP := ["game", "path", "def", "hdef", "slot", "rage", "hits", "end", "e", "q"]

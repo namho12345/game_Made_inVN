@@ -198,7 +198,7 @@ func burst(p: Vector2, col: Color, n: int, spd := 90.0, up := 0.4) -> void:
 ## Màu bụi đất theo vùng: tuyết trắng, tro núi lửa xám, còn lại vàng.
 func _dust_col() -> Color:
 	var th: int = game.map.theme
-	return Color(0.93, 0.96, 1.0, 0.8) if th == 2 else (Color(0.40, 0.35, 0.34, 0.75) if th == 4 else Color(0.83, 0.73, 0.56, 0.75))
+	return Color(0.93, 0.96, 1.0, 0.8) if th == 2 else (Color(0.40, 0.35, 0.34, 0.75) if th == 4 else (Color(0.60, 0.54, 0.46, 0.72) if th == 5 else Color(0.83, 0.73, 0.56, 0.75)))
 
 
 func dust(p: Vector2, n: int, spread := 16.0) -> void:
@@ -277,6 +277,72 @@ func explosion(p: Vector2, R: float, hot: bool) -> void:
 	scorches.append({"p": p, "R": R * 0.75, "life": 7.0, "a": 0.7 if hot else 0.4})
 	if scorches.size() > 6:
 		scorches.pop_front()
+
+
+## Một giọt nước rơi.
+func droplet(at: Vector3, v: Vector3) -> void:
+	_add("soft", at + _dir() * 0.05, v + _dir() * 0.35, rng.randf_range(0.035, 0.075), rng.randf_range(0.25, 0.42), Color(0.78, 0.94, 1.0, 0.85), 5.0, -0.2)
+
+
+## Nước vỡ tung chỗ p, vành nước loang trên đất.
+func splash(p: Vector2, R: float) -> void:
+	var o: Vector3 = game.view.at(p, 0.15)
+	var m := R * V.PX
+	for i in 13:
+		var a := Vector2.from_angle(TAU * i / 13.0 + rng.randf() * 0.4)
+		_add("soft", o, Vector3(a.x * m * 1.6, rng.randf_range(1.3, 2.9), a.y * m * 1.6), rng.randf_range(0.06, 0.13), rng.randf_range(0.35, 0.60), Color(0.74, 0.92, 1.0, 0.85), 7.0, 0.3)
+	for i in 5:
+		_add("soft", o + _dir() * m * 0.3, Vector3(0, rng.randf_range(0.3, 0.8), 0), rng.randf_range(0.14, 0.24), 0.4, Color(0.90, 0.97, 1.0, 0.55), 0.0, 0.8)
+	_put("ripple", true, game.view.at(p, 0.05), Vector3.ZERO, m * 0.55, 0.7, Color(0.80, 0.95, 1.0, 0.75), 0.0, 1.5, 0.0)
+
+
+## Con nước lăn trên đường: một bức tường bọt chắn ngang, gọi mỗi khung hình lúc đang lăn. way: chiều đường tới thành.
+func surge(p: Vector2, way: Vector2, R: float) -> void:
+	var side := Vector2(-way.y, way.x)
+	for i in 5:
+		var at := p + side * rng.randf_range(-R, R) + way * rng.randf_range(-4.0, 8.0)
+		var o: Vector3 = game.view.at(at, rng.randf_range(0.05, 0.40))
+		_add("soft", o, Vector3(-way.x * 1.3, rng.randf_range(0.5, 1.8), -way.y * 1.3), rng.randf_range(0.13, 0.27), rng.randf_range(0.28, 0.5), Color(0.55, 0.82, 0.95, 0.85) if i % 2 else Color(0.92, 0.98, 1.0, 0.9), 4.5, 0.4)
+	if rng.randf() < 0.5:
+		_put("ripple", true, game.view.at(p, 0.05), Vector3.ZERO, R * V.PX * 0.8, 0.6, Color(0.70, 0.90, 1.0, 0.7), 0.0, 1.3, 0.0)
+
+
+## Cột nước phụt lên dưới chân quái.
+func geyser(p: Vector2) -> void:
+	for i in 20:
+		var a := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 0.5)
+		_add("soft", game.view.at(p, 0.05 + 0.03 * i), Vector3(a.x, rng.randf_range(2.6, 5.4), a.y), rng.randf_range(0.10, 0.20), rng.randf_range(0.45, 0.8), Color(0.72, 0.92, 1.0, 0.9), 8.5, 0.4)
+	splash(p, 26.0)
+
+
+## Mưa rào trong cả tầm trụ.
+func shower(p: Vector2, R: float) -> void:
+	ring(p, R, Color("#9fe0ff"), 0.6)
+	for i in 46:
+		var at := p + Vector2.from_angle(rng.randf() * TAU) * R * sqrt(rng.randf())
+		_put("glow", false, game.view.at(at, rng.randf_range(1.6, 3.4)), Vector3(-0.5, -6.5, 0.2), 0.055, rng.randf_range(0.28, 0.5), Color(0.70, 0.90, 1.0, 0.8), 0.0, 0.0, 0.0)
+	for i in 10:
+		_put("ripple", true, game.view.at(p + Vector2.from_angle(rng.randf() * TAU) * R * sqrt(rng.randf()), 0.04), Vector3.ZERO, 0.12, 0.6, Color(0.85, 0.96, 1.0, 0.7), 0.0, 1.8, 0.0)
+
+
+## Chỗ tia gương chạm quái: đốm loé, nóng dần thì bắn tàn lửa.
+func sunspot(at: Vector3, hot: float, moon: bool) -> void:
+	var c := Color(0.66, 0.84, 1.0) if moon else Color(1.0, 0.80 - 0.25 * hot, 0.30)
+	if rng.randf() < 0.45 + 0.35 * hot:
+		_add("glow", at + _dir() * 0.05, Vector3.ZERO, rng.randf_range(0.13, 0.20) + 0.14 * hot, 0.12, c)
+	if rng.randf() < 0.10 + 0.25 * hot:
+		_add("glow", at, _dir() * rng.randf_range(0.6, 1.5) + Vector3(0, 0.6, 0), rng.randf_range(0.04, 0.09), 0.4, c, 2.0, -0.4)
+
+
+## Tia nắng xuyên thẳng từ trụ a tới b.
+func sunbeam(a: Vector2, b: Vector2) -> void:
+	var pa: Vector3 = game.view.at(a, 1.4)
+	var pb: Vector3 = game.view.at(b, 0.4)
+	for i in 3:
+		_dashes.append({"a": pb, "b": pa, "life": 0.45 + 0.08 * i, "ttl": 0.55, "col": [Color("#ff9a2a"), Color("#ffd060"), Color("#fff6d8")][i]})
+	for i in 14:
+		_add("glow", pa.lerp(pb, i / 13.0), _dir() * 0.5, rng.randf_range(0.10, 0.22), 0.4, Color("#ffd060"), 0.0, -0.3)
+	burst(b, Color("#ffd98a"), 10, 90.0, 0.4)
 
 
 ## Sóng trống lan ra khắp tầm. big: Trống Đồng, sóng dày và bốc bụi.

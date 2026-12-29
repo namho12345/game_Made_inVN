@@ -85,7 +85,7 @@ static func tree(k: Kit, base: Color, cell := BROAD, tall := 1.0, wide := 1.0, f
 
 
 ## Cây đa: gốc bạnh, rễ phụ thả xuống, tán rộng.
-static func banyan(k: Kit) -> void:
+static func banyan(k: Kit, leaf := Color("#4d6a35")) -> void:
 	var bark := Color("#6d6152")
 	for i in 7:
 		var a := TAU * i / 7.0
@@ -98,13 +98,13 @@ static func banyan(k: Kit) -> void:
 		var far := k.rnd(0.58, 0.82) if i % 2 else k.rnd(0.36, 0.52)
 		var p := mid + Vector3(cos(a) * far, k.rnd(-0.08, 0.10), sin(a) * far)
 		_limb(k, Vector3(0, 0.68, 0), p, 0.075, 0.024, bark)
-		_puff(k, p, k.rnd(0.26, 0.33), mid - Vector3(0, 0.2, 0), k.jit(Color("#4d6a35"), 0.08), BROAD, 15, 0.44)
+		_puff(k, p, k.rnd(0.26, 0.33), mid - Vector3(0, 0.2, 0), k.jit(leaf, 0.08), BROAD, 15, 0.44)
 		if i % 2:
 			var q := p * Vector3(0.72, 0, 0.72)
 			k.tube([p - Vector3(0, 0.05, 0), q + Vector3(0.02, 0.5, 0), q - Vector3(0, 0.03, 0)], 0.012, 0.022, bark.lightened(0.08), 4)
 	for i in 5:
 		var a := TAU * i / 5.0 + 0.5
-		_puff(k, mid + Vector3(cos(a) * 0.28, 0.27, sin(a) * 0.28), 0.32, mid - Vector3(0, 0.2, 0), k.jit(Color("#567a3a"), 0.08), BROAD, 15, 0.44)
+		_puff(k, mid + Vector3(cos(a) * 0.28, 0.27, sin(a) * 0.28), 0.32, mid - Vector3(0, 0.2, 0), k.jit(leaf.lightened(0.07), 0.08), BROAD, 15, 0.44)
 
 
 ## Thông, sa mộc: từng tầng cành chúc xuống; snow: tuyết đọng trên mặt cành.

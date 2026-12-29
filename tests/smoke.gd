@@ -64,8 +64,10 @@ func _process(_delta: float) -> bool:
 			_kits()
 			_wits()
 			_spells()
+			_boons()
 			_traps()
 			_arts()
+			_wilds()
 			_drums()
 			_venom()
 			_hero_faint()
@@ -436,12 +438,12 @@ func _saved_ranks(sv) -> void:
 	Save.enabled = true
 	sv.store()
 	var again = Save.new()
-	_check(again.ranks == sv.ranks and again.points() == sv.points(), "mở lại game phải giữ bậc đã nâng")
+	_check(again.ranks == sv.ranks and again.spells == sv.spells and again.points() == sv.points(), "mở lại game phải giữ bậc đã nâng")
 	var most: Dictionary = sv.stars
 	sv.stars = {Levels.get_level(0).id: 1}
 	sv.store()
 	again = Save.new()
-	_check(again.ranks.is_empty() and again.points() == 1, "tệp ghi quá số điểm thì trả lại hết điểm")
+	_check(again.ranks.is_empty() and again.spells.is_empty() and again.points() == 1, "tệp ghi quá số điểm thì trả lại hết điểm")
 	sv.stars = most
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.path + ".truoc"))
@@ -548,9 +550,9 @@ func _built(k: String) -> Dictionary:
 	g.map.towers = allow
 	var tw = g.slots[0].tower
 	seed(7)
-	var venom: bool = k == "poison"
+	var venom: bool = k == "poison" or k == "mirror"
 	var out := {"paid": 5000 - g.gold, "sell": g.sell_value(tw), "roll": tw.venom() if venom else tw.roll(),
-		"shown": str(roundi(tw.venom())) if venom else "%d-%d" % tw.shown_dmg(), "reach": tw.stat("range"), "hp": 0.0}
+		"shown": str(roundi(tw.venom())) if k == "poison" else "%d-%d" % tw.shown_dmg(), "reach": tw.stat("range"), "hp": 0.0}
 	if k == "barracks":
 		out.hp = tw.soldiers[0].max_hp
 	return out
@@ -665,7 +667,8 @@ func _elites(waves: int) -> void:
 	lead.promote()
 	plain.d = 200.0
 	lead.d = 210.0
-	_check(lead.max_hp > plain.max_hp * 2.0 and lead.gold > plain.gold and lead.size() > plain.size(), "tinh nhuệ phải trâu, to và nhiều vàng hơn")
+	var k: float = g.Waves.ELITE_HP.get(g.map.id, lead.ELITE.hp)
+	_check(k > 1.0 and lead.max_hp > plain.max_hp and absf(lead.max_hp - plain.max_hp * k) <= 1.0 and lead.gold > plain.gold and lead.size() > plain.size(), "tinh nhuệ phải trâu, to và nhiều vàng hơn")
 	g.step(1.0 / 30.0)
 	g.step(1.0 / 30.0)
 	_check(plain.led_t > 0.0 and lead.led_t <= 0.0 and plain.speed() > plain.spd * 1.15, "đi gần tinh nhuệ thì chạy nhanh hơn")
@@ -1111,8 +1114,8 @@ func _old_saves() -> void:
 	_check(again.ranks == sv.ranks and again.points() == sv.points(), "đã tiêu điểm thưởng thì mở lại vẫn còn nguyên")
 	_check(again.feats == sv.feats and again.kills == sv.kills and again.bosses == sv.bosses and again.been_to(2), "thành tựu và số liệu phải được lưu")
 	# chỗ đáng lẽ là số hay bảng thì lại là thứ khác
-	for key in ["sao", "tuong", "ky_nang", "muc_kho", "vo_tan", "da_gap", "thanh_tuu", "so_quai", "so_trum", "khong_mat_mang", "tuong_da_thang", "nhanh_da_xay", "viec_da_lam", "vung_da_vao"]:
-		for junk in ["abc", [1, "x", {}], {"phong": ["x", [], 2], "v1_01": [], "king": "nhiều"}, -5]:
+	for key in ["sao", "tuong", "ky_nang", "chieu", "muc_kho", "vo_tan", "da_gap", "thanh_tuu", "so_quai", "so_trum", "khong_mat_mang", "tuong_da_thang", "nhanh_da_xay", "viec_da_lam", "vung_da_vao"]:
+		for junk in ["abc", [1, "x", {}], {"phong": ["x", [], 2], "v1_01": [], "king": "nhiều", "meteor": ["x", []], "horn": [7, 99]}, -5]:
 			c.load(Save.path)
 			c.set_value("tien_trinh", key, junk)
 			c.save(Save.path)
@@ -1303,6 +1306,139 @@ func _spells() -> void:
 	_check(g.horn() == 0.0, "hết giờ thì tù và hết tác dụng")
 
 
+## Hai nhánh nâng của chiêu: nâng ngoài menu bằng điểm như tướng, chọn một thì thôi nhánh kia, và nhánh nào cũng phải có tác dụng.
+func _boons() -> void:
+	var g = game
+	var sv = g.save
+	var Spells = load("res://scripts/spells.gd")
+	_check(Spells.LIST.keys() == Data.ABIL.keys(), "chiêu nào cũng phải có nhánh nâng")
+	var old: Dictionary = g.kit
+	var had := [sv.stars, sv.ranks, sv.spells]
+	sv.stars = {}
+	sv.ranks = {}
+	sv.spells = {}
+	_check(not sv.train("meteor", 0), "chưa có điểm thì không nâng được chiêu")
+	sv.stars = {Levels.get_level(0).id: 3}
+	_check(not sv.spell_open("gale") and not sv.train("gale", 0) and sv.train("meteor", 0), "chiêu chưa mở thì không nâng được, mở rồi thì được")
+	_check(sv.points() == 2 and not sv.train("meteor", 1) and sv.train("meteor", 0) and sv.points() == 0 and not sv.train("meteor", 0), "bậc 1 tốn 1 điểm, bậc 2 tốn 2 điểm, không theo được cả hai nhánh")
+	sv.reset_spell("meteor")
+	_check(sv.points() == 3 and sv.spells.is_empty(), "đặt lại chiêu phải hoàn đủ điểm")
+	for i in Levels.count():
+		sv.stars[Levels.get_level(i).id] = 3
+	for id in Spells.LIST:
+		_check(Spells.LIST[id].size() == 2, id + " phải có hai nhánh")
+		for i in 2:
+			var q: Dictionary = Spells.LIST[id][i]
+			var was: int = sv.points()
+			g.menus._spell = id
+			for n in 5:
+				g.menus._train(i)
+				g.menus._train(1 - i)
+			_check(sv.spells[id] == [i, 3] and sv.points() == was - 6, "%s: phải nâng đúng ba bậc của một nhánh: %s, còn %d điểm" % [q.id, sv.spells, sv.points()])
+			_check(not Spells.info(q, 3).contains("%s"), q.id + ": lời mô tả")
+			g.new_game()
+			_check(g.boon(id).id == q.id and g.boon(id).i == 2, q.id + ": vào trận phải mang đúng bậc")
+			if i == 0:
+				sv.reset_spell(id)
+	_check(sv.spells.size() == 5, "nâng được cả năm chiêu")
+	_saved_ranks(sv)
+	sv.stars = had[0]
+	sv.ranks = had[1]
+	sv.spells = {}
+	g.menus.show_screen("play")
+	g.new_game()
+	_check(g.spell_up.is_empty(), "chưa nâng thì vào trận chiêu như gốc")
+	# thiên thạch
+	var foes := _crowd(["orc"])
+	_up("meteor", 0)
+	g.cast_ability("meteor", foes[0].position)
+	_check(g.projectiles.filter(func(p): return p.k == "meteor").size() == 6 and g.spell_r("meteor") > Data.ABIL.meteor.r * 1.29, "Mưa Sao Băng phải thêm đá và rộng vòng")
+	foes = _crowd(["orc"])
+	_up("meteor", 1)
+	g.cast_ability("meteor", foes[0].position)
+	_run(2.0)
+	_check(g.traps.size() == 1 and foes[0].burn_t > 0.0, "Đất Cháy phải để lại lửa")
+	var was: float = foes[0].hp
+	_run(3.0)
+	_check(foes[0].hp < was - 60.0, "đứng trên đất cháy phải mất máu: %d" % (was - foes[0].hp))
+	_run(4.0)
+	_check(g.traps.is_empty(), "đất cháy phải tắt")
+	# dân quân
+	var men := []
+	for i in [-1, 0, 1]:
+		_crowd([])
+		if i >= 0:
+			_up("reinf", i)
+		g.cast_ability("reinf", g.paths[0].pos_at(300.0))
+		men.append(g.units.filter(func(u): return u.kind == "reinf"))
+		men[-1] = [men[-1].size(), men[-1][0].max_hp, men[-1][0].dmg[1], men[-1][0].life]
+	_check(men[0][0] == 2 and men[1][0] == 5 and men[2][0] == 2, "Đông Quân phải gọi thêm người: %s" % [men])
+	_check(men[2][1] > men[0][1] * 2.5 and men[2][2] > men[0][2] * 2.5 and men[2][3] > men[0][3], "Dày Dạn phải khoẻ và ở lâu hơn: %s" % [men])
+	# tù và
+	_crowd([])
+	g.cast_ability("horn", Vector2.ZERO)
+	var base: float = g.horn()
+	_crowd([])
+	_up("horn", 0)
+	g.cast_ability("horn", Vector2.ZERO)
+	_check(g.horn() > base and g.horn_t > Data.ABIL.horn.sec, "Thúc Dồn phải mạnh và lâu hơn")
+	foes = _crowd(["orc", "bat"])
+	_up("horn", 1)
+	g.cast_ability("horn", Vector2.ZERO)
+	_check(foes.all(func(e): return e.slow_t > 5.0) and is_equal_approx(g.horn(), base), "Khiếp Vía phải làm chậm cả sân, tù và vẫn thúc trụ")
+	# thuốc nam
+	for i in 2:
+		foes = _crowd(["orc"])
+		_up("herbs", i)
+		var at := _near_slot()
+		g.build(at, "barracks")
+		var u = at.tower.soldiers[0]
+		u.hurt(1e6)
+		var h = g.heroes[0]
+		h.position = u.position
+		g.cast_ability("herbs", u.position)
+		_check(u.dead == (i == 1) and h.dead == (i == 1), "chỉ Hoàn Hồn mới gọi người ngất dậy")
+		if i == 0:
+			_check(u.hp > u.max_hp * 0.75 and h.hp > h.max_hp * 0.75, "tỉnh lại phải có 80% máu")
+			_run(1.0)
+			_check(g.alive(u) and g.alive(h), "tỉnh rồi phải đứng được")
+		else:
+			var v = at.tower.soldiers[1]
+			_check(v.guard_t > 7.0 and v.guard_k > 0.5, "Da Trâu phải che được lính")
+	# gió bấc
+	foes = _crowd(["orc", "bat"])
+	_up("gale", 0)
+	g.cast_ability("gale", foes[0].position)
+	_check(foes.all(func(e): return e.stun_t > 1.5 and e.slow_t > 5.0), "Đông Cứng phải làm quái đứng im")
+	foes = _crowd(["orc", "bat"])
+	_up("gale", 1)
+	foes[1].boss = true
+	var d := foes.map(func(e): return e.d)
+	g.cast_ability("gale", foes[0].position)
+	_run(1.0)
+	_check(foes[0].d < d[0] - 40.0 and foes[1].d >= d[1], "Thổi Ngược phải đẩy lùi quái thường, trừ trùm: %s" % [[d, foes[0].d, foes[1].d]])
+	# trong trận không nâng được nữa: bấm chỗ nào trên nút cũng là thả chiêu
+	g.kit = {}
+	_crowd([])
+	g.kit = {"towers": g.map.towers, "spells": ["meteor", "gale", "herbs"]}
+	for b in g.action_buttons():
+		if b.id != "hero":
+			g.click(b.p + Vector2(12, -12) * g.ui)
+			_check(g.ability == b.id and g.menu.is_empty(), "bấm góc nút vẫn là thả chiêu " + b.id)
+			g.cancel_modes()
+	sv.spells = had[2]
+	g.kit = old
+
+
+func _up(id: String, i: int) -> void:
+	game.spell_up[id] = [i, 3]
+
+
+func _run(sec: float) -> void:
+	for i in int(sec * 30.0):
+		game.step(1.0 / 30.0)
+
+
 ## Chỗ trên đường số 0 gần điểm p nhất, trừ đoạn đầu và đoạn sát cổng.
 func _beside(p: Vector2) -> float:
 	var way = game.paths[0]
@@ -1345,6 +1481,8 @@ func _arts() -> void:
 			for r in Arts.MAX:
 				_check(not Arts.info(a, r + 1).contains("%s"), "%s thiếu số trong lời mô tả" % a.id)
 			var who := ["orc", "orc", "shield", "orc", "ogre", "orc"] if k != "kite" else ["bat", "orc", "bat", "orc", "bat", "shield"]
+			if k == "wheel":
+				who[2] = "shaman"   # có con biết phép thì Rửa Phép mới có việc
 			var foes := _crowd(who)
 			var s := _near_slot()
 			g.map = g.map.duplicate()
@@ -1381,12 +1519,159 @@ func _arts() -> void:
 				if tw.art_n > 0:
 					break
 			_check(tw.art_n > 0, "%s: chiêu %s không bao giờ được dùng" % [k, a.id])
+			if a.id == "geyser" or a.id == "glare":
+				_check(foes.any(func(e): return e.stun_t > 0.5), "%s phải làm quái choáng" % a.id)
+			if a.id == "shower":
+				_check(foes.any(func(e): return e.wet_t > 3.5), "Mưa Rào phải làm quái ướt lâu")
+			if a.id == "rinse":
+				_check(foes[2].hush_t > 0.0, "Rửa Phép phải khóa phép của Thầy Bùa")
 			var hp: float = foes.reduce(func(x, e): return x + e.hp, 0.0)
 			for n in 60:
 				g.step(1.0 / 30.0)
-			if a.id in ["hail", "snipe", "flare", "salvo", "oil", "slam", "fog", "field"]:
+			if a.id in ["hail", "snipe", "flare", "salvo", "oil", "slam", "fog", "field", "lance"]:
 				_check(foes.reduce(func(x, e): return x + e.hp, 0.0) < hp, "%s phải làm quái mất máu" % a.id)
 	g.new_game()
+
+
+## Quái rừng già, nước với nắng, sương mù.
+func _wilds() -> void:
+	var g = game
+	var P = g.paths[0]
+	var mid: float = P.total * 0.45
+	# chậm với ướt: cái yếu không đè cái mạnh, cũng không kéo dài nó; hết cái mạnh rồi thì mới tới lượt
+	_bare()
+	var o = _put("orc", mid)
+	o.slow(0.5, 2.0)
+	o.slow(0.2, 9.0)
+	o.soak(0.36, 2.0)
+	o.soak(0.28, 9.0)
+	_check(o.slow_k == 0.5 and o.slow_t == 2.0 and o.wet_k == 0.36 and o.wet_t == 2.0, "chậm hay ướt nhẹ không được đè cái nặng đang có")
+	o.slow_t = 0.0
+	o.wet_t = 0.0
+	o.slow(0.2, 3.0)
+	o.soak(0.28, 3.0)
+	_check(o.slow_k == 0.2 and o.wet_k == 0.28, "hết cái nặng thì cái nhẹ phải có tác dụng")
+	# Cọn Lũ: quái ngả khác đi chung đoạn đường cũng bị cuốn lùi
+	for i in range(1, g.paths.size()):
+		var Q = g.paths[i]
+		if Q.pos_at(Q.total - 110.0).distance_to(P.pos_at(P.total - 110.0)) > 1.0 or Q.pos_at(Q.total - 150.0).distance_to(P.pos_at(P.total - 150.0)) > 1.0:
+			continue
+		_bare()
+		o = g.spawn_enemy("orc", 0, i)
+		o.max_hp = 1e5
+		o.hp = 1e5
+		o.d = Q.total - 130.0
+		o._place()
+		var p := {"k": "surge", "lane": 0, "d0": P.total - 100.0, "run": 150.0, "t": 0.01, "T": 0.85, "hit": [], "caught": [], "R": 60.0, "wet": 0.2, "wet_t": 2.0, "slow": 0.0, "slow_t": 0.0, "dmg": 1.0, "dtype": "water"}
+		for n in 10:
+			g._roll_flood(p, 1.0 / 30.0)
+			p.t += 1.0 / 30.0
+		_check(p.hit.has(o) and o.d < Q.total - 140.0, "Cọn Lũ phải cuốn cả quái ngả %d đi chung đường" % i)
+	# Thầy Bùa không hồi máu cho cái xác đang nằm
+	_bare()
+	var doc = _put("shaman", mid)
+	o = _put("corpse", mid + 10.0, 100.0)
+	o.hurt(500.0, "true")
+	var lay: float = o.hp
+	doc.heal_cd = 0.0
+	doc._try_heal(0.1)
+	_check(o.down_t > 0.0 and o.hp == lay, "xác đang nằm thì không hồi máu được")
+	# Quỷ Nhập Tràng: gục một lần rồi dậy với nửa máu, lần hai thì chết; đang cháy thì chết luôn
+	_bare()
+	var e = _put("corpse", mid, 100.0)
+	e.hurt(500.0, "true")
+	_check(not e.dead and e.down_t > 0.0 and e.under, "Quỷ Nhập Tràng gục lần đầu thì chưa chết")
+	e.hurt(500.0, "true")
+	_check(not e.dead, "đang nằm thì đòn thường không trúng")
+	var d0: float = e.d
+	for i in 60:
+		g.step(1.0 / 30.0)
+	_check(e.d == d0, "đang nằm thì không đi")
+	for i in 30:
+		g.step(1.0 / 30.0)
+	_check(not e.under and is_equal_approx(e.hp, 50.0), "phải bật dậy với nửa máu, đang còn %.0f" % e.hp)
+	e.hurt(500.0, "true")
+	_check(e.dead, "gục lần hai là chết hẳn")
+	e = _put("corpse", mid, 100.0)
+	e.burn(5.0, 3.0)
+	e.hurt(500.0, "true")
+	_check(e.dead, "đang cháy mà gục thì không dậy được")
+	# Ma Trơi: đau thì vụt lên một quãng; không cháy; nước dội đau gấp đôi. Bị rửa phép thì hết vụt
+	_bare()
+	for hush in [false, true]:
+		e = _put("wisp", mid, 1000.0)
+		var by: float = e.spd
+		e.hp = 500.0
+		e.blink_cd = 0.0
+		if hush:
+			e.hush(5.0)
+		d0 = e.d
+		g.step(1.0 / 30.0)
+		_check((e.d - d0 > 60.0) == (not hush), "Ma Trơi %s: đi %.0f, tốc độ %.0f" % ["bị rửa phép thì thôi vụt" if hush else "phải vụt lên", e.d - d0, by])
+	e.burn(50.0, 3.0)
+	_check(e.burn_t <= 0.0, "Ma Trơi không bắt lửa")
+	var was: float = e.hp
+	e.hurt(100.0, "water")
+	_check(is_equal_approx(was - e.hp, 200.0 * (1.0 - e.mres)), "nước dội Ma Trơi phải đau gấp đôi")
+	# Trâu Điên: húc văng tướng chắn đường rồi chạy qua luôn; choáng lúc lấy đà thì thôi
+	for dizzy in [false, true]:
+		_bare()
+		e = _put("bull", mid)
+		e.ram_cd = 0.0
+		var h = g.heroes[0]
+		h.dead = false
+		h.max_hp = 1e6
+		h.hp = 1e6
+		h.rate = 1e9
+		h.position = P.pos_at(mid + 55.0)
+		h.home = h.position
+		g.step(1.0 / 30.0)
+		_check(e.ram_wind > 0.0, "thấy quân chắn thì Trâu Điên phải lấy đà")
+		if dizzy:
+			e.stun(1.5)
+		var hit := false
+		for i in 45:
+			g.step(1.0 / 30.0)
+			hit = hit or h.stun_t > 0.0
+		_check(hit != dizzy, "Trâu Điên %s" % ["bị choáng thì đứt đà" if dizzy else "phải húc văng tướng"])
+	# nước: ướt thì chịu thêm sát thương, bị đẩy lùi, đẩy liên tiếp thì không ăn thua; trùm đứng vững
+	_bare()
+	e = _put("orc", mid)
+	e.soak(0.28, 3.0)
+	was = e.hp
+	e.hurt(100.0, "true")
+	_check(is_equal_approx(was - e.hp, 128.0), "quái ướt phải chịu thêm sát thương")
+	d0 = e.d
+	_check(e.wash(14.0, Data.BRACE) and not e.wash(14.0, Data.BRACE), "nước đẩy một cái rồi phải chờ")
+	for i in 12:
+		g.step(1.0 / 60.0)
+	_check(e.d < d0, "nước phải đẩy lùi quái")
+	_check(not _put("treant", mid).wash(14.0, Data.BRACE), "trùm không bị nước đẩy")
+	# gương: bám càng lâu càng đau; đổi mục tiêu thì tính lại; sương mù thì nhìn gần hơn
+	_bare()
+	var tw = _post("mirror", _near_slot(), 2)
+	var at: Dictionary = g.near_path(tw.position)
+	e = _put("orc", at.d)
+	e.path = P
+	e.position = tw.position + Vector2(40, 0)
+	e.spd = 0.0
+	e.armor = 0.0
+	e.set_process(false)
+	var lost := []
+	for sec in 6:
+		was = e.hp
+		for i in 30:
+			e.position = tw.position + Vector2(40, 0)
+			tw.update(1.0 / 30.0)
+		lost.append(was - e.hp)
+	_check(lost[0] > 5.0 and lost[5] > lost[0] * 2.0 and absf(lost[5] - tw.venom() * tw.stat("ramp") * (1.0 - e.mres)) < lost[5] * 0.15, "tia nắng phải mạnh dần tới hết cỡ: %s" % [lost])
+	var clear: float = tw.range_r() / g.sight()
+	g.map = g.map.duplicate()
+	g.map.fog = true
+	_check(is_equal_approx(tw.range_r(), clear * Data.FOG), "sương mù phải làm tầm ngắn lại")
+	g.map = Levels.get_level(g.level)
+	g.new_game()
+	print("WILDS ok")
 
 
 ## Mỗi nhánh đứng một mình bắn cho tới khi có tác dụng.
@@ -1399,6 +1684,8 @@ func _branches() -> void:
 		if q.dist < 70.0 and q.d > 150.0 and g.paths[q.path].total - q.d > 420.0:
 			si = i
 	for k in Data.TOWERS.keys().filter(func(x): return g.map.towers.has(x)):
+		if k == "mirror" and g.map.fog:   # sương làm tầm ngắn lại, tia chưa chắc bám đủ lâu để bén lửa
+			continue
 		for b in 2:
 			g.new_game()
 			g.gold = 99999
@@ -1428,10 +1715,11 @@ func _branches() -> void:
 					if e.burn_t > 0.0: seen["cháy"] = true
 					if e.stun_t > 0.0: seen["choáng"] = true
 					if e.poison_t > 0.0: seen["trúng độc"] = true
+					if e.wet_t > 0.0: seen["ướt"] = true
 				if not g.clouds.is_empty(): seen["dính khói"] = true
 			var hurt: int = hit.size()
 			_check(hurt > 0, "%s không gây sát thương" % tw.title())
-			var need: String = {"mage0": "chậm", "artillery0": "cháy", "artillery1": "choáng", "drum1": "choáng", "poison0": "dính khói", "poison1": "trúng độc"}.get(k + str(b), "")
+			var need: String = {"mage0": "chậm", "artillery0": "cháy", "artillery1": "choáng", "drum1": "choáng", "poison0": "dính khói", "poison1": "trúng độc", "wheel0": "ướt", "wheel1": "ướt", "mirror0": "cháy", "mirror1": "chậm"}.get(k + str(b), "")
 			_check(need == "" or seen.has(need), "%s phải làm quái bị %s" % [tw.title(), need])
 			if k == "mage" and b == 1:
 				_check(hurt >= 3, "sét phải lan")
@@ -1622,12 +1910,12 @@ func _new_foes() -> void:
 	print("NEW_FOES ok")
 
 
-## Năm trùm: vào sân thì hiện tên, còn nửa máu thì có thêm kiểu đánh riêng và báo trước.
+## Sáu trùm: vào sân thì hiện tên, còn nửa máu thì có thêm kiểu đánh riêng và báo trước.
 func _rages() -> void:
 	var g = game
 	var P = g.paths[0]
 	var mid: float = P.total * 0.45
-	for kind in ["chief", "wolfking", "king", "serpent", "golem"]:
+	for kind in ["chief", "wolfking", "king", "serpent", "golem", "treant"]:
 		g.mode = ""
 		_bare()
 		var e = _put(kind, mid)
@@ -1684,6 +1972,24 @@ func _rages() -> void:
 					g.step(1.0 / 30.0)
 					bit = bit or h.stun_t > 0.0
 				_check(e.d > d0 + e.rage.q.len * 0.9 and bit, "Sói Tinh phải lao qua tướng chắn đường (đi %.0f)" % (e.d - d0))
+			"roots":
+				var si := 0
+				for i in g.slots.size():
+					if g.slots[i].p.distance_to(e.position) < g.slots[si].p.distance_to(e.position):
+						si = i
+				g.build(g.slots[si], g.map.towers[0])
+				var tw = g.slots[si].tower
+				var far: bool = tw.position.distance_to(e.position) > e.rage.q.reach
+				h.position = e.position + Vector2(24, 0)
+				h.home = h.position
+				var hp: float = h.hp
+				e.rage.cd = 0.0
+				g.step(1.0 / 30.0)
+				_check(e.rage.wind > 1.0 and not e.rage.warnings().is_empty() and tw.frozen_t <= 0.0, "rễ trồi lên phải báo trước")
+				for i in 60:
+					g.step(1.0 / 30.0)
+				_check(far or tw.frozen_t > 0.0 and tw.frozen_by == "root", "rễ phải trói trụ gần đó")
+				_check(h.hp < hp - 5.0, "đứng gần Mộc Tinh thì phải bị rễ quật")
 			"melt":
 				_check(e.armor < e.def.armor, "Hoả Thần nứt vỏ thì giáp phải giảm")
 				var si := 0

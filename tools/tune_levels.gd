@@ -11,6 +11,7 @@ const Data = preload("res://scripts/data.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const Arts = preload("res://scripts/arts.gd")
+const Spells = preload("res://scripts/spells.gd")
 const SEEDS := 6
 
 var game
@@ -71,10 +72,11 @@ func _goal(i: int) -> float:
 func _tune(i: int) -> void:
 	var m: Dictionary = Levels.get_level(i)
 	game.kit = Levels.kit(m, {"towers": only} if not only.is_empty() else null)
-	# người chơi tới màn này thường có khoảng 2,5 sao mỗi màn trước đó, chia đều cho hai tướng
+	# người chơi tới màn này thường có khoảng 2,5 sao mỗi màn trước đó: một phần tư cho chiêu, còn lại chia đều cho hai tướng
 	var points := roundi(i * 2.5) if mode == "" else 80
 	game.save.stars = {"__thu": points}
-	game.save.ranks = Heroes.spread(game.save.heroes, points)
+	game.save.spells = Spells.spread(game.kit.spells, points / 4)
+	game.save.ranks = Heroes.spread(game.save.heroes, points - points / 4)
 	game.mode = mode
 	if mode == "endless":
 		var far := []
@@ -150,7 +152,7 @@ func _play(sd: int) -> Dictionary:
 	order.sort_custom(func(a, b): return cov[a.p] > cov[b.p])
 	var usable := func(k): return g.map.towers.has(k)
 	var kinds := ["archer", "mage", "barracks", "archer", "artillery", "mage", "archer", "barracks", "mage", "artillery", "archer", "mage"].filter(usable)
-	for q in [["poison", 3], ["spike", 1], ["kite", 2]]:
+	for q in [["poison", 3], ["spike", 1], ["kite", 2], ["wheel", 2], ["mirror", 3]]:
 		if usable.call(q[0]):
 			for i in [q[1], q[1] + 5]:
 				kinds.insert(mini(i, kinds.size()), q[0])
@@ -231,7 +233,7 @@ func _spend(order: Array, kinds: Array) -> void:
 			elif force >= 0:
 				g.upgrade(s.tower, force)
 			else:
-				g.upgrade(s.tower, 0 if s.tower.kind in ["barracks", "drum", "spike", "kite"] else 1)
+				g.upgrade(s.tower, 0 if s.tower.kind in ["barracks", "drum", "spike", "kite", "mirror"] else 1)
 			return
 	if not arts:
 		return

@@ -416,7 +416,7 @@ func _aid() -> void:
 ## Lò Chông và Nhà Diều: năm dáng đều dựng được và có đạn bay ra, chông nằm trên đường có hình đúng số ụ. Chiêu của nhà nào cũng phải vẽ được.
 func _new_houses() -> void:
 	for k in game.Data.TOWERS:
-		for look in (5 if k == "spike" or k == "kite" else 1):
+		for look in (5 if k in ["spike", "kite", "wheel"] else 1):
 			_board()
 			var slot: Dictionary = game.slots[0]
 			var allow: Array = game.map.towers
@@ -424,7 +424,7 @@ func _new_houses() -> void:
 			game.build(slot, k)
 			game.map.towers = allow
 			var tw = slot.tower
-			var full: bool = k != "spike" and k != "kite" or look >= 3
+			var full: bool = not k in ["spike", "kite", "wheel"] or look >= 3
 			for i in 2 if full else look:
 				game.upgrade(tw)
 			if full:
@@ -442,15 +442,19 @@ func _new_houses() -> void:
 				e._place()
 			var flew := false
 			var laid := 0
+			var beamed := false
 			for i in 260:
 				await process_frame
 				flew = flew or game.projectiles.any(func(p): return p.has("_pos"))
 				laid = maxi(laid, game.traps.size())
+				beamed = beamed or not tw.beams.is_empty() and not game.stage.trails.is_empty()
 				if game.stage._trap_n.size() != game.traps.size():
 					_check(absi(game.stage._trap_n.size() - game.traps.size()) <= 2, "%s: hình ụ chông không khớp số ụ" % k)
-			if k == "spike" or k == "kite":
+			if k == "mirror":
+				_check(beamed, "gương phải thấy tia nắng")
+			if k in ["spike", "kite", "wheel"]:
 				_check(flew, "%s dáng %d phải có thứ bay ra" % [k, look])
-				_check(k == "kite" or laid > 0, "lò chông dáng %d phải có chông nằm trên đường" % look)
+				_check(k != "spike" or laid > 0, "lò chông dáng %d phải có chông nằm trên đường" % look)
 			game.sell(tw)
 			await _frames(3)
 			_check(game.stage._towers.is_empty(), "bán %s thì hình phải mất" % k)
@@ -588,7 +592,7 @@ func _menus() -> void:
 	_board()
 	_foe("orc").hurt(1e6, "true", 0.0, _blow(Vector2.ZERO, 0.5))
 	await _frames(2)
-	for name in ["menu", "levels", "heroes", "foes", "settings", "menu"]:
+	for name in ["menu", "levels", "heroes", "spells", "foes", "settings", "menu"]:
 		game.go_screen(name)
 		await _frames(40)
 		_check(game.stage.lingering.is_empty() and _shown() == 2, "màn %s: cảnh nền chỉ có hai tướng" % name)
@@ -692,7 +696,7 @@ func _soak() -> void:
 	var before := _census()
 	var peak := {}
 	var kinds: Array = g.map.towers
-	var types := ["goblin", "orc", "wolf", "shield", "shaman", "assassin", "bat", "necro", "imp", "drowned", "ogre", "chief", "wolfking", "king", "serpent", "golem", "digger", "witch", "warder", "yeti"]
+	var types := ["goblin", "orc", "wolf", "shield", "shaman", "assassin", "bat", "necro", "imp", "drowned", "ogre", "chief", "wolfking", "king", "serpent", "golem", "digger", "witch", "warder", "yeti", "corpse", "wisp", "bull", "treant"]
 	g.gold = 1e9
 	g.lives = 1e9
 	var steps := int(soak * 30.0)

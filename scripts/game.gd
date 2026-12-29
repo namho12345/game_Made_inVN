@@ -10,6 +10,7 @@ const Levels = preload("res://scripts/levels.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const GamePath = preload("res://scripts/path_data.gd")
 const Arts = preload("res://scripts/arts.gd")
+const Spells = preload("res://scripts/spells.gd")
 const Tower = preload("res://scripts/tower.gd")
 const Enemy = preload("res://scripts/enemy.gd")
 const Unit = preload("res://scripts/unit.gd")
@@ -84,6 +85,10 @@ var traps: Array = []
 var kit := {}
 ## Tù Và còn vang mấy giây.
 var horn_t := 0.0
+## Tù Và đang vang thì đánh nhanh thêm bao nhiêu phần.
+var horn_k := 0.0
+## Chiêu đã nâng ở trang Chiêu, chép vào lúc mở ván: mã chiêu -> [nhánh, bậc].
+var spell_up := {}
 var spawn_queue: Array = []
 var _summoned: Array = []
 var t := 0.0
@@ -529,6 +534,7 @@ func new_game() -> void:
 	ability = ""
 	rally_tower = null
 	horn_t = 0.0
+	spell_up = save.spells.duplicate(true)
 	cd = _no_wait()
 	paused = false
 	over = false
@@ -681,7 +687,20 @@ func spells() -> Array:
 
 ## Tù Và đang vang thì trụ, tướng, lính đánh nhanh thêm bao nhiêu phần.
 func horn() -> float:
-	return Data.ABIL.horn.val if horn_t > 0.0 else 0.0
+	return horn_k if horn_t > 0.0 else 0.0
+
+
+## Nhánh đã chọn của chiêu id kèm bậc: {"id", "i", ...}, rỗng nếu chưa nâng.
+func boon(id: String) -> Dictionary:
+	if not spell_up.has(id):
+		return {}
+	return Spells.LIST[id][spell_up[id][0]].merged({"i": spell_up[id][1] - 1})
+
+
+## Bán kính vòng thả chiêu, đã tính phần nâng.
+func spell_r(id: String) -> float:
+	var q := boon(id)
+	return Data.ABIL[id].r * (1.0 + (q.val[q.i] / 100.0 if q.get("id", "") == "swarm" else 0.0))
 
 
 ## Hồi máu cho quân, có số nổi lên.
@@ -1030,6 +1049,22 @@ func fire(tw, tg: Array) -> void:
 			sfx.play("arrow", 0.06, 0.12, -5.0)
 			projectiles.append({"k": "gust", "p": tw.position, "lp": e.position, "h0": 2.7, "h1": e.up(), "tgt": e, "spd": 430.0, "dmg": tw.roll(), "dtype": dtype, "gone": 0.0, "k01": 0.0,
 				"air": tw.stat("air"), "R": tw.stat("splash"), "slow": tw.stat("slow"), "slow_t": tw.stat("slow_t")})
+		"wheel":
+			var wet := {"R": tw.stat("splash"), "wet": tw.stat("wet"), "wet_t": tw.stat("wet_t"), "slow": tw.stat("slow"), "slow_t": tw.stat("slow_t"), "dmg": tw.roll(), "dtype": dtype}
+			var walks: Array = targets_on_foot(tw) if tw.branch == 0 else []
+			if not walks.is_empty():
+				sfx.play("splash", 0.1, 0.08, -2.0)
+				projectiles.append(wet.merged({"k": "surge", "lane": paths.find(walks[0].path), "d0": minf(walks[0].d + 26.0, walks[0].path.total - 40.0), "run": tw.stat("run"), "t": -0.25, "T": 0.85, "hit": [], "caught": []}))
+			else:
+				sfx.play("splash", 0.1, 0.12, -9.0)
+				projectiles.append(wet.merged({"k": "jet", "p": tw.position, "lp": e.position, "h0": 1.75, "h1": e.up() * 0.6, "tgt": e, "spd": 330.0, "gone": 0.0, "k01": 0.0, "push": tw.stat("push")}))
+		"mirror":
+			_shine(tw)
+
+
+## Quái đi bộ trong tầm trụ, con sắp vào thành đứng trước.
+func targets_on_foot(tw) -> Array:
+	return tw.targets(99).filter(func(e): return not e.flying)
 
 
 ## Một hồi trống: sóng trống làm đau mọi quái trong tầm, Trống Đồng còn làm chậm và làm choáng.
@@ -1047,6 +1082,74 @@ func _beat(tw, tg: Array) -> void:
 			if e.deaf_t <= 0.0:
 				e.deaf_t = Data.DRUM_DEAF
 				e.stun(tw.stat("stun"))
+
+
+## Tia gương: mỗi nhịp mọi con đang bị chiếu mất ít máu, bám càng lâu càng nặng.
+func _shine(tw) -> void:
+	var beat: float = tw.stat("rate")
+	for q in tw.beams:
+		var e = q.e
+		if q.t == 0.0:
+			sfx.play("crystal_hit", 0.2, 0.05, -10.0)
+		q.t += beat
+		e.hurt(tw.venom() * tw.warmth(q.t) * beat, "sun", 0.0, {"cause": "burn", "from": tw.position, "by": tw})
+		if e.dead:
+			continue
+		if tw.stat("slow") > 0.0:
+			e.slow(tw.stat("slow"), tw.stat("slow_t"))
+		if tw.stat("burn") > 0.0 and tw.warmth(q.t) >= tw.stat("ramp") - 0.01:
+			e.burn(tw.stat("burn"), 2.0, tw)
+
+
+## Nước phun trúng chỗ p: con trong vùng đều đau, ướt và bị đẩy lùi.
+func _splash(p: Dictionary) -> void:
+	fx.splash(p.lp, p.R)
+	sfx.play("splash", 0.08, 0.12, -7.0)
+	var r2: float = p.R * p.R
+	for e in enemies:
+		if e.dead or e.under or e.d <= 0.0 or e.position.distance_squared_to(p.lp) > r2:
+			continue
+		e.hurt(p.dmg * (1.0 if e == p.tgt else 0.7), "water", 0.0, {"cause": "water", "from": p.p, "by": p.get("src")})
+		if e.dead:
+			continue
+		e.soak(p.wet, p.wet_t)
+		e.wash(p.push, Data.BRACE)
+		if p.slow > 0.0:
+			e.slow(p.slow, p.slow_t)
+
+
+## Con nước của Cọn Lũ lăn ngược đường, cuốn theo mọi con nó gặp. Trùm đứng vững, quái bay không dính.
+func _roll_flood(p: Dictionary, dt: float) -> void:
+	if p.t <= 0.0:
+		return
+	var path = paths[p.lane]
+	var d: float = surge_at(p)
+	var at: Vector2 = path.pos_at(d)
+	fx.surge(at, path.dir_at(d), p.R)
+	var step: float = p.run / p.T * dt
+	for e in p.caught:
+		if alive(e) and not e.under:
+			e.shove(step * (0.5 if e.def.get("big", false) else 1.0))
+	for e in enemies:
+		if e.dead or e.flying or e.under or e.d <= 0.0 or p.hit.has(e) or e.position.distance_to(at) > p.R + e.r:
+			continue
+		p.hit.append(e)
+		e.hurt(p.dmg, "water", 0.0, {"cause": "water", "from": at, "heavy": true, "by": p.get("src")})
+		if not e.dead:
+			e.soak(p.wet, p.wet_t)
+			# ngả khác mà chạy chung đoạn này thì cũng bị cuốn, chỉ trừ con đang cắt ngang
+			if e.path.dir_at(e.d).dot(path.dir_at(d)) > 0.5 and e.wash(0.0, Data.BRACE_FLOOD):
+				p.caught.append(e)
+
+
+## Đầu con nước đang ở quãng nào trên đường.
+func surge_at(p: Dictionary) -> float:
+	return maxf(25.0, p.d0 - p.run * clampf(p.t / p.T, 0.0, 1.0))
+
+
+## Sương mù thì trụ thấy gần hơn: tầm còn mấy phần.
+func sight() -> float:
+	return Data.FOG if map.get("fog", false) else 1.0
 
 
 ## Trụ này được trống thúc bắn nhanh hơn bao nhiêu phần. Nhiều trống thì lấy cái mạnh nhất; trống không thúc trống.
@@ -1168,6 +1271,8 @@ func explode(p: Vector2, q: Dictionary) -> void:
 	var sky: bool = q.k == "meteor"   # thiên thạch trúng hết mọi con trong vòng, sát thương như nhau
 	if sky:
 		_strike_all(q)
+		if q.has("fire"):
+			traps.append({"k": "fire", "p": q.hub, "R": q.wide, "t": q.fire[0], "T": q.fire[0], "tick": 0.0, "dmg": [0, 0], "slow": 0.0, "burn": q.fire[1], "dps": 0.0, "sec": 0.0, "by": null, "src": stats.of("meteor")})
 	for e in enemies:
 		if sky or e.dead or e.flying or (is_lava and e.def.get("fireproof", false)):
 			continue
@@ -1204,42 +1309,75 @@ func cast_ability(id: String, p: Vector2) -> void:
 	if cd[id] > 0.0:
 		return
 	var a: Dictionary = Data.ABIL[id]
+	var up := boon(id)
+	var way: String = up.get("id", "")   # nhánh đang theo, "" nếu chưa nâng
+	var val: float = up.val[up.i] if way != "" else 0.0
+	var sec: float = up.sec[up.i] if up.has("sec") else 0.0
+	var R := spell_r(id)
 	cd[id] = a.cd
 	stats.spells += 1
 	sfx.play({"meteor": "meteor_fall", "reinf": "march", "horn": "horn", "herbs": "heal", "gale": "ice"}[id], 0.3, 0.02)
 	match id:
 		"meteor":
-			for i in 3:
+			for i in up.n[up.i] if way == "swarm" else 3:
 				var off := Vector2.ZERO
 				if i > 0:
-					off = Vector2.from_angle(randf() * TAU) * randf_range(22.0, 42.0)
-				projectiles.append({"k": "meteor", "to": p + off, "hub": p, "wide": a.r, "t": -i * 0.25, "T": 0.7,
+					off = Vector2.from_angle(randf() * TAU) * randf_range(0.28, 0.54) * R
+				projectiles.append({"k": "meteor", "to": p + off, "hub": p, "wide": R, "t": -i * 0.25, "T": 0.7,
 					"dmg": randi_range(48, 68) + wave * 5, "R": 58.0, "dtype": "true"})
+				if way == "scorch" and i == 0:
+					projectiles[-1].fire = [sec, val]
 		"reinf":
-			for i in 2:
+			var n := int(val) if way == "crowd" else 2
+			for i in n:
 				var u = Unit.new()
-				u.setup_reinf(self, p + Vector2(-13.0 if i == 0 else 13.0, 0))
+				u.setup_reinf(self, p + Vector2(-1, 0).rotated(TAU * i / n) * (13.0 if n < 4 else 18.0))
+				if way == "vet":
+					u.toughen(1.0 + val / 100.0, sec)
 				add_unit(u)
 				if i == 0:
 					say("reinf", u)
 				fx.smoke(u.home, 0.8)
 		"horn":
-			horn_t = a.sec
+			horn_t = sec if way == "fury" else a.sec
+			horn_k = val / 100.0 if way == "fury" else a.val
+			if way == "fear":
+				for e in enemies:
+					if not e.dead and e.d > 0.0 and (e.slow_t <= 0.0 or e.slow_k <= val / 100.0):
+						e.slow(val / 100.0, sec)
+						fx.ring(e.position, e.r + 10.0, Color("#b9a0ff"), 0.6)
 			for q in towers + units:
 				if not (q is Unit and q.dead):
 					fx.ring(q.position, 40.0 if q is Tower else 22.0, Color("#ffcf5a"), 0.7)
 		"herbs":
-			fx.ring(p, a.r, Color("#8dff8d"), 0.8)
+			fx.ring(p, R, Color("#8dff8d"), 0.8)
 			for u in units:
-				if not u.dead and u.position.distance_to(p) <= a.r + u.r:
-					mend(u, u.max_hp * a.val)
-					fx.burst(u.position, Color("#a8f090"), 10, 60.0, 0.7)
+				if u.position.distance_to(p) > R + u.r:
+					continue
+				if u.dead:
+					if way == "wake" and u.kind != "reinf":
+						u.rouse(val / 100.0)
+					continue
+				mend(u, u.max_hp * a.val)
+				fx.burst(u.position, Color("#a8f090"), 10, 60.0, 0.7)
+				if way == "bark":
+					u.guard_t = sec
+					u.guard_k = val / 100.0
+					fx.ring(u.position, 20.0, Color("#d9a860"), 0.9)
 		"gale":
-			fx.ring(p, a.r, Color("#d6f0ff"), 0.8)
-			fx.gale(p, a.r)
+			fx.ring(p, R, Color("#d6f0ff"), 0.8)
+			fx.gale(p, R)
 			for e in enemies:
-				if not e.dead and e.d > -10.0 and e.position.distance_to(p) <= a.r:
-					e.slow(a.val, a.sec)
+				if e.dead or e.d <= -10.0 or e.under or e.position.distance_to(p) > R:
+					continue
+				e.slow(a.val, a.sec + (val if way == "freeze" else 0.0))
+				if way == "freeze":
+					e.stun(val)
+					fx.burst(e.position, Color("#bfeaff"), 6, 60.0, e.up())
+				elif way == "swirl" and not e.boss:
+					var from: Vector2 = e.position
+					e.shove(val)
+					fx.streak(from, e.position, Color("#dff2ff"))
 
 
 # ---------------------------------------------------------------- vòng lặp
@@ -1425,9 +1563,13 @@ func _update_projectiles(dt: float) -> void:
 				fx.meteor_trail(meteor_at(p), 1.0)
 			elif p.k == "fire":
 				fx.meteor_trail(shell_at(p), 0.55)
+			elif p.k == "surge":
+				_roll_flood(p, dt)
 			if p.t >= p.T:
 				done = true
-				if p.k == "rain":
+				if p.k == "surge":
+					fx.splash(paths[p.lane].pos_at(surge_at(p)), p.R * 1.3)
+				elif p.k == "rain":
 					_rain_hit(p)
 				elif p.k == "rock" or p.k == "venom":
 					Rage.land(self, p)
@@ -1460,6 +1602,9 @@ func _hit(p: Dictionary, e) -> void:
 			if not q.dead and q.position.distance_squared_to(p.lp) < r2:
 				q.slow(p.slow, p.slow_t)
 				q.hurt(p.dmg if q == e else p.dmg * 0.4, "magic", 0.0, {"cause": "ice", "from": p.p, "by": src})
+		return
+	if p.k == "jet":
+		_splash(p)
 		return
 	if p.k == "jar":
 		sfx.play("poof", 0.08, 0.12, -7.0)
@@ -1618,7 +1763,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
 				var B := action_buttons()
 				if event.keycode - KEY_1 < B.size():
-					press_action(B[event.keycode - KEY_1])
+					var b: Dictionary = B[event.keycode - KEY_1]
+					press_action(b)
 			KEY_F:
 				speed = 2 if speed == 1 else 1
 			KEY_ENTER:
@@ -1737,6 +1883,8 @@ func _gain_text(tw) -> String:
 		return Lang.t("Tốc độ bắn +%d%% → +%d%%") % [roundi(d.haste[L] * 100), roundi(d.haste[L + 1] * 100)]
 	if tw.kind == "poison":
 		return Lang.t("Độc %d → %d mỗi giây") % [roundi(d.dps[L]), roundi(d.dps[L + 1])]
+	if tw.kind == "mirror":
+		return Lang.t("Mỗi giây %d-%d → %d-%d") % [roundi(d.dps[L]), roundi(d.dps[L] * d.ramp[L]), roundi(d.dps[L + 1]), roundi(d.dps[L + 1] * d.ramp[L + 1])]
 	var dm: Array = d.dmg[L] + d.dmg[L + 1]
 	if tw.kind == "barracks":
 		return Lang.t("Máu %d → %d, sát thương %d-%d → %d-%d") % ([d.hp[L], d.hp[L + 1]] + dm)

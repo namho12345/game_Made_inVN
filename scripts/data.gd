@@ -90,6 +90,26 @@ const TOWERS := {
 			{"name": "Diều Sáo Ba", "desc": "Tiếng sáo làm chậm quái xung quanh", "cost": 260, "range": 212.0, "rate": 1.1, "dmg": [38, 54], "air": 2.3, "splash": 60.0, "slow": 0.35, "slow_t": 1.8},
 		],
 	},
+	# push: đẩy lùi mấy bước (nửa thế với quái to, trùm thì không). wet, wet_t: quái ướt chịu thêm bao nhiêu phần sát thương, trong mấy giây
+	"wheel": {
+		"name": "Cọn Nước", "desc": "Đẩy lùi quái, quái ướt chịu thêm sát thương", "from": 1,
+		"cost": [85, 120, 175], "range": [122.0, 131.0, 140.0], "rate": [2.0, 1.9, 1.8],
+		"dmg": [[5, 9], [9, 15], [16, 24]], "splash": [30.0, 34.0, 38.0], "push": [10.0, 13.0, 16.0], "wet": [0.10, 0.13, 0.16], "wet_t": [3.0, 3.0, 3.0], "dtype": "water",
+		"branch": [
+			{"name": "Cọn Lũ", "desc": "Con nước cuốn cả đoàn quái lùi lại", "cost": 280, "range": 150.0, "rate": 3.6, "dmg": [32, 46], "splash": 34.0, "run": 95.0, "wet": 0.18, "wet_t": 3.0},
+			{"name": "Cọn Sương", "desc": "Phun rộng, quái ướt chịu thêm 28% sát thương", "cost": 270, "range": 160.0, "rate": 1.6, "dmg": [22, 34], "splash": 62.0, "push": 12.0, "wet": 0.28, "wet_t": 3.5, "slow": 0.2, "slow_t": 1.6},
+		],
+	},
+	# dps: mất máu mỗi giây lúc tia mới bám. ramp: bám đủ WARM giây thì mạnh gấp mấy lần. rate: nhịp chiếu
+	"mirror": {
+		"name": "Gương Đồng", "desc": "Tia nắng bám một con, chiếu càng lâu càng đau", "from": 3,
+		"cost": [110, 155, 225], "range": [135.0, 145.0, 155.0], "rate": [0.25, 0.25, 0.25],
+		"dps": [8.0, 15.0, 24.0], "ramp": [3.0, 3.2, 3.5], "dtype": "sun",
+		"branch": [
+			{"name": "Gương Mặt Trời", "desc": "Tia rất mạnh, chiếu đủ lâu thì quái bốc cháy", "cost": 320, "range": 170.0, "rate": 0.25, "dps": 36.0, "ramp": 4.5, "burn": 18.0},
+			{"name": "Gương Mặt Trăng", "desc": "Ba tia cùng lúc, làm quái chậm", "cost": 300, "range": 165.0, "rate": 0.25, "dps": 23.0, "ramp": 3.0, "shots": 3, "slow": 0.22, "slow_t": 0.8},
+		],
+	},
 }
 
 ## Trống không chồng lên nhau, mỗi trụ chỉ nhận cái mạnh nhất. Quái vừa bị trống làm choáng thì bấy nhiêu giây sau mới choáng vì trống được nữa.
@@ -98,6 +118,15 @@ const DRUM_DEAF := 5.0
 const POISON_RES := 0.5
 const SPREAD_R := 80.0
 const SPREAD_KEEP := 0.7
+## Vừa bị nước đẩy hoặc bị lũ cuốn thì bấy nhiêu giây sau mới bị lại, để nhiều cọn không ghim quái một chỗ.
+const BRACE := 1.3
+const BRACE_FLOOD := 4.5
+## Gương Đồng: tia bám bao nhiêu giây thì mạnh hết cỡ.
+const WARM := 4.0
+## Sương mù: tầm của trụ còn bấy nhiêu phần.
+const FOG := 0.88
+## Quái sợ lửa thì cháy mất máu gấp mấy lần.
+const DRY := 1.5
 
 ## look = mô hình 3D dùng để hiện, size = phóng to, up = độ cao điểm bị ngắm (mét), snd = bộ tiếng kêu.
 const ENEMIES := {
@@ -129,6 +158,13 @@ const ENEMIES := {
 	"warder": {"name": "Quỷ Khiên Băng", "desc": "Đỡ đòn cho quái phía sau", "hp": 170.0, "spd": 30.0, "armor": 0.2, "mres": 0.1, "gold": 22, "life": 1, "r": 13.0, "col": "#4a8ac0", "atk": [6, 10], "up": 0.55, "ward": [95.0, 0.7, 240.0], "snd": "orc"},
 	"yeti": {"name": "Quỷ Hai Đầu", "desc": "Chết thì tách làm hai", "hp": 260.0, "spd": 32.0, "armor": 0.1, "mres": 0.0, "gold": 20, "life": 2, "r": 15.0, "col": "#8a6cd0", "atk": [10, 16], "up": 0.7, "split": ["yetling", 2], "snd": "orc"},
 	"yetling": {"name": "Quỷ Một Đầu", "desc": "Tách ra từ Quỷ Hai Đầu", "hp": 75.0, "spd": 56.0, "armor": 0.0, "mres": 0.0, "gold": 3, "life": 1, "r": 10.0, "col": "#8a6cd0", "atk": [4, 8], "snd": "goblin"},
+	# rise: [gục mấy giây thì dậy, còn mấy phần máu]. blink: [vụt tới bao xa, hồi chiêu].
+	# ram: [thấy quân cách bao xa thì húc, sát thương, choáng, hồi chiêu]. dry: sợ lửa.
+	"corpse": {"name": "Quỷ Nhập Tràng", "desc": "Gục rồi bật dậy một lần", "hp": 105.0, "spd": 33.0, "armor": 0.1, "mres": 0.2, "gold": 16, "life": 1, "r": 11.0, "col": "#8fae9a", "atk": [6, 10], "rise": [2.4, 0.5], "dry": true, "snd": "goblin"},
+	"wisp": {"name": "Ma Trơi", "desc": "Vụt qua hàng lính", "hp": 58.0, "spd": 46.0, "armor": 0.0, "mres": 0.3, "gold": 13, "life": 1, "r": 9.0, "col": "#4ff0b0", "atk": [3, 6], "up": 0.75, "blink": [72.0, 6.0], "fireproof": true, "snd": "shaman"},
+	"bull": {"name": "Trâu Điên", "desc": "Lao thẳng, húc văng lính", "hp": 270.0, "spd": 30.0, "armor": 0.25, "mres": 0.0, "gold": 24, "life": 2, "r": 15.0, "col": "#6b5a52", "atk": [12, 19], "up": 0.75, "ram": [95.0, 26.0, 1.1, 11.0], "snd": "orc"},
+	"treant": {"name": "Mộc Tinh", "desc": "Trùm, rễ trói trụ, gọi Quỷ Nhập Tràng", "hp": 6200.0, "spd": 16.0, "armor": 0.4, "mres": 0.2, "gold": 280, "life": 20, "r": 27.0, "col": "#7ad04a", "atk": [55, 80], "big": true, "boss": true, "up": 1.35, "regen": 16.0, "summon": ["corpse", 2, 11.0], "dry": true, "snd": "ogre",
+		"rage": {"k": "roots", "every": 12.0, "n": 3, "reach": 210.0, "r": 95.0, "dmg": 35.0, "stun": 1.4, "jam": 3.5, "warn": 1.6, "col": "#8fe04a"}},
 }
 
 ## Câu hô theo ngôn ngữ đang dùng (lang.gd). File giọng: res://audio/voice/<ngôn ngữ>/<khoá>_<số thứ tự>.wav|ogg|mp3

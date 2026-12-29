@@ -7,6 +7,7 @@ const V = preload("res://scripts/view/view3d.gd")
 const Aid = preload("res://scripts/view/aid_towers3d.gd")
 const Houses = preload("res://scripts/view/houses3d.gd")
 const Field = preload("res://scripts/view/field_towers3d.gd")
+const Craft = preload("res://scripts/view/craft_towers3d.gd")
 
 const GOLD := Color("#f0c04a")
 const WOOD := Color("#96622f")
@@ -127,6 +128,27 @@ static func build(kind: String, look: int) -> Node3D:
 			var line := _mesh(root, "tw_line", func(k): k.rod(Vector3.ZERO, Vector3(0, 1, 0), 0.007, 0.007, Color("#efe6cc"), 4))
 			parts["line"] = line
 			string(line, Vector3(0.0, Field.DECK[look] + 0.62, 0.12), sail.position)
+		"wheel":
+			var wheel := _mesh(root, "tw_wheelrim_%d" % look, func(k): Craft.wheel_body(k, look))
+			wheel.position = Vector3(0, Craft.AXLE[look], Craft.WHEEL_Z)
+			parts["wheel"] = wheel
+			if look != 3:
+				var spout := _mesh(root, "tw_spout_%d" % look, func(k): Craft.spout(k, look))
+				spout.position = Craft.SPOUT[look]
+				parts["spout"] = spout
+		"mirror":
+			var turn := _mesh(root, "tw_yoke_%d" % look, func(k): Craft.yoke(k, look))
+			parts["turn"] = turn
+			var disc := _mesh(turn, "tw_disc_%d" % look, func(k): Craft.disc(k, look))
+			disc.position = Vector3(0, Craft.DISC_Y[look], -0.02)
+			disc.rotation.x = 0.12
+			parts["discs"] = [disc]
+			if look == 4:
+				for s in [-1.0, 1.0]:
+					var small := _mesh(root, "tw_disc_small", Craft.small_disc)
+					small.position = Vector3(s * 0.62, Craft.DISC_Y[look] - 0.16, -0.20)
+					small.rotation = Vector3(0.10, s * 0.25, 0)
+					parts["discs"].append(small)
 	root.set_meta("parts", parts)
 	return root
 
@@ -204,6 +226,10 @@ static func _static(k: Kit, kind: String, look: int) -> void:
 			Field.spike_static(k, look)
 		"kite":
 			Field.kite_static(k, look)
+		"wheel":
+			Craft.wheel_static(k, look)
+		"mirror":
+			Craft.mirror_static(k, look)
 		_:
 			_artillery(k, look)
 	k.shade_ground(0.30, 0.32)

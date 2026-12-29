@@ -29,10 +29,12 @@ var art_n := 0
 ## Trống Giục: còn mấy giây, thúc thêm bao nhiêu phần.
 var rush_t := 0.0
 var rush_k := 0.0
-## > 0: đang không hoạt động được. frozen_by: "ice" bị đóng băng, "ash" bị tro nóng phủ. thaw_t: chưa bị lại được.
+## > 0: đang không hoạt động được. frozen_by: "ice" bị đóng băng, "ash" bị tro nóng phủ, "root" bị rễ trói. thaw_t: chưa bị lại được.
 var frozen_t := 0.0
 var frozen_full := 1.0
 var frozen_by := ""
+## Gương Đồng: các tia đang bám, [{"e": con quái, "t": đã bám mấy giây}].
+var beams: Array = []
 var thaw_t := 0.0
 ## Thoát ra rồi thì ít nhất từng này giây sau mới bị lại.
 const THAW := 7.0
@@ -60,7 +62,7 @@ func roll() -> float:
 	return randi_range(d[0], d[1]) * (1.0 + game.might_at(position))
 
 
-## Độc mất máu mỗi giây.
+## Độc (hoặc tia gương lúc mới bám) làm mất bao nhiêu máu mỗi giây.
 func venom() -> float:
 	return stat("dps") * (1.0 + game.might_at(position))
 
@@ -81,6 +83,8 @@ func pace() -> float:
 
 ## Sát thương để ghi lên bảng.
 func shown_dmg() -> Array:
+	if kind == "mirror":   # mất máu mỗi giây: tia mới bám và tia mạnh hết cỡ
+		return [roundi(venom()), roundi(venom() * stat("ramp"))]
 	return stat("dmg")
 
 
@@ -94,7 +98,12 @@ func title() -> String:
 
 
 func range_r() -> float:
-	return stat("range")
+	return stat("range") * game.sight()
+
+
+## Tia đã bám `sec` giây thì mạnh gấp mấy lần lúc đầu. Đang Dồn Nắng thì mạnh hết cỡ ngay.
+func warmth(sec: float) -> float:
+	return lerpf(1.0, stat("ramp"), 1.0 if rush_t > 0.0 else clampf(sec / Data.WARM, 0.0, 1.0))
 
 
 func next_aim() -> int:
@@ -112,6 +121,8 @@ func _before(a, b) -> bool:
 		return _sick(b)
 	if kind == "kite" and a.flying != b.flying:
 		return a.flying
+	if kind == "mirror" and a.boss != b.boss:   # tia bám lâu mới đáng, nên trùm trước
+		return a.boss
 	match AIMS[aim][0]:
 		"strong":
 			if a.hp != b.hp:
@@ -148,6 +159,17 @@ func targets(n: int) -> Array:
 	return out.slice(0, n)
 
 
+## Gương: con đang bị chiếu còn trong tầm thì giữ nguyên, thiếu tia nào mới tìm con khác.
+func _hold(n: int) -> Array:
+	var r2 := range_r() * range_r()
+	beams = beams.filter(func(q): return game.alive(q.e) and not q.e.under and position.distance_squared_to(q.e.position) <= r2)
+	if beams.size() < n:
+		for e in targets(n * 2):
+			if beams.size() < n and not beams.any(func(q): return q.e == e):
+				beams.append({"e": e, "t": 0.0})
+	return beams.map(func(q): return q.e)
+
+
 ## Một ụ chông ném tới chỗ `to`, bay sau `wait` giây nữa.
 func caltrop(to: Vector2, wait := 0.0) -> Dictionary:
 	return {"k": "spikes", "s": position, "to": to, "t": -wait, "T": 0.6, "arc": 1.5, "by": self,
@@ -166,6 +188,7 @@ func freeze(sec: float, by: String) -> bool:
 	frozen_t = sec
 	frozen_full = sec
 	frozen_by = by
+	beams.clear()
 	thaw_t = sec + THAW
 	return true
 
@@ -182,7 +205,7 @@ func update(dt: float) -> void:
 	cd -= dt
 	if cd > 0.0:
 		return
-	var tg := targets(int(stat("shots", 1)) if kind != "drum" else 999)
+	var tg := targets(int(stat("shots", 1)) if kind != "drum" else 999) if kind != "mirror" else _hold(int(stat("shots", 1)))
 	if tg.is_empty():
 		cd = 0.06
 		return
