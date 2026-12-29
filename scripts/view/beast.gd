@@ -3,7 +3,7 @@ extends RefCounted
 
 const KINDS := {
 	"wolf": {"scale": 0.92, "fur": Color("#6f7687"), "mane": Color("#454a5c"), "eye": Color(1.0, 0.75, 0.2, 0.1)},
-	"wolfking": {"scale": 1.95, "fur": Color("#4c3f52"), "mane": Color("#8f2430"), "eye": Color(1.0, 0.25, 0.15, 0.1)},
+	"wolfking": {"scale": 2.15, "fur": Color("#3a3142"), "mane": Color("#8f1f28"), "eye": Color(1.0, 0.30, 0.08, 0.05), "king": true},
 	"serpent": {"scale": 1.55, "fur": Color("#3f7f70"), "mane": Color("#d9a53c"), "eye": Color(1.0, 0.7, 0.15, 0.0)},
 	"bat": {"scale": 0.95, "fur": Color("#8b6fc0"), "mane": Color("#d873a8"), "eye": Color(1.0, 0.35, 0.2, 0.0)},
 	"wisp": {"scale": 0.95},

@@ -46,6 +46,14 @@ const READY := 3.0
 const GRAVE := {"hp": 160.0, "gold": 25, "wait": 6.0, "pay": 2}
 
 ## "menu" | "levels" | "heroes" | "play"
+## Trùm gục: chậm còn chừng này trong SLOW_HIT giây thật đầu và quanh lúc thân nện xuống đất (IMPACT giây trong trận), ở giữa đổ gần như bình thường.
+const SLOW := 0.32
+const SLOW_HIT := 0.55
+const IMPACT := 0.34
+const SLOW_MAX := 3.4
+## Thứ rơi xuống nào cũng để lại hố, to bằng mấy phần hố thiên thạch.
+const PITS := {"lava": 0.62, "ball": 0.42, "slab": 0.66}
+
 var screen := "menu"
 var loading := true
 var level := -1
@@ -115,6 +123,11 @@ var stats = Stats.new()
 var toast
 var _feat_t := 0.0
 var shake := 0.0
+## Cảnh trùm gục: còn quay chậm bao nhiêu giây trong trận, đã quay bao nhiêu giây thật, và thời gian đang trôi nhanh cỡ nào (1 = thường).
+var _drama := 0.0
+var _drama_t := 0.0
+var _slow := 1.0
+var _buzz_at := 0
 ## Thông báo lớn giữa màn hình: {"text", "life"}
 var notice := {}
 ## Tên trùm vừa vào sân: {"text", "life", "T", "big"}
@@ -585,6 +598,9 @@ func new_game() -> void:
 	shake = 0.0
 	notice = {}
 	banner = {}
+	_drama = 0.0
+	_slow = 1.0
+	view.gaze = Vector2.INF
 	erupt_t = map.erupt.every * 0.6 if map.has("erupt") else 0.0
 	graves = map.graves.at.map(_dig) if map.has("graves") else []
 	view.flood = false
@@ -898,6 +914,7 @@ func _boss_enters(e) -> void:
 	if big:
 		sfx.play("horn", 0.5, 0.0)
 		shake = maxf(shake, 10.0)
+		buzz(160, 0.6)
 
 
 func on_enemy_killed(e) -> void:
@@ -923,9 +940,45 @@ func on_enemy_killed(e) -> void:
 			shake = jolt)
 
 
+## Trùm bắt đầu đổ (stage.gd gọi): quay chậm tới lúc thân chạm đất, máy quay dí lại. thud: mấy giây trong trận nữa thì chạm đất.
+func boss_falls(at: Vector2, thud: float) -> void:
+	if _drama > 0.0:
+		return
+	_drama = minf(thud, 2.4) + IMPACT * 0.75
+	_drama_t = 0.0
+	if save.shake and not view.keep_still:   # nền chụp sẵn đứng yên thì dí lại là phải vẽ lại cả cảnh
+		view.gaze = at
+
+
+## Thời gian trôi nhanh cỡ nào trong khung hình này.
+func _crawl(delta: float) -> float:
+	if paused or screen != "play":
+		return _slow
+	if _drama > 0.0:
+		_drama -= minf(delta, 0.05) * _slow
+		_drama_t += delta
+		_slow = move_toward(_slow, SLOW if _drama_t < SLOW_HIT or _drama < IMPACT else 0.9, delta * 7.0)
+		if _drama <= 0.0 or _drama_t > SLOW_MAX:
+			_drama = 0.0
+			view.gaze = Vector2.INF
+	else:
+		_slow = move_toward(_slow, 1.0, delta * 2.2)
+	return _slow
+
+
+## Rung máy điện thoại. hard: 0–1. Hai cái sát nhau quá thì bỏ cái sau, kẻo thành rè rè.
+func buzz(ms: int, hard: float) -> void:
+	var now := Time.get_ticks_msec()
+	if not phone or not save.buzz or now - _buzz_at < 90:
+		return
+	_buzz_at = now + ms
+	Input.vibrate_handheld(ms, hard)
+
+
 func on_enemy_escaped(e) -> void:
 	lives = maxi(0, lives - e.life)
 	shake = 4.0
+	buzz(70, 0.8)
 	fx.text(e.path.pos_at(e.path.total - 90.0), Lang.t("-%d mạng") % e.life, Color("#ff7a6a"), 1.4)
 	sfx.play("bell", 0.4, 0.02)
 	if lives <= 0 and not over:
@@ -1335,6 +1388,9 @@ func explode(p: Vector2, q: Dictionary) -> void:
 	fx.explosion(p, R * (0.8 if sky else 1.0), hot)
 	if sky:
 		view.scars.hit(p, 1.0 if p == q.hub else 0.74)
+		buzz(45 if p != q.hub else 90, 0.7)
+	elif PITS.has(q.k):
+		view.scars.hit(p, PITS[q.k], false)
 	sfx.play("meteor_boom" if q.k == "meteor" or q.k == "lava" else "boom", 0.08 if q.k == "meteor" else 0.12)
 	shake = maxf(shake, {"meteor": 7.0, "lava": 6.0, "ball": 4.5, "slab": 5.5}.get(q.k, 2.5))
 
@@ -1469,15 +1525,16 @@ func _process(delta: float) -> void:
 		_hover_key = key
 		if key != null:
 			sfx.play("hover", 0.03, 0.0, -4.0)
-	var dt := minf(delta, 0.05)
+	var dt := minf(delta, 0.05) * _crawl(delta)
 	var sim := 0.0
 	if screen == "play" and not paused and _ready_t > 0.0:
 		_ready_t -= delta
 		notice = {"text": Lang.t("Đánh tiếp sau %d giây") % ceili(_ready_t), "life": 1.0} if _ready_t > 0.0 else {}
 	elif screen == "play" and not paused and not over and not win:
-		for i in speed:
+		var n := speed if _slow >= 1.0 else 1
+		for i in n:
 			step(dt)
-		sim = dt * speed
+		sim = dt * n
 	elif screen != "play" or over or win:
 		fx.update(dt)
 		sim = dt
@@ -1492,7 +1549,7 @@ func _process(delta: float) -> void:
 		toast.push(Feats.sweep(save))
 	if (over or win) and screen == "play":
 		var before := _end_t
-		_end_t += delta
+		_end_t += delta * _slow
 		if before < 1.3 and _end_t >= 1.3:
 			menus.show_end(win, stars())
 

@@ -106,7 +106,7 @@ func build() -> void:
 			a._born = 1.0
 			var face := -0.5 if Actor.Cast.base(k) == "hero" else 0.45   # đại đao dài, quay sang trái cho mũi đao lọt trong ô
 			a.yaw = face
-			a.scl = {"wolf": 2.6, "wolfking": 2.6, "bat": 2.15, "chief": 1.06, "ogre": 0.95, "king": 0.88, "golem": 0.92, "serpent": 1.15, "yeti": 0.92, "yetling": 0.78, "warder": 0.92, "digger": 1.1, "witch": 0.94, "wisp": 1.9, "bull": 0.94, "treant": 0.82, "hero": 0.9, "hero_van": 0.94, "hero_hac": 0.98}.get(Actor.Cast.base(k), 1.05)
+			a.scl = {"wolf": 2.6, "wolfking": 2.45, "bat": 2.15, "chief": 0.94, "ogre": 0.95, "king": 0.82, "golem": 0.92, "serpent": 1.3, "yeti": 0.92, "yetling": 0.78, "warder": 0.92, "digger": 1.1, "witch": 0.94, "wisp": 1.9, "bull": 0.94, "treant": 0.82, "hero": 0.9, "hero_van": 0.94, "hero_hac": 0.98}.get(Actor.Cast.base(k), 1.05)
 			a.tick(0.02, at - up * (0.1 if k == "bat" else (1.08 if k == "witch" else 1.22)), 0.0, face)
 	await RenderingServer.frame_post_draw
 	var home := cam.position

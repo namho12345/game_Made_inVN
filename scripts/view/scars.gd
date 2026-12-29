@@ -9,6 +9,9 @@ const PIT := 21.0
 const CHAR := 38.0
 const FELL := 76.0
 const MAX_PITS := 16
+## Hố của đạn đá, đá núi lửa: cùng lúc tối đa chừng này cái, coi như đã nguội sẵn chừng này giây.
+const MAX_QUICK := 7
+const QUICK := 3.5
 ## Hố nguội sau chừng này giây, bắt đầu lành, lành xong; cỏ mọc lại lúc giữa chừng.
 const COOL := 9.0
 const HEAL := 17.0
@@ -90,14 +93,22 @@ func clear() -> void:
 
 
 ## Một tảng rơi xuống p. big: 1 là tảng chính.
-func hit(p: Vector2, big: float) -> void:
+## wild = false: đạn đá, đá núi lửa. Hố nhỏ, mau lành, không đụng tới cây cỏ, nên bắn liên tục cũng không nặng máy.
+func hit(p: Vector2, big: float, wild := true) -> void:
 	if _mm == null or view._water_near(p) < 6.0:
 		return
 	var r := PIT * big
 	var flat: bool = view._slot_near(p) < 36.0 or view.map.bridges.any(func(b): return absf(p.x - b.x) < 60.0 and absf(p.y - b.y) < 50.0)   # chỗ lát đá, ván cầu thì chỉ cháy xém
+	if not wild:   # rơi chồng lên hố còn mới thì thôi
+		if flat or _pits.any(func(q): return q.t < HEAL and q.p.distance_to(p) < q.r * 0.8):
+			return
+		while _pits.reduce(func(n, q): return n + int(q.quick), 0) >= MAX_QUICK:
+			_pits.remove_at(_pits.find_custom(func(q): return q.quick))
 	if _pits.size() >= MAX_PITS:
-		_pits.pop_front()
-	_pits.append({"p": p, "r": r, "t": 0.0, "seed": _rng.randf(), "deep": 0.0 if flat else 1.0, "yaw": _rng.randf() * TAU})
+		_pits.remove_at(maxi(0, _pits.find_custom(func(q): return q.quick)))
+	_pits.append({"quick": not wild, "p": p, "r": r, "t": 0.0 if wild else QUICK, "seed": _rng.randf(), "deep": 0.0 if flat else 1.0, "yaw": _rng.randf() * TAU})
+	if not wild:
+		return
 	var gone := false
 	for plot in view.plots:
 		var at: PackedVector2Array = plot.at
@@ -188,8 +199,7 @@ func follow(fx, dt: float) -> void:
 
 
 func _tick_pits(fx, dt: float) -> void:
-	while not _pits.is_empty() and _pits[0].t >= HEALED:
-		_pits.pop_front()
+	_pits = _pits.filter(func(q): return q.t < HEALED)
 	_mm.visible_instance_count = _pits.size()
 	_clods.visible_instance_count = _pits.size()
 	for i in _pits.size():

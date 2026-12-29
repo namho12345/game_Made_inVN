@@ -14,7 +14,7 @@ const Woodcut = preload("res://scripts/woodcut.gd")
 const Data = preload("res://scripts/data.gd")
 
 ## Con nào quá to hoặc quá nhỏ so với khung thì chỉnh lại, và nhấc lên cho vừa giữa khung.
-const SIZES := {"wolf": 2.2, "wolfking": 2.3, "bat": 2.1, "chief": 1.0, "ogre": 0.92, "king": 0.92, "golem": 0.86, "serpent": 1.0, "yeti": 0.88, "yetling": 0.8, "warder": 0.9, "witch": 0.84, "wisp": 1.7, "bull": 0.86, "treant": 0.8}
+const SIZES := {"wolf": 2.2, "wolfking": 2.2, "bat": 2.1, "chief": 0.88, "ogre": 0.92, "king": 0.85, "golem": 0.88, "serpent": 1.12, "yeti": 0.88, "yetling": 0.8, "warder": 0.9, "witch": 0.84, "wisp": 1.7, "bull": 0.86, "treant": 0.8}
 const LIFT := {"bat": 0.62, "serpent": 0.3, "wolf": 0.15, "wolfking": 0.12, "wisp": 0.1}
 const AID := {"drum": 1.25, "poison": 1.25, "artillery": 1.15, "wheel": 1.0, "mirror": 1.1}
 

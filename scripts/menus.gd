@@ -1690,8 +1690,11 @@ func _settings() -> void:
 			speed.add_child(b)
 		items.append(speed)
 	for q in [[Lang.t("Rung màn hình"), sv.shake, func(on: bool): sv.shake = on],
+			[Lang.t("Rung máy"), sv.buzz, _set_buzz],
 			[Lang.t("Toàn màn hình (F11)"), sv.full, func(on: bool): game.set_full(on)],
 			[Lang.t("Hướng dẫn ở màn 1"), not sv.taught, func(on: bool): sv.taught = not on]]:
+		if not game.phone and q[0] == Lang.t("Rung máy"):
+			continue
 		if game.phone and q[0] == Lang.t("Toàn màn hình (F11)"):   # điện thoại lúc nào cũng toàn màn hình
 			continue
 		var c := CheckButton.new()
@@ -1704,6 +1707,12 @@ func _settings() -> void:
 	items.append(_button(Lang.t("Xong"), _leave_settings, "red"))
 	_panel(items, 450.0, 8, Lang.t("Cài đặt"))
 	_focus(first)
+
+
+## Bật lên thì rung thử một cái cho biết.
+func _set_buzz(on: bool) -> void:
+	game.save.buzz = on
+	game.buzz(60, 0.7)
 
 
 ## Tên mức đồ hoạ đang chọn. Để Tự động thì kèm mức máy đang tự lấy.

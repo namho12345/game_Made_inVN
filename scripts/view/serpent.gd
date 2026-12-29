@@ -602,6 +602,8 @@ static func _mesh(q: Dictionary, at: Array) -> ArrayMesh:
 	var gold: Color = q.mane
 	var pale := Color("#cfc48f")
 	var dark := skin.darkened(0.30)
+	var red := Color("#c8321e")
+	var horn := Color("#efe2bd")
 	var h := Hide.new()
 	var k := Kit.new(5)
 	# da: đi từ chót đuôi tới gáy, giữa hai khớp có một vòng của riêng đốt, ngay khớp thì chia đôi
@@ -645,15 +647,37 @@ static func _mesh(q: Dictionary, at: Array) -> ArrayMesh:
 		for z in 2:
 			var c := o.lerp(o1, 0.25 + z * 0.5)
 			var r := lerpf(spine[i][1], spine[i + 1][1], 0.25 + z * 0.5)
-			var l := r * (0.75 if z == 0 else 1.05)
+			var l := r * (0.95 if z == 0 else 1.35)
 			var root := c + u * r * 0.90
-			k.tri(root - d * 0.050, root + d * 0.050, root + u * l - d * 0.085, gold if z == 1 else gold.darkened(0.18), c + Vector3(0.4, 0, 0))
+			# vây hình lưỡi lửa: gốc đỏ, ngọn vàng
+			var mid := root + u * l * 0.55 - d * 0.045
+			k.tri(root - d * 0.055, root + d * 0.050, mid, red, c + Vector3(0.4, 0, 0))
+			k.tri(root - d * 0.055, mid, root + u * l * 0.52 - d * 0.090, red.lightened(0.10), c + Vector3(0.4, 0, 0))
+			k.tri(mid, root + u * l * 0.52 - d * 0.090, root + u * l - d * 0.125, gold, c + Vector3(0.4, 0, 0))
+			# vảy xếp lớp hai bên lưng, mỗi vảy vểnh một chút, mép sáng
+			for y in 4:
+				for s in ([-1.0, 1.0] if y > 0 or z == 0 else [1.0]):
+					var a: float = s * (0.24 + y * 0.44 + 0.22 * z)
+					var out: Vector3 = (Vector3.RIGHT * sin(a) + u * cos(a)).normalized()
+					var side := d.cross(out).normalized() * r * 0.215
+					var at0: Vector3 = c + out * r * 1.012
+					var tint: Color = k.jit(skin.lightened(0.10 - 0.05 * y) if (i + z) % 3 else dark.lightened(0.04), 0.08)
+					var tip := at0 - d * 0.060 + out * 0.012
+					var rise := at0 + out * 0.017
+					k.tri(at0 + d * 0.030 - side * 0.7, at0 - side, rise, tint, c)
+					k.tri(at0 + d * 0.030 + side * 0.7, at0 + side, rise, tint, c)
+					k.tri(at0 + d * 0.030 - side * 0.7, at0 + d * 0.030 + side * 0.7, rise, tint, c)
+					k.tri(at0 - side, tip, rise, tint.lightened(0.16), c)
+					k.tri(at0 + side, tip, rise, tint.lightened(0.16), c)
 	# chót đuôi xoè như vây cá
 	k.bone = TAIL + TAILS - 1
 	var e: Vector3 = at[TAIL + TAILS - 1]
 	for s in [-1.0, 1.0]:
-		k.tri(e + Vector3(0, 0, -0.03), e + Vector3(s * 0.17, 0.02, -0.27), e + Vector3(0, 0.0, -0.18), gold, Vector3(0, -1, 0))
-		k.tri(e + Vector3(0, 0, -0.06), e + Vector3(s * 0.08, 0.02, -0.33), e + Vector3(0, 0.0, -0.20), gold.darkened(0.15), Vector3(0, -1, 0))
+		for i in 4:   # chót đuôi là một chùm lửa
+			var x: float = s * (0.04 + i * 0.065)
+			var l := 0.40 - i * 0.065
+			k.tri(e + Vector3(x * 0.3 - s * 0.02, 0.01, -0.02), e + Vector3(x * 0.3 + s * 0.045, 0.01, -0.04), e + Vector3(x, 0.03 + 0.015 * i, -l * 0.62), red, Vector3(0, -1, 0))
+			k.tri(e + Vector3(x * 0.3 + s * 0.045, 0.01, -0.04), e + Vector3(x, 0.03 + 0.015 * i, -l * 0.62), e + Vector3(x * 1.25 + s * 0.03, 0.05, -l), gold if i % 2 else gold.lightened(0.12), Vector3(0, -1, 0))
 	# đầu: sọ liền ra mõm
 	var o := Vector3(0, 0.96, 0.40)
 	var mark := func(up: float, t: float) -> Color:
@@ -669,14 +693,38 @@ static func _mesh(q: Dictionary, at: Array) -> ArrayMesh:
 			return Color("#b8404a") if up > 0.5 else pale)
 	k.bone = HEAD
 	k.ball(o + Vector3(0, 0.080, 0.335), Vector3(0.066, 0.038, 0.040), skin.darkened(0.2), 8)
+	# mào lửa trên mũi, cuộn ngược lên trán
+	for i in 5:
+		var l := [0.10, 0.165, 0.21, 0.17, 0.12][i] as float
+		var p0 := o + Vector3(0, 0.095 + i * 0.012, 0.345 - i * 0.050)
+		k.tube([p0, p0 + Vector3(0, l * 0.60, -l * 0.10), p0 + Vector3(0, l, -l * 0.60)], 0.026, 0.002, red if i % 2 else gold, 6)
+	for s in [-1.0, 1.0]:   # ngọc mang ở cổ họng
+		k.ball(o + Vector3(s * 0.150, 0.020, 0.020), Vector3(0.022, 0.030, 0.030), Color(0.40, 1.0, 0.80, 0.15), 7)
 	for s in [-1.0, 1.0]:
 		k.bone = HEAD
-		k.ball(o + Vector3(s * 0.112, 0.112, 0.125), Vector3(0.042, 0.038, 0.034), q.eye, 8)
-		k.rod(o + Vector3(s * 0.05, 0.165, 0.10), o + Vector3(s * 0.155, 0.150, 0.10), 0.026, 0.012, dark, 6)   # gờ mày
-		k.tube([o + Vector3(s * 0.09, 0.15, -0.04), o + Vector3(s * 0.17, 0.30, -0.14), o + Vector3(s * 0.16, 0.42, -0.30)], 0.040, 0.006, Color("#efe2bd"), 6)
-		k.rod(o + Vector3(s * 0.155, 0.27, -0.12), o + Vector3(s * 0.215, 0.36, -0.10), 0.020, 0.0, Color("#efe2bd"), 5)
-		for i in 3:
-			k.tri(o + Vector3(s * 0.12, 0.10 - i * 0.07, -0.02), o + Vector3(s * 0.12, 0.02 - i * 0.07, 0.0), o + Vector3(s * 0.33, 0.12 - i * 0.10, -0.18), gold.darkened(0.1 * i), o + Vector3(0, 0, 0.5))
+		k.ball(o + Vector3(s * 0.112, 0.112, 0.120), Vector3(0.054, 0.046, 0.040), dark.darkened(0.45), 9)
+		k.ball(o + Vector3(s * 0.120, 0.116, 0.132), Vector3(0.042, 0.036, 0.034), q.eye, 9)
+		k.ball(o + Vector3(s * 0.140, 0.120, 0.156), Vector3(0.008, 0.026, 0.010), Color("#17131a"), 6)
+		k.tube([o + Vector3(s * 0.035, 0.125, 0.205), o + Vector3(s * 0.105, 0.172, 0.140), o + Vector3(s * 0.180, 0.205, 0.040), o + Vector3(s * 0.235, 0.265, -0.030)], 0.030, 0.006, gold, 6)   # chân mày lửa
+		# sừng nai hai nhánh, gốc bịt đồng
+		var hn := [o + Vector3(s * 0.085, 0.14, -0.04), o + Vector3(s * 0.165, 0.29, -0.13), o + Vector3(s * 0.235, 0.41, -0.27), o + Vector3(s * 0.225, 0.52, -0.44)]
+		k.tube(hn, 0.044, 0.005, horn, 8)
+		k.tube([hn[1], o + Vector3(s * 0.255, 0.375, -0.09), o + Vector3(s * 0.290, 0.470, -0.10)], 0.026, 0.003, horn, 6)
+		k.tube([hn[2], o + Vector3(s * 0.315, 0.480, -0.27), o + Vector3(s * 0.345, 0.560, -0.31)], 0.021, 0.003, horn, 6)
+		k.rod(hn[0].lerp(hn[1], 0.22), hn[0].lerp(hn[1], 0.42), 0.047, 0.044, Color("#f0c04a"), 9)
+		# bờm lửa sau mang: hai hàng lưỡi đỏ vàng xuôi về sau
+		for r in 2:
+			for i in 6:
+				var a := 0.15 + i * 0.42
+				var c := o + Vector3(0, 0.035, -0.06 - r * 0.05)
+				var d := Vector3(s * sin(a), cos(a), 0)
+				var p0 := c + d * 0.115
+				var l := (0.25 if r == 0 else 0.33) * (1.0 - 0.07 * i)
+				k.tube([p0, p0 + d * l * 0.45 + Vector3(0, 0.01, -l * 0.35), p0 + d * l * 0.62 + Vector3(0, 0.05, -l * 0.95)], 0.036, 0.003, k.jit(gold if (i + r) % 2 else red, 0.08), 5)
+		for i in 3:   # râu cằm
+			k.bone = JAW
+			k.tube([o + Vector3(s * (0.015 + i * 0.022), -0.060, 0.245 - i * 0.055), o + Vector3(s * (0.025 + i * 0.026), -0.130, 0.225 - i * 0.055), o + Vector3(s * (0.020 + i * 0.022), -0.190 + i * 0.02, 0.170 - i * 0.055)], 0.017, 0.002, gold, 5)
+		k.bone = HEAD
 		for i in 3:
 			var z := 0.315 - i * 0.075
 			k.rod(o + Vector3(s * (0.062 + i * 0.012), 0.005, z), o + Vector3(s * (0.062 + i * 0.012), -0.070 + i * 0.016, z + 0.008), 0.014 - i * 0.002, 0.0, Color("#fbf6e6"), 5)

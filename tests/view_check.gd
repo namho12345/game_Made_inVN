@@ -66,7 +66,7 @@ func _run() -> void:
 		await _ready_level()
 		game.save.gfx = 3   # máy chạy test chậm thì Tự động sẽ đổi mức giữa chừng
 		game.use_gfx()
-		for part in ["_sharp", "_levels", "_meteor", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_aid", "_new_houses", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_resume", "_dice", "_soak"]:
+		for part in ["_sharp", "_levels", "_meteor", "_boss_down", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_aid", "_new_houses", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_resume", "_dice", "_soak"]:
 			var t0 := Time.get_ticks_msec()
 			var e0 := errors.n
 			await call(part)
@@ -236,6 +236,65 @@ func _meteor() -> void:
 				if not was[[q.mm, i]].is_equal_approx(q.mm.get_instance_transform(i)):
 					_check(false, "cây mọc lại sai chỗ")
 					break
+
+
+## Trùm gục: thời gian chậm lại, máy quay dí vào, rồi mọi thứ về đúng như cũ. Hố đạn đá không đụng tới cây.
+func _boss_down() -> void:
+	var S = game.view.scars
+	for q in [["chief", 1, 1.0], ["wolfking", 2, 1.0], ["king", 2, 1.4], ["serpent", 1, 1.0], ["golem", 1, 1.0], ["treant", 2, 1.0]]:
+		_board()
+		game.speed = q[1]
+		game.view.set_zoom(q[2])
+		await _frames(30)
+		var e = _foe(q[0], 260.0)
+		await _frames(20)
+		e.hurt(1e7, "true", 0.0, _blow(e.position, 0.0, true))
+		var slow := 1.0
+		var near := 0.0
+		var jolt := 0.0
+		var n := 0
+		while n < 420 and (n < 60 or game._slow < 1.0 or game.view.gazing()):
+			await _frames(1)
+			slow = minf(slow, game._slow)
+			near = maxf(near, game.view._zoom_now)
+			jolt = maxf(jolt, game.shake)
+			n += 1
+		_check(slow < 0.4 and near > 1.6 and jolt > 13.0, "%s gục mà không có cảnh: chậm %.2f, gần %.2f, rung %.1f" % [q[0], slow, near, jolt])
+		_check(n < 300, "%s: cảnh gục dài quá, %d khung" % [q[0], n])
+		await _frames(60)
+		_check(game._slow == 1.0 and game.view.gaze == Vector2.INF and absf(game.view._zoom_now - game.view.zoom) < 0.01 and is_equal_approx(game.view.zoom, q[2]), "%s gục xong máy quay không về chỗ cũ" % q[0])
+	game.speed = 1
+	# hai trùm chết cùng lúc, rồi bày ván mới giữa lúc đang quay chậm
+	_board()
+	var a = _foe("king", 200.0)
+	var b = _foe("golem", 320.0)
+	await _frames(20)
+	for e in [a, b]:
+		e.hurt(1e7, "true", 0.0, _blow(e.position, 0.0, true))
+	await _frames(20)
+	_check(game._slow < 1.0, "hai trùm gục mà không quay chậm")
+	game.new_game()
+	_check(game._slow == 1.0 and game._drama == 0.0 and game.view.gaze == Vector2.INF, "ván mới còn dính cảnh quay chậm")
+	# nền chụp sẵn đứng yên, hoặc tắt rung màn hình: không dí máy quay
+	for how in ["keep", "shake"]:
+		_board()
+		var keep: bool = game.view.keep_still
+		game.view.keep_still = how == "keep"
+		game.save.shake = how != "shake"
+		game.boss_falls(Vector2(480, 320), 0.5)
+		_check(game.view.gaze == Vector2.INF and game._drama > 0.0, "%s: máy quay vẫn dí" % how)
+		game.view.keep_still = keep
+		game.save.shake = true
+	_board()
+	var rev: int = game.view.rev
+	for i in 40:
+		S.hit(game.paths[0].pos_at(80.0 + i * 14.0), 0.5, false)
+	_check(S._pits.size() > 0 and S._pits.size() <= S.MAX_QUICK, "hố đạn đá: %d cái" % S._pits.size())
+	_check(S.logs.is_empty() and S._grass.is_empty() and game.view.rev == rev, "đạn đá làm đổ cây")
+	for i in 220:
+		S.follow(game.fx, 0.1)
+	_check(S._pits.is_empty(), "hố đạn đá không lành")
+	game.view.set_zoom(1.0)
 
 
 ## Hết máu nhưng lưỡi chưa chạm: đứng nguyên chỗ tới đúng lúc chạm rồi mới gục, sau đó dọn sạch.

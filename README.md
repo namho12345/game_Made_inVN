@@ -129,6 +129,7 @@ Trang **Quái** ghi chỉ số và cách khắc chế của những loại quái
 - **Trâu Điên** (từ màn 44) thấy quân chắn thì cào đất lấy đà rồi lao thẳng, húc văng ai đứng trên đường. Làm choáng lúc nó lấy đà thì đứt đà.
 - **Mộc Tinh** (màn trùm 50) tự hồi máu, gọi Quỷ Nhập Tràng, còn nửa máu thì cho rễ trồi lên trói ba trụ gần nhất.
 - Sáu trùm còn nửa máu thì đứng gầm rồi có thêm một kiểu đánh riêng. Chiêu nguy hiểm có vòng báo trước trên mặt đất.
+- Trùm gục thì trận đấu chậm lại chừng hai giây, máy quay dí lại gần tới lúc nó đổ xuống. Tắt **Rung màn hình** trong Cài đặt thì máy quay đứng yên. Trên điện thoại có thêm mục **Rung máy**.
 
 ## Màn có cơ chế riêng
 - **Màn đêm** (4, 6, 8, 12, 14, 16, 18, 20, 22, 24, 26, 29, 30, 32, 34, 37, 39, 42, 44, 45, 48, 50): dơi chỉ bay ra ban đêm, cứ vài đợt lại có một đàn. Ven đường có mồ hoang. Tới đợt có báo trước thì mồ mở, quái chui lên ngay giữa đường. Đạn đá bắn trúng làm mồ nứt dần, một lần Thiên Thạch là vỡ hẳn và được vàng. Bật Ánh sáng đẹp thì trụ, nhà, cổng thành, vụ nổ đều toả sáng xuống mặt đất.
@@ -169,7 +170,7 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/gfx.gd` | Các mức đồ hoạ và cách tự chọn mức hợp với máy |
 | `scripts/view/still.gd`, `shaders/still.gdshader` | Nền vẽ sẵn cho máy yếu: chụp cảnh tĩnh kèm độ sâu, mỗi khung hình chỉ vẽ lại thứ cử động |
 | `scripts/view/blobs.gd`, `shaders/blob.gdshader` | Bóng tròn mềm dưới chân quân, trụ, cây, nhà ở mức bóng Thấp |
-| `scripts/view/scars.gd`, `shaders/crater.gdshader` | Dấu vết mưa thiên thạch: miệng hố, cỏ cháy, cây cháy đen hoặc đổ, rồi mọc lại |
+| `scripts/view/scars.gd`, `shaders/crater.gdshader` | Dấu vết mưa thiên thạch: miệng hố, cỏ cháy, cây cháy đen hoặc đổ, rồi mọc lại. Đá núi lửa, Thần Công, Đá Tảng để lại hố nhỏ mau lành, không đụng tới cây |
 | `scripts/view/stage.gd` | Bám theo ván chơi để dựng nhân vật, tháp, đạn, vòng tầm bắn |
 | `scripts/view/actor.gd` | Chuyển động của người, và phần chung của mọi nhân vật |
 | `scripts/view/beast.gd`, `hide.gd` | Bảng cỡ và màu của bầy thú / dựng da liền quanh xương |
@@ -183,6 +184,7 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `shaders/leaf.gdshader`, `textures/leaves.png` | Tấm lá dùng chung cho cây cỏ, ảnh vẽ bằng `tools/make_leaves.py` |
 | `scripts/view/cast.gd` | Trang phục, vũ khí, màu của từng nhân vật |
 | `scripts/view/regalia.gd` | Giáp, mũ nón, vũ khí ba bậc của năm tướng |
+| `scripts/view/dread.gd` | Hình dáng bốn trùm đứng hai chân; Sói Tinh ở `wolf.gd`, Thuồng Luồng ở `serpent.gd` |
 | `shaders/sharpen.gdshader` | Lớp làm nét ảnh 3D, và chỉnh màu khi bật Ánh sáng đẹp |
 | `shaders/*_body.gdshaderinc`, `*_rich.gdshader` | Thân chung của đất, nước, lá, đồ vật / bản đẹp cho máy bàn. Sửa hình thì sửa ở thân, cả hai bản cùng đổi |
 | `shaders/crease.gdshader` | Bóng khe ở chân trụ, gốc cây, kẽ mái (chỉ máy bàn) |

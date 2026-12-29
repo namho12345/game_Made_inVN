@@ -933,6 +933,9 @@ msgstr "Language"
 msgid "Rung màn hình"
 msgstr "Screen shake"
 
+msgid "Rung máy"
+msgstr "Vibration"
+
 msgid "Đồ hoạ"
 msgstr "Graphics"
 

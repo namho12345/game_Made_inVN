@@ -28,6 +28,8 @@ const ROAD_EXTRA := 11.0
 ## Màn hình điện thoại dài hơn khung 3:2 nên thấy cả chỗ quái vào: vẽ đường kéo dài thêm chừng này, quái cũng hiện từ ngoài đó đi vào.
 const RUN := 330.0
 const DIST := 36.5
+## Trùm gục thì dí lại gần cỡ này.
+const GAZE_ZOOM := 1.7
 const WATER := -7.0
 const WATER_LOW := -10.5
 const WATER_HIGH := -1.7
@@ -113,6 +115,10 @@ var drift := false
 var _drift_t := 0.0
 var _drift_k := 0.0
 var _ground_mat: ShaderMaterial
+## Chỗ trùm vừa gục: máy quay tự dí lại gần, xong thì về đúng chỗ người chơi đang để. INF = không có.
+var gaze := Vector2.INF
+var _gaze_at := Vector2.ZERO
+var _gaze_k := 0.0
 var _zoom_now := 1.0
 var _pan_now := Vector2.ZERO
 var _headless := false
@@ -325,9 +331,16 @@ func to_logic(s: Vector2) -> Vector2:
 func _place_camera(k: float) -> void:
 	_drift_k = move_toward(_drift_k, 1.0 if drift else 0.0, k * 0.35)
 	var dk := smoothstep(0.0, 1.0, _drift_k)
-	_zoom_now = lerpf(_zoom_now, zoom + 0.5 * dk, k)
-	_pan_now = _pan_now.lerp(pan + Vector2(sin(_drift_t * 0.09) * 120.0, cos(_drift_t * 0.07) * 50.0) * dk, k)
-	if (keep_still or slow_sway) and not drift and absf(_zoom_now - zoom) < 0.002 and _pan_now.distance_to(pan) < 0.4 and dk == 0.0:
+	if gaze != Vector2.INF:
+		_gaze_at = gaze
+	_gaze_k = move_toward(_gaze_k, 0.0 if gaze == Vector2.INF else 1.0, k * 0.45)
+	var gk := smoothstep(0.0, 1.0, _gaze_k)
+	var z := lerpf(zoom, maxf(zoom, GAZE_ZOOM), gk)
+	var room := Vector2(480, 320) * (1.0 - 1.0 / z)
+	var p := pan.lerp((_gaze_at - CENTER).clamp(-room, room), gk)
+	_zoom_now = lerpf(_zoom_now, z + 0.5 * dk, k)
+	_pan_now = _pan_now.lerp(p + Vector2(sin(_drift_t * 0.09) * 120.0, cos(_drift_t * 0.07) * 50.0) * dk, k)
+	if (keep_still or slow_sway) and not drift and absf(_zoom_now - zoom) < 0.002 and _pan_now.distance_to(pan) < 0.4 and dk == 0.0 and gk == 0.0:
 		_zoom_now = zoom   # tới nơi thì đứng hẳn, để còn chụp ảnh nền
 		_pan_now = pan
 	var a := deg_to_rad(PITCH - (_zoom_now - 1.0) * 7.0)
@@ -344,7 +357,14 @@ func _place_camera(k: float) -> void:
 func settle() -> void:
 	drift = false
 	_drift_k = 0.0
+	gaze = Vector2.INF
+	_gaze_k = 0.0
 	_place_camera(1.0)
+
+
+## Có đang dí máy quay vào trùm không.
+func gazing() -> bool:
+	return _gaze_k > 0.0 or gaze != Vector2.INF
 
 
 func set_zoom(z: float, focus := Vector2.INF) -> void:
@@ -723,7 +743,7 @@ func set_lamps(list: Array, steady: Array) -> void:
 
 ## Đang kéo, phóng bản đồ, hoặc vừa đổi mức: lúc này máy vẽ nặng hơn bình thường, đừng lấy làm số đo.
 func unsettled() -> bool:
-	return (keep_still or slow_sway) and still != null and not still.on
+	return gazing() or ((keep_still or slow_sway) and still != null and not still.on)
 
 
 func _params(m: ShaderMaterial) -> void:

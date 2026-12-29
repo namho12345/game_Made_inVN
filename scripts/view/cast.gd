@@ -5,6 +5,7 @@ extends RefCounted
 
 const Kit = preload("res://scripts/view/mesh_kit.gd")
 const Regalia = preload("res://scripts/view/regalia.gd")
+const Dread = preload("res://scripts/view/dread.gd")
 
 const GOLD := Color("#f0c04a")
 const STEEL := Color("#c3ccd6")
@@ -41,7 +42,7 @@ const BARK := Color("#5e4731")
 const BARK_TOP := Color("#8a7448")
 const MOSS := Color("#6f8f3e")
 const SAP := Color(0.55, 1.0, 0.26, 0.20)
-const SAP_HOT := Color(0.86, 1.0, 0.50, 0.08)
+const SAP_HOT := Color(0.70, 1.0, 0.18, 0.08)
 
 ## Dáng người: bộ KayKit gốc đầu to bằng nửa thân, ở đây thu đầu, kéo dài chân tay và thân khi đúc.
 ## Mỗi xương: co giãn theo trục riêng (y = dọc xương). Chiều cao tổng giữ như cũ. Sửa thì phải đúc lại TẤT CẢ, kể cả rig.
@@ -137,16 +138,18 @@ const CAST := {
 		"dye": [["Arm", 0.5, 0.7, OGRE], ["Arm", -1, -1, OGRE], ["", 0.5, 0.7, Color("#4a3426")], ["", -1, -1, Color("#4b3d33")]], "gear": ["ogre_head", "belly", "club"]},
 	"chief": {"base": "Barbarian", "scale": 0.92, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Leg"],
 		"bulk": {"hips": Vector3(1.35, 1.0, 1.40), "spine": Vector3(1.50, 1.0, 1.60), "chest": Vector3(1.55, 1.0, 1.45), "upperarm": Vector3(1.0, 1.9, 1.9), "lowerarm": Vector3(1.0, 1.8, 1.8), "wrist": Vector3(1.0, 1.6, 1.6), "hand": Vector3(1.25, 1.5, 1.5), "upperleg": Vector3(1.45, 1.0, 1.5), "lowerleg": Vector3(1.50, 1.0, 1.45), "foot": Vector3(1.4, 1.0, 1.25), "toes": Vector3(1.4, 1.0, 1.15)},
-		"dye": [["Arm", 0.5, 0.7, OGRE_OLD], ["Arm", -1, -1, OGRE_OLD], ["", 0.5, 0.7, Color("#5a2420")], ["", -1, -1, Color("#3b3230")]], "gear": ["chief_head", "belly", "fur_mantle", "spike_pad:r", "spike_pad:l", "iron_club"]},
+		"dye": [["Arm", 0.0, 1.0, Dread.SKIN], ["Arm", -1, -1, Dread.SKIN], ["", 0.0, 1.0, Color("#4a2a20")], ["", -1, -1, Color("#3b2b25")]],
+		"gear": ["d_ogre_head", "d_ogre_chest", "d_ogre_belly", "d_ogre_skirt", "d_ogre_pad:r", "d_ogre_pad:l", "d_ogre_cuff:r", "d_ogre_cuff:l", "d_ogre_boot:r", "d_ogre_boot:l", "d_ogre_club"]},
 	"king": {"base": "Skeleton_Warrior", "scale": 0.92, "parts": ["Skeleton_Warrior_Arm", "Skeleton_Warrior_Body", "Skeleton_Warrior_Head", "Skeleton_Warrior_Jaw", "Skeleton_Warrior_Leg", "Skeleton_Warrior_Eyes", "Skeleton_Warrior_Cloak"],
 		"bulk": {"chest": Vector3(1.22, 1.0, 1.15), "spine": Vector3(1.10, 1.0, 1.10), "head": Vector3(1.18, 1.18, 1.18), "upperarm": Vector3(1.0, 1.25, 1.25), "lowerarm": Vector3(1.0, 1.2, 1.2), "lowerleg": Vector3(1.15, 1.0, 1.15)},
-		"dye": [["Eyes", 0.0, 1.0, Color("#ff3a6a")], ["", 0.9, 1.0, Color("#3d2166")], ["Cloak", 0.0, 1.0, Color("#3d2166")]], "gear": ["crown", "greatsword", "king_cape", "shoulder:r:#4a4658:#f0c04a", "shoulder:l:#4a4658:#f0c04a", "bracer:r:#4a4658:#f0c04a", "bracer:l:#4a4658:#f0c04a", "skirt:cape:#4a4658:#f0c04a", "apron:#3d2166:#f0c04a"]},
+		"dye": [["Eyes", 0.0, 1.0, Dread.SOUL_HOT], ["", 0.9, 1.0, Color("#34194f")], ["Cloak", 0.0, 1.0, Color("#34194f")]],
+		"gear": ["d_king_crown", "d_king_chest", "d_king_cape", "d_king_pad:r", "d_king_pad:l", "d_king_sword", "t_belly:#4b5168:3", "t_belt:#34194f:#f0c04a:3", "t_skirt:#34194f:#f0c04a:0.42:5:3", "t_tassets:#4b5168:#f0c04a:3", "t_cuff:r:#4b5168:#f0c04a:3", "t_cuff:l:#4b5168:#f0c04a:3", "t_greave:r:#4b5168:#f0c04a:3", "t_greave:l:#4b5168:#f0c04a:3"]},
 	"drowned": {"base": "Skeleton_Rogue", "scale": 0.47, "parts": ["Skeleton_Rogue"], "props": [["Skeleton_Axe", "handslot.r"]],
 		"dye": [["Eyes", 0.0, 1.0, Color("#7dffe0")], ["Axe", -1, -1, Color("#5f7a72")], ["", 0.88, 1.0, Color("#2f5f52")], ["", 0.056, 0.2, Color("#86bfa6")], ["", -1, -1, Color("#86bfa6")]], "gear": ["weeds"]},
 	"imp": {"base": "Skeleton_Minion", "scale": 0.43, "parts": ["Skeleton_Minion"],
 		"dye": [["Cloak", 0.0, 1.0, Color("#e0521a")], ["", -1, -1, Color("#40302e")], ["", 0.0, 0.3, Color("#40302e")]], "gear": ["flame_head", "ember_club"]},
 	"golem": {"base": "Barbarian", "scale": 1.0, "parts": [], "dye": [],
-		"gear": ["lava_head", "lava_chest", "lava_belly", "lava_hips", "lava_arm:r", "lava_arm:l", "lava_fore:r", "lava_fore:l", "lava_fist_r", "lava_fist_l", "lava_thigh:r", "lava_thigh:l", "lava_shin:r", "lava_shin:l", "lava_foot:r", "lava_foot:l"]},
+		"gear": ["d_fire_head", "d_fire_chest", "d_fire_belly", "d_fire_hips", "d_fire_arm:r", "d_fire_arm:l", "d_fire_fore:r", "d_fire_fore:l", "d_fire_fist:r", "d_fire_fist:l", "d_fire_thigh:r", "d_fire_thigh:l", "d_fire_shin:r", "d_fire_shin:l", "d_fire_foot:r", "d_fire_foot:l"]},
 	# quái núi tuyết: Tê Tê Tinh đào đất, Ma Tuyết đóng băng trụ, Quỷ Khiên Băng (và lúc khiên đã vỡ), Quỷ Hai Đầu tách đôi
 	"digger": {"base": "Barbarian", "scale": 0.60, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Leg"],
 		"bulk": {"hips": Vector3(1.20, 1.0, 1.25), "spine": Vector3(1.30, 1.0, 1.40), "chest": Vector3(1.25, 1.0, 1.30), "upperarm": Vector3(1.0, 1.45, 1.45), "lowerarm": Vector3(1.0, 1.55, 1.55), "hand": Vector3(1.2, 1.4, 1.4), "upperleg": Vector3(1.25, 1.0, 1.3), "lowerleg": Vector3(1.25, 1.0, 1.25)},
@@ -173,7 +176,7 @@ const CAST := {
 		"bulk": {"hips": Vector3(1.10, 1.0, 1.20), "spine": Vector3(1.30, 1.0, 1.35), "chest": Vector3(1.50, 1.0, 1.45), "upperarm": Vector3(1.0, 1.65, 1.65), "lowerarm": Vector3(1.0, 1.50, 1.50), "hand": Vector3(1.25, 1.45, 1.45), "upperleg": Vector3(1.30, 1.0, 1.35), "lowerleg": Vector3(1.20, 1.0, 1.20)},
 		"dye": [["Arm", 0.0, 1.0, HIDE], ["Arm", -1, -1, HIDE], ["", 0.5, 0.7, Color("#7a2f22")], ["", -1, -1, HIDE_DARK], ["", 0.0, 1.0, HIDE_DARK]], "gear": ["bull_head", "bull_mane", "bull_rope", "bull_hoof:r", "bull_hoof:l", "bracer:r:#6b4322:#b98a42", "bracer:l:#6b4322:#b98a42"]},
 	"treant": {"base": "Barbarian", "scale": 1.12, "parts": [], "dye": [],
-		"gear": ["wood_head", "wood_chest", "wood_belly", "wood_hips", "wood_arm:r", "wood_arm:l", "wood_fore:r", "wood_fore:l", "wood_fist:r", "wood_fist:l", "wood_thigh:r", "wood_thigh:l", "wood_shin:r", "wood_shin:l", "wood_foot:r", "wood_foot:l"]},
+		"gear": ["wood_head", "d_wood_face", "wood_chest", "d_wood_roots", "d_wood_band:r", "d_wood_band:l", "wood_belly", "wood_hips", "wood_arm:r", "wood_arm:l", "wood_fore:r", "wood_fore:l", "wood_fist:r", "wood_fist:l", "wood_thigh:r", "wood_thigh:l", "wood_shin:r", "wood_shin:l", "wood_foot:r", "wood_foot:l"]},
 }
 
 ## Tên động tác trong game → tên gốc của KayKit, có lặp hay không.
@@ -208,6 +211,8 @@ static func suit(spec: Dictionary, tier: int) -> Array:
 
 static func gear(k: Kit, name: String) -> String:
 	var own := Regalia.gear(k, name)
+	if own == "":
+		own = Dread.gear(k, name)
 	if own != "":
 		return own
 	# món dùng chung nhiều người ghi dạng "tên:...:màu chính:màu viền"
@@ -1061,19 +1066,15 @@ static func gear(k: Kit, name: String) -> String:
 			return "toes." + word[1]
 		"wood_head":
 			# gốc cây có mặt: trán vỏ sần, mắt nhựa cây, râu rêu, hai cành mọc như gạc
-			k.push(Vector3(0, -0.20, 0.13), Vector3(0.06, 0, 0), Vector3.ONE * 1.14)
+			k.push(Vector3(0, -0.20, 0.13), Vector3(-0.06, 0, 0), Vector3.ONE * 1.14)
 			k.ball(Vector3(0, 0.36, 0.05), Vector3(0.32, 0.12, 0.33), SAP, 10)
 			k.boulder(Vector3(0, 0.40, -0.04), Vector3(0.47, 0.56, 0.45), BARK, BARK_TOP, 9)
 			k.boulder(Vector3(0, 0.02, 0.07), Vector3(0.41, 0.29, 0.41), BARK.darkened(0.08), BARK, 9)
 			for i in 9:   # thớ vỏ dọc
 				var a := TAU * i / 9.0 + 0.2
 				k.tube([Vector3(sin(a) * 0.43, 0.02, cos(a) * 0.42), Vector3(sin(a) * 0.47, 0.48, cos(a) * 0.44), Vector3(sin(a) * 0.33, 0.92, cos(a) * 0.30)], 0.070, 0.035, k.jit(BARK.darkened(0.12), 0.12), 5)
-			k.tube([Vector3(0, 0.52, 0.42), Vector3(0.02, 0.44, 0.58), Vector3(-0.02, 0.36, 0.72)], 0.085, 0.040, BARK_TOP, 7)   # mũi là khúc cành gãy
+			k.tube([Vector3(0, 0.55, 0.42), Vector3(0.01, 0.48, 0.55), Vector3(-0.02, 0.41, 0.62)], 0.070, 0.036, BARK_TOP, 7)   # mũi là khúc cành gãy
 			for s in [-1.0, 1.0]:
-				k.push(Vector3(s * 0.19, 0.58, 0.425), Vector3(0, 0, s * 0.42))
-				k.box(Vector3.ZERO, Vector3(0.19, 0.085, 0.10), SAP_HOT, 0.02)
-				k.box(Vector3(0, 0.095, 0.03), Vector3(0.31, 0.10, 0.17), BARK.darkened(0.3), 0.03)
-				k.pop()
 				var w := [Vector3(s * 0.26, 0.82, -0.06), Vector3(s * 0.54, 1.08, -0.10), Vector3(s * 0.72, 1.40, -0.04), Vector3(s * 0.68, 1.74, 0.08)]
 				k.tube(w, 0.135, 0.030, BARK, 7)
 				for q in [[1, Vector3(s * 0.90, 1.16, 0.06)], [2, Vector3(s * 1.04, 1.52, -0.12)], [2, Vector3(s * 0.46, 1.62, 0.10)]]:

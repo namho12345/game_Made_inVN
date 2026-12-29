@@ -659,7 +659,60 @@ func _fall(r: Rec) -> void:
 		var at: Vector2 = r.last + Vector2(sin(yaw), cos(yaw)) * 12.0 * r.a.scl / 0.35
 		var big := 1.8 if r.major else 1.0
 		game.fx.after(r.a.thud, func(): game.fx.thump(at, big))
+	if r.boss:
+		var thud := maxf(r.a.thud, 0.25)
+		game.boss_falls(r.last, thud)
+		game.fx.after(thud, _crash.bind(r, r.last))
 	_dying.append(r)
+
+
+## Trùm đổ xuống: đất rung, sóng bụi lan ra, cây xung quanh oằn đi, mỗi trùm bung ra một thứ riêng.
+func _crash(r: Rec, at: Vector2) -> void:
+	var f = game.fx
+	var kind := ""
+	if is_instance_valid(r.a):   # bụi bung ở giữa thân đang nằm, không phải chỗ chân đứng lúc nãy
+		kind = r.a.key
+		var o: Vector3 = V.flat(at)
+		if r.a.beast == null:
+			o = r.a.head_at()
+		elif kind == "wolfking":
+			o = r.a.beast.sk.global_transform * r.a.beast.sk.get_bone_global_pose(2).origin
+		at = at.lerp(Vector2(o.x, o.z) / V.PX + V.CENTER, 0.55)
+	game.shake = maxf(game.shake, 16.0)
+	game.buzz(240, 1.0)
+	game.sfx.play("boom", 0.1, 0.0, -3.0)
+	f.blast_wave(at, 120.0)
+	f.ring(at, 105.0, Color("#eedcb0"), 0.55)
+	f.dust(at, 16, 46.0)
+	f.thump(at, 3.0)
+	match kind:
+		"golem":
+			f.explosion(at, 70.0, true)
+			game.view.scars.hit(at, 0.9, false)
+			_spill(at, 34, Color(1.0, 0.55, 0.12), Color(1.0, 0.85, 0.30), 2.4, 5.0)
+		"king":
+			_spill(at, 40, Color(0.66, 0.30, 1.0), Color(0.90, 0.60, 1.0), 2.0, -0.7)
+			f.ring(at, 80.0, Color("#b45aff"), 0.8)
+		"treant":
+			_spill(at, 26, Color("#5f8436"), Color("#86ad4a"), 2.6, 3.2)
+			_spill(at, 22, Color("#d8301f"), Color("#ff6a48"), 2.8, 2.6)
+		"serpent":
+			f.geyser(at)
+			f.splash(at, 60.0)
+			_spill(at, 14, Color("#d9a53c"), Color("#4f9a86"), 2.2, 4.5)
+		"wolfking":
+			_spill(at, 26, Color("#b02a2f"), Color("#ff6a3a"), 2.0, 1.2)
+		_:
+			f.burst(at, Color("#8a6a50"), 22, 150.0, 0.4)
+			_spill(at, 14, Color("#ffd84a"), Color("#fff0a8"), 2.4, 4.5)
+
+
+## Vụn sáng phụt lên quanh chỗ trùm ngã. pull < 0 thì bay luôn lên trời.
+func _spill(at: Vector2, n: int, a: Color, b: Color, up: float, pull: float) -> void:
+	var f = game.fx
+	for i in n:
+		var d := Vector2.from_angle(f.rng.randf() * TAU) * sqrt(f.rng.randf())
+		f._add("glow", game.view.at(at + d * 24.0, f.rng.randf_range(0.1, 1.0)), Vector3(d.x * 1.5, up * f.rng.randf_range(0.4, 1.0), d.y * 1.5), f.rng.randf_range(0.10, 0.22), f.rng.randf_range(0.7, 1.5), a if i % 2 else b, pull, -0.4)
 
 
 ## Hết trận: đợi con cuối cùng gục hẳn rồi mỗi người vào nhịp lệch nhau một chút.

@@ -35,6 +35,8 @@ var gfx_own := {}
 ## Điện thoại: 60 hình/giây thay vì 30, mượt hơn nhưng nóng máy.
 var fps := 30
 var shake := true
+## Rung máy điện thoại lúc thiên thạch rơi, trùm ra, trùm gục, quái lọt thành.
+var buzz := true
 var full := false
 ## "vi", "en", hoặc "" là theo ngôn ngữ máy.
 var lang := ""
@@ -138,6 +140,7 @@ func _init() -> void:
 	if not fps in [30, 60, 120]:
 		fps = 30
 	shake = bool(c.get_value("cai_dat", "rung_man_hinh", shake))
+	buzz = bool(c.get_value("cai_dat", "rung_may", buzz))
 	lang = str(c.get_value("cai_dat", "ngon_ngu", lang))
 	if not lang in ["vi", "en"]:
 		lang = ""
@@ -192,6 +195,7 @@ func store() -> void:
 	c.set_value("cai_dat", "do_hoa_rieng", gfx_own)
 	c.set_value("cai_dat", "so_hinh", fps)
 	c.set_value("cai_dat", "rung_man_hinh", shake)
+	c.set_value("cai_dat", "rung_may", buzz)
 	c.set_value("cai_dat", "toan_man_hinh", full)
 	c.set_value("cai_dat", "ngon_ngu", lang)
 	c.set_value("tien_trinh", "da_huong_dan", taught)

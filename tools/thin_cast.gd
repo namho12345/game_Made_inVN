@@ -31,7 +31,7 @@ func _thin(f: String, m: ArrayMesh) -> void:
 			ix.append(raw.decode_u16(i * 2) if w == 2 else raw.decode_u32(i * 4))
 		steps.append([q.edge_length, ix])
 	var keep := 1 if steps[1][1].size() > 3000 else 0   # con nào sẵn ít tam giác thì lấy mức 1/2
-	if f.begins_with("hero"):   # mỗi trận chỉ có hai tướng, ai cũng nhìn: giữ mức 1/2 cho còn mắt mũi, hoa văn
+	if f.begins_with("hero") or f.get_basename() in ["chief", "king", "golem", "treant"]:   # mỗi trận chỉ có hai tướng với một trùm, ai cũng nhìn: giữ mức 1/2 cho còn mắt mũi, hoa văn
 		keep = 0
 	var to := PackedInt32Array()
 	to.resize(n)

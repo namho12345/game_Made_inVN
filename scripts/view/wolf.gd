@@ -213,14 +213,15 @@ func _add(b: int, x: float, y: float, z: float) -> void:
 static func _mesh(q: Dictionary) -> ArrayMesh:
 	var fur: Color = q.fur
 	var mane: Color = q.mane
-	var pale := fur.lightened(0.34)
+	var king: bool = q.get("king", false)   # Sói Tinh: ngực nở, cổ bạnh, bờm dày, gai xương dọc sống lưng
+	var pale := fur.lightened(0.34 if not king else 0.20)
 	var dark := fur.darkened(0.22)
 	var h := Hide.new()
 	var k := Kit.new(5)
 	var coat := func(up: float, _t: float) -> Color:
 		return pale.lerp(fur, smoothstep(-0.75, -0.15, up)).lerp(mane, smoothstep(0.35, 0.95, up))
 	# thân liền một dải từ mông tới gáy: ngực sâu, bụng thót
-	h.loft([[Vector3(0, 0.60, -0.42), 0.035, 0.035, 0.04, {0: 1.0}],
+	h.loft(_beefy([[Vector3(0, 0.60, -0.42), 0.035, 0.035, 0.04, {0: 1.0}],
 		[Vector3(0, 0.592, -0.385), 0.075, 0.065, 0.085, {0: 1.0}],
 		[Vector3(0, 0.583, -0.31), 0.104, 0.090, 0.115, {0: 1.0}],
 		[Vector3(0, 0.582, -0.22), 0.106, 0.090, 0.098, {0: 0.75, 1: 0.25}],
@@ -232,19 +233,19 @@ static func _mesh(q: Dictionary) -> ArrayMesh:
 		[Vector3(0, 0.645, 0.275), 0.098, 0.104, 0.112, {2: 0.45, 3: 0.55}],
 		[Vector3(0, 0.700, 0.325), 0.082, 0.086, 0.090, {3: 1.0}],
 		[Vector3(0, 0.750, 0.368), 0.072, 0.070, 0.072, {3: 0.5, 4: 0.5}],
-		[Vector3(0, 0.780, 0.395), 0.055, 0.050, 0.050, {4: 1.0}]], 12, coat)
+		[Vector3(0, 0.780, 0.395), 0.055, 0.050, 0.050, {4: 1.0}]], king, [1.0, 1.15, 1.20, 1.18, 1.12, 1.18, 1.34, 1.46, 1.52, 1.50, 1.42, 1.25, 1.0]), 12, coat)
 	# sọ rồi thon ra mõm
-	h.loft([[Vector3(0, 0.780, 0.325), 0.030, 0.030, 0.030, {4: 1.0}],
+	h.loft(_beefy([[Vector3(0, 0.780, 0.325), 0.030, 0.030, 0.030, {4: 1.0}],
 		[Vector3(0, 0.786, 0.355), 0.078, 0.064, 0.066, {4: 1.0}],
 		[Vector3(0, 0.788, 0.405), 0.092, 0.074, 0.074, {4: 1.0}],
 		[Vector3(0, 0.782, 0.455), 0.080, 0.062, 0.056, {4: 1.0}],
 		[Vector3(0, 0.768, 0.495), 0.052, 0.040, 0.030, {4: 1.0}],
 		[Vector3(0, 0.762, 0.555), 0.040, 0.030, 0.022, {4: 1.0}],
 		[Vector3(0, 0.758, 0.610), 0.030, 0.024, 0.018, {4: 1.0}],
-		[Vector3(0, 0.757, 0.625), 0.016, 0.014, 0.010, {4: 1.0}]], 10, func(up: float, t: float) -> Color:
+		[Vector3(0, 0.757, 0.625), 0.016, 0.014, 0.010, {4: 1.0}]], king, [1.0, 1.22, 1.24, 1.18, 1.22, 1.22, 1.20, 1.0]), 10, func(up: float, t: float) -> Color:
 			return pale.lerp(fur, smoothstep(-0.4, 0.2, up)).lerp(mane, smoothstep(0.3, 0.9, up) * (1.0 - smoothstep(0.55, 0.9, t) * 0.5)))
-	h.loft([[Vector3(0, 0.735, 0.440), 0.044, 0.012, 0.022, {5: 1.0}], [Vector3(0, 0.732, 0.500), 0.036, 0.010, 0.018, {5: 1.0}],
-		[Vector3(0, 0.733, 0.560), 0.027, 0.008, 0.013, {5: 1.0}], [Vector3(0, 0.736, 0.598), 0.014, 0.005, 0.007, {5: 1.0}]], 8,
+	h.loft(_beefy([[Vector3(0, 0.735, 0.440), 0.044, 0.012, 0.022, {5: 1.0}], [Vector3(0, 0.732, 0.500), 0.036, 0.010, 0.018, {5: 1.0}],
+		[Vector3(0, 0.733, 0.560), 0.027, 0.008, 0.013, {5: 1.0}], [Vector3(0, 0.736, 0.598), 0.014, 0.005, 0.007, {5: 1.0}]], king, [1.3, 1.3, 1.3, 1.3]), 8,
 		func(up: float, _t: float) -> Color: return Color("#a8434c") if up > 0.5 else pale)
 	k.bone = 4
 	k.ball(Vector3(0, 0.768, 0.628), Vector3(0.021, 0.017, 0.016), Color("#17131a"), 7)
@@ -263,6 +264,8 @@ static func _mesh(q: Dictionary) -> ArrayMesh:
 				[root + Vector3(s * 0.036, -0.012, 0.0), root + Vector3(0, 0, -0.026)], [root + Vector3(-s * 0.034, 0.006, 0.0), root + Vector3(0, 0, -0.026)]]:
 			var front: bool = e[1].z > root.z
 			k.tri(e[0], e[1] if not front else root + Vector3(0, 0, 0.006), tip, mane.lerp(Color("#5a3f48"), 0.6) if front else mane, root + Vector3(0, 0.03, 0.05 if not front else -0.05))
+	if king:
+		_crown(k, q)
 	# bờm: từng chỏm lông xuôi về sau, bám đúng xương dưới nó
 	for i in 34:
 		var a := k.rnd(-1.15, 1.15)
@@ -288,30 +291,106 @@ static func _mesh(q: Dictionary) -> ArrayMesh:
 		var x := func(a: float, y: float, z: float) -> Vector3: return Vector3(s * a, y, z)
 		var f := 11 if s > 0.0 else 15
 		var limb := func(_u: float, t: float) -> Color: return fur.lerp(pale, smoothstep(0.35, 0.75, t)).lerp(dark, smoothstep(0.90, 1.0, t))
-		h.loft([[x.call(0.070, 0.640, 0.150), 0.030, 0.050, 0.050, {2: 0.8, f: 0.2}], [x.call(0.082, 0.575, 0.170), 0.046, 0.078, 0.074, {2: 0.4, f: 0.6}],
+		h.loft(_beefy([[x.call(0.070, 0.640, 0.150), 0.030, 0.050, 0.050, {2: 0.8, f: 0.2}], [x.call(0.082, 0.575, 0.170), 0.046, 0.078, 0.074, {2: 0.4, f: 0.6}],
 			[x.call(0.090, 0.500, 0.155), 0.045, 0.068, 0.062, {f: 1.0}], [x.call(0.095, 0.430, 0.115), 0.038, 0.052, 0.048, {f: 0.9, f + 1: 0.1}],
 			[x.call(0.095, 0.365, 0.082), 0.031, 0.040, 0.040, {f: 0.45, f + 1: 0.55}], [x.call(0.093, 0.290, 0.095), 0.026, 0.031, 0.030, {f + 1: 1.0}],
 			[x.call(0.091, 0.220, 0.112), 0.022, 0.025, 0.025, {f + 1: 0.9, f + 2: 0.1}], [x.call(0.090, 0.175, 0.124), 0.024, 0.027, 0.027, {f + 1: 0.5, f + 2: 0.5}],
 			[x.call(0.090, 0.115, 0.130), 0.019, 0.021, 0.021, {f + 2: 1.0}], [x.call(0.090, 0.055, 0.136), 0.023, 0.025, 0.025, {f + 2: 0.45, f + 3: 0.55}],
-			[x.call(0.090, 0.030, 0.140), 0.020, 0.022, 0.022, {f + 3: 1.0}]], 8, limb)
+			[x.call(0.090, 0.030, 0.140), 0.020, 0.022, 0.022, {f + 3: 1.0}]], king, [1.35, 1.40, 1.42, 1.38, 1.36, 1.36, 1.36, 1.30, 1.36, 1.36, 1.36]), 8, limb)
 		k.bone = f + 3
-		_paw(k, Vector3(s * 0.090, 0.0, 0.160), fur)
+		_paw(k, Vector3(s * 0.090, 0.0, 0.160), fur, king)
 		var g := 19 if s > 0.0 else 23
-		h.loft([[x.call(0.055, 0.635, -0.290), 0.035, 0.070, 0.065, {0: 0.9, g: 0.1}], [x.call(0.078, 0.570, -0.285), 0.052, 0.100, 0.086, {0: 0.45, g: 0.55}],
+		h.loft(_beefy([[x.call(0.055, 0.635, -0.290), 0.035, 0.070, 0.065, {0: 0.9, g: 0.1}], [x.call(0.078, 0.570, -0.285), 0.052, 0.100, 0.086, {0: 0.45, g: 0.55}],
 			[x.call(0.090, 0.490, -0.255), 0.051, 0.094, 0.074, {g: 1.0}], [x.call(0.096, 0.420, -0.215), 0.043, 0.068, 0.056, {g: 0.85, g + 1: 0.15}],
 			[x.call(0.096, 0.365, -0.195), 0.036, 0.050, 0.046, {g: 0.45, g + 1: 0.55}], [x.call(0.094, 0.310, -0.255), 0.029, 0.038, 0.036, {g + 1: 1.0}],
 			[x.call(0.092, 0.255, -0.325), 0.022, 0.026, 0.026, {g + 1: 0.9, g + 2: 0.1}], [x.call(0.090, 0.212, -0.372), 0.023, 0.028, 0.030, {g + 1: 0.45, g + 2: 0.55}],
 			[x.call(0.090, 0.130, -0.360), 0.018, 0.021, 0.021, {g + 2: 1.0}], [x.call(0.090, 0.055, -0.346), 0.022, 0.024, 0.024, {g + 2: 0.45, g + 3: 0.55}],
-			[x.call(0.090, 0.030, -0.342), 0.020, 0.022, 0.022, {g + 3: 1.0}]], 8, limb)
+			[x.call(0.090, 0.030, -0.342), 0.020, 0.022, 0.022, {g + 3: 1.0}]], king, [1.10, 1.18, 1.24, 1.26, 1.28, 1.36, 1.36, 1.34, 1.36, 1.36, 1.36]), 8, limb)
 		k.bone = g + 3
-		_paw(k, Vector3(s * 0.090, 0.0, -0.322), fur)
+		_paw(k, Vector3(s * 0.090, 0.0, -0.322), fur, king)
 	return h.mesh(k)
 
 
-static func _paw(k: Kit, at: Vector3, fur: Color) -> void:
-	k.ball(at + Vector3(0, 0.026, 0), Vector3(0.034, 0.026, 0.044), fur.darkened(0.18), 7)
+static func _paw(k: Kit, at: Vector3, fur: Color, king := false) -> void:
+	var z := 1.4 if king else 1.0
+	k.ball(at + Vector3(0, 0.026, 0), Vector3(0.034 * z, 0.026, 0.044 * z), fur.darkened(0.18), 7)
 	for i in 3:
-		k.ball(at + Vector3((i - 1) * 0.021, 0.017, 0.036), Vector3(0.0135, 0.016, 0.020), fur.darkened(0.30), 6)
+		var o := at + Vector3((i - 1) * 0.021 * z, 0.017, 0.036 * z)
+		k.ball(o, Vector3(0.0135 * z, 0.016, 0.020 * z), fur.darkened(0.30), 6)
+		if king:
+			k.rod(o + Vector3(0, 0.004, 0.018), o + Vector3((i - 1) * 0.006, -0.012, 0.062), 0.010, 0.0, Color("#e2d3ab"), 5)
+
+
+## Bộ vòng thân nở ra theo hệ số từng vòng (chỉ dùng cho Sói Tinh).
+static func _beefy(rings: Array, on: bool, by: Array) -> Array:
+	if on:
+		for i in rings.size():
+			for j in [1, 2, 3]:
+				rings[i][j] *= by[i]
+	return rings
+
+
+## Đồ riêng của Sói Tinh: bờm ba lớp quanh cổ, gai xương, nanh kiếm, sẹo sáng, vòng cổ đồng đeo sọ.
+static func _crown(k: Kit, q: Dictionary) -> void:
+	var bone := Color("#e2d3ab")
+	var glow: Color = q.eye
+	for r in 5:   # bờm sư tử, từ má lùi về vai
+		var n := 18
+		var t := r / 4.0
+		var c := Vector3(0, 0.755, 0.345).lerp(Vector3(0, 0.585, 0.130), t)
+		var rad := lerpf(0.090, 0.175, t)
+		k.bone = 3 if r < 3 else 2
+		for i in n:
+			var a := TAU * (i + 0.5 * (r % 2)) / n
+			var up := cos(a)
+			var d := Vector3(sin(a), up, 0.0)
+			var col: Color = q.mane if up > -0.2 else (q.fur as Color).darkened(0.25)
+			if (i * 7 + r) % 5 == 0:
+				col = (q.fur as Color).darkened(0.35)
+			elif (i + r) % 4 == 0:
+				col = col.lightened(0.16)
+			var root := c + Vector3(d.x * rad, d.y * rad * 1.02, 0.0)
+			var l := lerpf(0.105, 0.150, t) * k.rnd(0.85, 1.15) * (1.15 if up > 0.3 else 1.0)
+			_lock(k, root, Vector3(d.x * 0.85, d.y * 0.75 + 0.05, -0.75), l, 0.036, col)
+	# gai xương dọc sống lưng, to nhất ở vai
+	for i in 8:
+		var z := 0.185 - i * 0.075
+		k.bone = 2 if i < 2 else (1 if i < 5 else 0)
+		var l := [0.13, 0.165, 0.155, 0.135, 0.115, 0.095, 0.075, 0.055][i] as float
+		var y := [0.735, 0.720, 0.700, 0.690, 0.682, 0.680, 0.680, 0.676][i] as float
+		k.tube([Vector3(0, y - 0.03, z), Vector3(0, y + l * 0.55, z - l * 0.30), Vector3(0, y + l, z - l * 0.85)], 0.026, 0.003, bone, 7)
+	k.bone = 4
+	for s: float in [-1.0, 1.0]:
+		k.ball(Vector3(s * 0.071, 0.815, 0.458), Vector3(0.026, 0.017, 0.022), glow, 9)
+		k.tube([Vector3(s * 0.020, 0.822, 0.500), Vector3(s * 0.062, 0.846, 0.470), Vector3(s * 0.105, 0.880, 0.400)], 0.020, 0.008, (q.fur as Color).darkened(0.35), 6)   # chân mày xếch
+		k.tube([Vector3(s * 0.034, 0.750, 0.580), Vector3(s * 0.040, 0.700, 0.592), Vector3(s * 0.036, 0.655, 0.578)], 0.0135, 0.001, bone, 6)   # nanh kiếm
+		for i in 4:
+			k.rod(Vector3(s * (0.040 + i * 0.006), 0.748, 0.550 - i * 0.026), Vector3(s * (0.041 + i * 0.006), 0.722, 0.552 - i * 0.026), 0.007, 0.0, bone, 4)
+		# sừng ngắn cong ra sau
+		k.tube([Vector3(s * 0.050, 0.850, 0.420), Vector3(s * 0.085, 0.925, 0.385), Vector3(s * 0.105, 0.975, 0.300), Vector3(s * 0.095, 0.990, 0.220)], 0.026, 0.002, Color("#2e2522"), 8)
+		for i in 3:   # sẹo sáng trên vai
+			k.bone = 2
+			k.rod(Vector3(s * (0.160 + 0.006 * i), 0.640 - i * 0.030, 0.150 - i * 0.012), Vector3(s * 0.172, 0.560 - i * 0.030, 0.085 - i * 0.012), 0.0065, 0.002, glow, 4)
+		k.bone = 4
+	# chỏm trán đỏ rực như lửa
+	for i in 5:
+		_lock(k, Vector3((i - 2) * 0.018, 0.860, 0.425 - absf(i - 2) * 0.012), Vector3((i - 2) * 0.16, 0.62, -0.80), 0.115, 0.020, (q.mane as Color).lightened(0.12))
+	# vòng cổ đồng, giữa đeo sọ nhỏ
+	k.bone = 3
+	k.push(Vector3(0, 0.660, 0.300), Vector3(0.72, 0, 0))
+	k.lathe(Vector3.ZERO, [[0.150, -0.014, Color("#dc9a40")], [0.166, 0.0, Color("#dc9a40")], [0.150, 0.014, Color("#dc9a40")]], 16)
+	k.pop()
+	k.ball(Vector3(0, 0.560, 0.395), Vector3(0.036, 0.034, 0.030), bone, 8)
+	k.ball(Vector3(0, 0.530, 0.402), Vector3(0.022, 0.018, 0.018), bone, 7)
+	for s: float in [-1.0, 1.0]:
+		k.ball(Vector3(s * 0.014, 0.560, 0.423), Vector3(0.009, 0.010, 0.006), Color("#17131a"), 5)
+
+
+## Lọn lông dài hai khúc, cong xuống ở đầu.
+static func _lock(k: Kit, at: Vector3, dir: Vector3, l: float, w: float, col: Color) -> void:
+	var d := dir.normalized()
+	var c := k.jit(col, 0.10)
+	k.tube([at - d * l * 0.25, at + d * l * 0.45, at + d * l + Vector3(0, -l * 0.28, -l * 0.10)], w, 0.002, c, 5)
 
 
 static func _tuft(k: Kit, at: Vector3, dir: Vector3, l: float, w: float, col: Color) -> void:
