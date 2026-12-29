@@ -66,7 +66,7 @@ func _run() -> void:
 		await _ready_level()
 		game.save.gfx = 3   # máy chạy test chậm thì Tự động sẽ đổi mức giữa chừng
 		game.use_gfx()
-		for part in ["_sharp", "_levels", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_aid", "_new_houses", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_resume", "_dice", "_soak"]:
+		for part in ["_sharp", "_levels", "_meteor", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_aid", "_new_houses", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_resume", "_dice", "_soak"]:
 			var t0 := Time.get_ticks_msec()
 			var e0 := errors.n
 			await call(part)
@@ -142,6 +142,16 @@ func _levels() -> void:
 		await _frames(12)
 		_check(is_equal_approx(root.scaling_3d_scale, q.res / 100.0) and root.msaa_3d == q.aa, "mức %d: khung 3D sai cỡ" % i)
 		_check(game.view.still.on != q.sway, "mức %d: nền vẽ sẵn đang %s" % [i, game.view.still.on])
+		_check(game.view.blobs.visible == (q.shadow == 1) and game.view._sun.shadow_enabled == (q.shadow == 2), "mức %d: sai loại bóng" % i)
+	game.save.gfx = 0
+	game.use_gfx()
+	await _frames(2)
+	var discs: MultiMesh = game.view.blobs._live.multimesh
+	var before: int = discs.visible_instance_count
+	await _born("goblin")
+	await _frames(2)
+	_check(discs.visible_instance_count > maxi(before, 0) and game.view.blobs._fixed.multimesh.visible_instance_count > 20, "bóng tròn: quái mới ra mà không có bóng, hoặc cây cối không có bóng")
+	_board()
 	game.save.gfx = 1
 	game.use_gfx()
 	await _frames(12)
@@ -191,6 +201,41 @@ func _born(kind: String):
 	var e = _foe(kind)
 	await _frames(2)
 	return e
+
+
+## Thiên thạch rơi cạnh cây: phải có hố, cây đổ, cỏ cháy; đợi đủ lâu hoặc bày ván mới thì mọi cây cỏ về đúng chỗ cũ.
+func _meteor() -> void:
+	_board()
+	var S = game.view.scars
+	var at := Vector2.INF
+	var was := {}
+	for q in game.view.plots:
+		for i in q.at.size():
+			was[[q.mm, i]] = q.mm.get_instance_transform(i)
+			if not q.low and at == Vector2.INF and Rect2(150, 150, 660, 340).has_point(q.at[i]) and game.view._water_near(q.at[i] + Vector2(50, 0)) > 20.0:
+				at = q.at[i] + Vector2(50, 0)
+	_check(at != Vector2.INF, "màn này không có cây nào để thử")
+	for again in 2:
+		var t0 := Time.get_ticks_usec()
+		S.hit(at, 1.0)
+		S.hit(at + Vector2(-46, 0), 1.0)
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0
+		_check(ms < 40.0, "một lần rơi mà khựng %.0f ms" % ms)
+		_check(S._pits.size() == 2 and not S.logs.is_empty() and game.view.plots.any(func(q): return not q.off.is_empty()), "thiên thạch rơi mà cây cối không sao")
+		if again == 1:
+			S.follow(game.fx, 3.0)
+			S.clear()   # bày ván mới giữa lúc cây còn đổ
+		for t in 400 * (1 - again):
+			S.follow(game.fx, 0.1)
+			if t % 40 == 0:
+				await _frames(1)
+		_check(S._pits.is_empty() and S.logs.is_empty() and S._grass.is_empty(), "lâu rồi mà hố chưa lành, cây chưa mọc lại")
+		for q in game.view.plots:
+			_check(q.off.is_empty(), "còn cây bị ẩn")
+			for i in q.at.size():
+				if not was[[q.mm, i]].is_equal_approx(q.mm.get_instance_transform(i)):
+					_check(false, "cây mọc lại sai chỗ")
+					break
 
 
 ## Hết máu nhưng lưỡi chưa chạm: đứng nguyên chỗ tới đúng lúc chạm rồi mới gục, sau đó dọn sạch.

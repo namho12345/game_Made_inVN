@@ -3,6 +3,8 @@ shader_type spatial;
 render_mode specular_disabled, ambient_light_disabled, fog_disabled, cull_disabled;
 #include "decals.gdshaderinc"
 uniform sampler2D shot : filter_nearest, repeat_disable;
+uniform sampler2D shot_old : filter_nearest, repeat_disable;
+uniform float fade = 1.0;   // đang hoà từ ảnh cũ sang ảnh mới
 uniform sampler2D shot_depth : filter_nearest, repeat_disable;
 uniform sampler2D height_map : filter_linear, repeat_disable;
 uniform float px = 0.025;
@@ -13,6 +15,7 @@ uniform float shade = 0.45;   // bóng của quái, trụ, tướng làm nền t
 void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
 void fragment() {
 	vec3 c = texture(shot, SCREEN_UV).rgb;
+	if (fade < 1.0) c = mix(texture(shot_old, SCREEN_UV).rgb, c, fade);
 	vec3 k = floor(texture(shot_depth, SCREEN_UV).rgb * 255.0 + 0.5);
 	float d = (k.r + (k.g + k.b / 255.0) / 255.0) / 255.0;
 	DEPTH = d;

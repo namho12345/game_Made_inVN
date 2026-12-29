@@ -1835,3 +1835,12 @@ msgstr "Choose one of two branches. To switch, press Reset: all points are refun
 
 msgid "Chưa nâng. Nâng ở trang Chiêu ngoài menu."
 msgstr "Not upgraded. Upgrade on the Spells page in the menu."
+
+msgid "Lên cấp %d được thay giáp mới"
+msgstr "New armor at level %d"
+
+msgid "Máy đang nóng, game tạm vẽ nhẹ bớt cho nguội"
+msgstr "Phone is hot, using lighter graphics to cool down"
+
+msgid "Máy đang nóng, tạm về 60 hình/giây cho nguội"
+msgstr "Phone is hot, running at 60 fps to cool down"

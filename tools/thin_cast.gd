@@ -2,15 +2,16 @@ extends SceneTree
 ## Làm bản nhẹ của từng nhân vật cho điện thoại: lấy mức chi tiết 1/4 có sẵn trong lưới rồi bỏ hẳn những đỉnh mức đó không dùng.
 ## Chip đồ hoạ phải tính chuyển động cho mọi đỉnh của lưới, kể cả đỉnh không được vẽ, nên bớt đỉnh mới nhẹ máy.
 ## Chạy lại sau mỗi lần đúc nhân vật bằng bake_cast.gd:
-##   godot --headless --path . --script res://tools/thin_cast.gd
+##   godot --headless --path . --script res://tools/thin_cast.gd [-- hero hero_2 ...]   (ghi tên thì chỉ làm mấy con đó)
 
 const DIR := "res://models/cast/"
 
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR + "nhe")
+	var only := OS.get_cmdline_user_args()
 	for f in DirAccess.get_files_at(DIR):
-		if f.ends_with(".res"):
+		if f.ends_with(".res") and (only.is_empty() or only.has(f.get_basename())):
 			var m = load(DIR + f)
 			if m is ArrayMesh:
 				_thin(f, m)
@@ -30,6 +31,8 @@ func _thin(f: String, m: ArrayMesh) -> void:
 			ix.append(raw.decode_u16(i * 2) if w == 2 else raw.decode_u32(i * 4))
 		steps.append([q.edge_length, ix])
 	var keep := 1 if steps[1][1].size() > 3000 else 0   # con nào sẵn ít tam giác thì lấy mức 1/2
+	if f.begins_with("hero"):   # mỗi trận chỉ có hai tướng, ai cũng nhìn: giữ mức 1/2 cho còn mắt mũi, hoa văn
+		keep = 0
 	var to := PackedInt32Array()
 	to.resize(n)
 	to.fill(-1)

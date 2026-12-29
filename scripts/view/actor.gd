@@ -62,6 +62,8 @@ static var _slots: Array[int] = []
 static var _tips := {}     # khoá ngoại hình → [[xương tay cầm, các điểm nhô ra nhất của món đồ, tầm với], ...]
 
 var key := ""
+## Bộ đồ đang mặc, tức tên lưới trong models/cast. Khác `key` khi là tướng cấp cao: "hero_2", "hero_3".
+var suit := ""
 var yaw := 0.0
 var scl := 1.0
 var beast = null
@@ -81,6 +83,8 @@ var floor_at := Callable()
 var _busy := 0.0
 ## Khi quá đông, dáng người chỉ tính lại mỗi hai khung hình (vị trí vẫn mượt từng khung).
 static var thrift := false
+## Màn hình chạy trên 60 hình mỗi giây: dáng người cũng tính hai khung một lần, tức vẫn 45 tới 60 lần mỗi giây, chip đỡ một nửa việc.
+static var swift := false
 var _lag := 0.0
 var _odd := rng.randi() % 2 == 0
 var _walk := 0.0
@@ -145,8 +149,10 @@ var _sw_ph := rng.randf() * TAU
 var _sw_yaw := NAN
 
 
-func setup(k: String, at: Vector3, face: float) -> void:
+func setup(wear: String, at: Vector3, face: float) -> void:
+	var k := Cast.base(wear)
 	key = k
+	suit = wear
 	if not V.fine:
 		add_to_group("nguoi")
 	position = at
@@ -166,7 +172,7 @@ func setup(k: String, at: Vector3, face: float) -> void:
 		var r: Node3D = _rig.instantiate()
 		add_child(r)
 		body = r.get_node("Rig/Skeleton3D/Body")
-		body.mesh = _mesh(k)
+		body.mesh = _mesh(suit)
 		body.material_override = V.living()
 		anim = r.get_node("Anim")
 		_sk = body.get_parent()
@@ -189,9 +195,9 @@ func _wear(k: String) -> void:
 	_gait = mv.walk
 	_walk_len = anim.get_animation(_gait).length
 	_foot = -1
-	_cloth = _mesh(k).has_meta("cloth")
-	if (_big or _hero) and not _tips.has(k):
-		_tips[k] = _find_tips(_mesh(k))
+	_cloth = _mesh(suit).has_meta("cloth")
+	if (_big or _hero) and not _tips.has(suit):
+		_tips[suit] = _find_tips(_mesh(suit))
 
 
 static var _meshes := {}
@@ -242,7 +248,7 @@ func _find_tips(m: Mesh) -> Array:
 ## Người chơi vừa bật tắt "nhân vật chi tiết".
 func remesh() -> void:
 	if beast == null:
-		body.mesh = _mesh(key)
+		body.mesh = _mesh(suit)
 
 
 ## Đổi ngoại hình khi lính lên cấp.
@@ -250,6 +256,7 @@ func change(k: String) -> void:
 	if k == key:
 		return
 	key = k
+	suit = k
 	_wear(k)
 	scl = Cast.CAST[k].scale * SIZE
 	body.mesh = _mesh(k)
@@ -358,7 +365,7 @@ func tick(dt: float, at: Vector3, speed: float, face: float) -> void:
 	_busy = maxf(0.0, _busy - g)
 	_lag += g
 	_odd = not _odd
-	if (thrift and _odd) or _lag <= 0.0:
+	if ((thrift or swift) and _odd) or _lag <= 0.0:
 		return
 	var step_g := _lag
 	if _busy <= 0.0:
@@ -560,11 +567,11 @@ func _bone_at(i: int) -> Transform3D:
 ## Vũ khí dài mà bổ xuống hay buông tay thì đầu lút xuống đất: xoay nó trong bàn tay cho vừa chạm mặt đất.
 ## Đang dựng gần thẳng đứng thì xoay bên nào cũng được, dễ lật qua lật lại, nên chỉ kéo cán lên.
 func _lift_weapon() -> void:
-	if not _tips.has(key) or _come != "":
+	if not _tips.has(suit) or _come != "":
 		return
 	var up := Vector3(basis.x.y, basis.y.y, basis.z.y) / scale.y   # hướng lên trời theo trục của người đang chúi
 	var gap := (lerpf(CLEAR, CLEAR_BOW, minf(_walk, 1.0)) if key == "hero_nguyet" else CLEAR) / scale.y
-	for q in _tips[key]:
+	for q in _tips[suit]:
 		var pa := _bone_at(_sk.get_bone_parent(q[0]))
 		var g := pa * _sk.get_bone_pose(q[0])
 		var o := up.dot(g.origin) - gap   # tay cầm cao hơn mức thấp nhất cho phép bao nhiêu

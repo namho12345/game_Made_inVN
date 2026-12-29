@@ -9,6 +9,8 @@ const Lang = preload("res://scripts/lang.gd")
 const PICK := 2
 const SKILL_MAX := 5
 const MAX_LEVEL := 3 * SKILL_MAX
+## Tới các cấp này tướng thay bộ giáp đẹp hơn (chỉ đổi hình, xem regalia.gd).
+const SUIT_AT := [5, 10]
 
 const ORDER := ["phong", "nguyet", "son", "van", "hac"]
 
@@ -97,6 +99,12 @@ static func value(id: String, ranks: Array, skill: String, key := "val") -> floa
 ## Cấp tướng: mới có thì cấp 1, nâng kỹ năng nào lên một bậc cũng thêm một cấp.
 static func level(ranks: Array) -> int:
 	return ranks[0] + ranks[1] + ranks[2]
+
+
+## Bộ đồ tướng đang mặc theo cấp: "hero", "hero_2", "hero_3" (tên lưới trong models/cast).
+static func suit(id: String, ranks: Array) -> String:
+	var n := 1 + SUIT_AT.filter(func(at): return level(ranks) >= at).size()
+	return HEROES[id].look + ("" if n == 1 else "_%d" % n)
 
 
 ## Chỉ số của tướng với các bậc kỹ năng này, đã tính chiêu bị động. more: tính thử khi thêm mấy cấp nữa.

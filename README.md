@@ -6,7 +6,7 @@ Game thủ thành 3D góc nhìn nghiêng: 50 màn chơi trên 6 vùng đất, 5 
 **[Tải game cho Windows](https://github.com/namho12345/game_Made_inVN/releases/latest/download/ThanhLuyCuoiCung-windows.zip)**, giải nén rồi bấm đúp `ThanhLuyCuoiCung.exe`. Cần Windows 64-bit, không cần cài Godot.
 Nếu Windows hiện cảnh báo SmartScreen (do file chưa có chữ ký số), bấm **More info** → **Run anyway**.
 
-**Điện thoại, tablet Android** (Android 7 trở lên, máy có Vulkan): chép `ThanhLuyCuoiCung.apk` vào máy rồi bấm để cài, cho phép cài ứng dụng không rõ nguồn khi được hỏi. Cách đóng gói ở mục Xuất bản Android. Trên điện thoại, game vẽ 30 hình/giây cho máy mát và đỡ tốn pin; muốn mượt hơn thì vào Cài đặt chọn **60** hoặc **120 hình/giây** (nút 120 chỉ hiện trên máy có màn quét nhanh; màn 90 Hz thì hiện 90). Điện thoại nhỏ thì nút, chữ và bảng trong trận tự to lên (tới 1,4 lần), tablet giữ cỡ thường.
+**Điện thoại, tablet Android** (Android 7 trở lên, máy có Vulkan): chép `ThanhLuyCuoiCung.apk` vào máy rồi bấm để cài, cho phép cài ứng dụng không rõ nguồn khi được hỏi. Cách đóng gói ở mục Xuất bản Android. Trên điện thoại, game vẽ 30 hình/giây cho máy mát và đỡ tốn pin; muốn mượt hơn thì vào Cài đặt chọn **60** hoặc **120 hình/giây** (nút 120 chỉ hiện trên máy có màn quét nhanh; màn 90 Hz thì hiện 90). Máy nóng lên (Android 10 trở lên) thì game tự về 60 hình/giây, nóng quá mới vẽ nhẹ bớt và về 30, nguội hẳn thì trả lại như đã chọn. Điện thoại nhỏ thì nút, chữ và bảng trong trận tự to lên (tới 1,4 lần), tablet giữ cỡ thường.
 
 **Ngôn ngữ:** tiếng Việt và tiếng Anh, cả chữ lẫn giọng hô. Mặc định theo ngôn ngữ của máy, đổi trong **Cài đặt**.
 
@@ -37,7 +37,7 @@ Bấm vào một màn thì hiện trang chuẩn bị: hàng trên là các loạ
 
 | Chiêu | Mở từ | Tác dụng |
 |---|---|---|
-| Thiên Thạch | màn 1 | Trúng mọi quái trong vòng, cả quái bay và quái chui đất |
+| Thiên Thạch | màn 1 | Trúng mọi quái trong vòng, cả quái bay và quái chui đất. Chỗ rơi thành hố cháy đen, cây gần đó cháy hoặc đổ, chừng 20 giây sau thì mọc lại (chỉ là hình, không đổi luật chơi) |
 | Dân Quân | màn 1 | Gọi 2 dân quân trong 15 giây |
 | Tù Và | màn 3 | Trụ, tướng và lính đánh nhanh thêm 40% trong 8 giây |
 | Thuốc Nam | màn 5 | Tướng và lính trong vòng hồi 60% máu |
@@ -58,7 +58,7 @@ Mỗi ván mang **2 tướng**. Mỗi tướng có 1 chiêu chủ động (tư�
 
 - **Nâng chiêu sau khi thắng màn**: mỗi sao mới giành được là **1 điểm nâng cấp**; thắng mức Khó và vài thành tựu cũng cho điểm. Tiêu điểm ở trang **Tướng** hoặc trang **Chiêu**; nâng xong giữ mãi cho các ván sau.
 - Lên bậc N tốn N điểm. Cả game có 210 điểm (150 từ sao, 50 từ mức Khó, 10 từ thành tựu), một tướng nâng hết cần 44 điểm, nên phải chọn. Bấm **Đặt lại** để lấy lại toàn bộ điểm, không mất gì.
-- **Cấp tướng chỉ tăng ở ngoài trận**: nâng chiêu nào lên một bậc thì tướng cũng lên một cấp (từ 1 tới 15), thêm máu, giáp và sức đánh, giữ mãi. Trong trận tướng không lên cấp. Trang **Tướng** ghi chỉ số ở cấp đang có và cấp kế.
+- **Cấp tướng chỉ tăng ở ngoài trận**: nâng chiêu nào lên một bậc thì tướng cũng lên một cấp (từ 1 tới 15), thêm máu, giáp và sức đánh, giữ mãi. Trong trận tướng không lên cấp. Trang **Tướng** ghi chỉ số ở cấp đang có và cấp kế. Tới **cấp 5** và **cấp 10** tướng thay bộ giáp đẹp hơn (chỉ đổi hình).
 - **Thắng màn xong** thì vào trang **Tướng**, nâng xong bấm **Đi tiếp** là sang màn kế.
 
 | Tướng | Vai trò | Chiêu chủ động | Hai chiêu bị động | Mở khoá |
@@ -168,6 +168,8 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/view/view3d.gd` | Địa hình, cây cối, máy quay, đổi toạ độ |
 | `scripts/gfx.gd` | Các mức đồ hoạ và cách tự chọn mức hợp với máy |
 | `scripts/view/still.gd`, `shaders/still.gdshader` | Nền vẽ sẵn cho máy yếu: chụp cảnh tĩnh kèm độ sâu, mỗi khung hình chỉ vẽ lại thứ cử động |
+| `scripts/view/blobs.gd`, `shaders/blob.gdshader` | Bóng tròn mềm dưới chân quân, trụ, cây, nhà ở mức bóng Thấp |
+| `scripts/view/scars.gd`, `shaders/crater.gdshader` | Dấu vết mưa thiên thạch: miệng hố, cỏ cháy, cây cháy đen hoặc đổ, rồi mọc lại |
 | `scripts/view/stage.gd` | Bám theo ván chơi để dựng nhân vật, tháp, đạn, vòng tầm bắn |
 | `scripts/view/actor.gd` | Chuyển động của người, và phần chung của mọi nhân vật |
 | `scripts/view/beast.gd`, `hide.gd` | Bảng cỡ và màu của bầy thú / dựng da liền quanh xương |
@@ -180,6 +182,7 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `scripts/view/plants3d.gd`, `houses3d.gd`, `props3d.gd` | Cây cỏ / nhà từng vùng, cổng thành, tháp Chăm / đá, cầu, ô xây |
 | `shaders/leaf.gdshader`, `textures/leaves.png` | Tấm lá dùng chung cho cây cỏ, ảnh vẽ bằng `tools/make_leaves.py` |
 | `scripts/view/cast.gd` | Trang phục, vũ khí, màu của từng nhân vật |
+| `scripts/view/regalia.gd` | Giáp, mũ nón, vũ khí ba bậc của năm tướng |
 | `shaders/sharpen.gdshader` | Lớp làm nét ảnh 3D, và chỉnh màu khi bật Ánh sáng đẹp |
 | `shaders/*_body.gdshaderinc`, `*_rich.gdshader` | Thân chung của đất, nước, lá, đồ vật / bản đẹp cho máy bàn. Sửa hình thì sửa ở thân, cả hai bản cùng đổi |
 | `shaders/crease.gdshader` | Bóng khe ở chân trụ, gốc cây, kẽ mái (chỉ máy bàn) |
@@ -254,7 +257,7 @@ godot --headless --path . --export-release "Android" build/ThanhLuyCuoiCung.apk
 ```
 Bản mới phải ký cùng một khóa với bản cũ thì mới cài đè được, và mỗi lần phát hành nhớ tăng `version/code` trong `export_presets.cfg`. Bộ điều nhịp khung hình của Godot (Swappy) đang tắt vì bật lên thì máy ảo Android đen màn hình.
 
-Điện thoại nóng chủ yếu vì phần vẽ, nên bản Android dựng cây cối, trụ, mặt đất bằng mô hình bản nhẹ (`View3D.lite`, `mesh_kit.gd`), giới hạn số hình (`pace()` trong `game.gd`), còn lại theo mức đồ hoạ (`gfx.gd`). Chip yếu như Adreno 610 bị hệ thống ngắt nếu một lượt vẽ quá vài giây, nên việc vẽ sẵn mặt đất và bảng biểu tượng phải chia thành dải, mỗi khung hình một dải. Thêm mô hình mới thì xem lại số tam giác bằng `tests/cost.gd`.
+Điện thoại nóng chủ yếu vì phần vẽ, nên bản Android dựng cây cối, trụ, mặt đất bằng mô hình bản nhẹ (`View3D.lite`, `mesh_kit.gd`), giới hạn số hình (`pace()` trong `game.gd`), còn lại theo mức đồ hoạ (`gfx.gd`). Mức có cây đung đưa thì nền (đất, cây, nhà) chỉ chụp lại 8 lần mỗi giây, ở giữa thì hoà dần ảnh cũ sang ảnh mới nên cây vẫn lay mượt (`still.gd`), còn quân, trụ và hiệu ứng vẫn vẽ đủ số hình; mức bóng Thấp thì không cho mặt trời đổ bóng mà đặt đĩa tròn mềm dưới chân mọi thứ (`blobs.gd`); máy nào chụp như vậy mà tụt hình thì game tự về cách vẽ thẳng (`_watch_sway()` trong `game.gd`). Chip yếu như Adreno 610 bị hệ thống ngắt nếu một lượt vẽ quá vài giây, nên việc vẽ sẵn mặt đất và bảng biểu tượng phải chia thành dải, mỗi khung hình một dải. Thêm mô hình mới thì xem lại số tam giác bằng `tests/cost.gd`.
 
 ## Phông chữ
 Tên và tiêu đề: Protest Riot. Chữ thường: Alegreya Sans Bold. Cả hai theo giấy phép SIL Open Font License 1.1, bản đầy đủ trong `fonts/`.

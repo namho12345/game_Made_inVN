@@ -117,8 +117,39 @@ func _gfx() -> void:
 	g.tune("sway", true)
 	_check(g.look.res == 0 and g.look.sway and not g.View3D.keep_still, "chỉnh thêm mục thứ hai mà mất mục trước: %s" % g.look)
 	_check(G.own(true, 1, {"res": 7, "aa": 99, "shadow": "x", "glow": true, "la": 1}) == {"res": 900, "aa": 2, "shadow": 1, "sway": false, "glow": true, "crisp": false, "full": false, "rich": false}, "tệp lưu hỏng mà không chữa được")
+	_check(G.heat_of(0, NAN) == 0 and G.heat_of(0, 0.7) == 0 and G.heat_of(1, 0.0) == 0 and G.heat_of(2, 0.0) == 1 and G.heat_of(0, 0.95) == 1 and G.heat_of(3, 0.0) == 2 and G.heat_of(0, 1.1) == 2, "đọc sai độ nóng của máy")
+	var m = G.new()
+	_check(m.settle(0, 2, 5.0) == 2 and m.settle(2, 0, 60.0) == 2 and m.settle(2, 2, 5.0) == 2 and m.settle(2, 0, 60.0) == 2 and m.settle(2, 0, 35.0) == 0, "nóng phải hạ ngay, nguội hẳn mới trả lại")
+	g.hot = 1
+	g.save.fps = 120
+	g.use_gfx()
+	_check(g.View3D.slow_sway and not g.View3D.keep_still and g.View3D.thin != g.look.full and g.pace() == 60, "mới nóng thì chỉ bớt số hình, hình vẫn phải đẹp y nguyên")
+	for i in 4:
+		_check(G.cooler(G.PHONE[i], 1) == G.PHONE[i], "mới nóng mà mức %d đã bị vẽ xấu đi" % i)
+	g.hot = 0
+	g._quiet = 9.0
+	_check(g.pace() == 60, "không ai chơi mà vẫn vẽ %d hình" % g.pace())
+	g._quiet = 0.0
+	_check(g.pace() == 120, "đang chạm màn hình mà chỉ vẽ %d hình" % g.pace())
+	g.hot = 2   # nét nhất, cây đung đưa: đang nóng thì vẽ nhẹ, nhưng lựa chọn của người chơi vẫn còn
+	g.save.fps = 120
+	g.use_gfx()
+	_check(g.look.res == 0 and g.look.sway and g.View3D.keep_still and g.View3D.thin and g.get_viewport().scaling_3d_scale <= 1.0 and g.pace_picked() > 30 and g.pace() <= 30, "máy nóng mà không vẽ nhẹ bớt")
+	for i in 4:
+		for k in G.PHONE[i]:
+			_check(int(G.cooler(G.PHONE[i], 2)[k]) <= int(G.PHONE[i][k]), "làm nguội mà mục %s lại nặng thêm" % k)
+	g.hot = 0
+	for q in [30, 60]:
+		g.save.fps = q
+		g.use_gfx()
+		_check(not g.View3D.keep_still and g.View3D.slow_sway, "nguội rồi mà chưa trả lại như cũ, chọn %d hình" % q)
+	g.save.fps = 30
+	g.use_gfx()
 	g.save.gfx_own = {}
 	g.save.gfx = -1
+	g.save.gfx_auto = 2   # bản cũ có thể đã dò lên Cao
+	g.use_gfx()
+	_check(g.gfx == G.TOP_PHONE, "Tự động trên điện thoại không được vượt mức Vừa")
 	g.save.gfx_auto = 0
 	g.use_gfx()
 	_check(g.gfx == 0, "Tự động phải lấy mức đã dò")

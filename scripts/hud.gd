@@ -496,7 +496,7 @@ func _abilities(P, f: Font) -> void:
 		P.zoom(c, g.ui)
 		_round_btn(P, c, 27.0, _picked(b))
 		if id == "hero":
-			g.icons.draw(P.ci, h.hdef.look, c + Vector2(0, -1), 21.0, Color.WHITE, P.xf)
+			g.icons.draw(P.ci, h.suit(), c + Vector2(0, -1), 21.0, Color.WHITE, P.xf)
 		else:
 			_disc(P, c, 20.8, Color(Data.ABIL[id].col))
 			g.icons.draw(P.ci, "reinf_call" if id == "reinf" else id, c, 20.0, Color.WHITE, P.xf)

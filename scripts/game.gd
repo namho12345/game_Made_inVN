@@ -156,6 +156,12 @@ var _gauge := Gfx.new()
 ## Màn hình điện thoại quét nhanh nhất mấy lần mỗi giây (tính tới 120), và bao lâu nữa thì xin lại số lần quét.
 var fastest := 120
 var _ask := 0.0
+## Máy đang nóng cỡ nào (xem gfx.gd): nóng thì tạm vẽ nhẹ bớt, nguội thì trả lại như người chơi chọn.
+var hot := 0
+var _feel := 0.0
+var _no_slow := false   # máy này chụp nền đều đều thì giật, nên vẽ thẳng như cũ
+var _slow_lag := 0.0
+var _quiet := 0.0   # số giây chưa ai chạm màn hình
 var _layer: CanvasLayer
 var _fingers := {}
 ## Nút vừa chạm lần đầu để xem thông tin, chạm lần nữa mới làm. _calm: vừa làm xong, coi như không còn trỏ vào đâu.
@@ -236,25 +242,27 @@ func _ready() -> void:
 func use_gfx() -> void:
 	if save.gfx_auto < 0:
 		save.gfx_auto = Gfx.guess(phone, RenderingServer.get_video_adapter_name())
-	gfx = save.gfx if save.gfx >= 0 else save.gfx_auto
+	gfx = save.gfx if save.gfx >= 0 else mini(save.gfx_auto, Gfx.TOP_PHONE if phone else Gfx.TOP_DESK)
 	if gfx == Gfx.OWN:
 		look = Gfx.own(phone, save.gfx_auto, save.gfx_own)
 	else:
 		look = Gfx.table(phone)[gfx]
+	var draw := Gfx.cooler(look, hot)
 	var vp := get_viewport()
-	vp.scaling_3d_scale = Gfx.scale(phone, look.res, minf(get_window().size.x, get_window().size.y))
-	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][look.aa]
-	_glass.visible = look.crisp
-	RenderingServer.directional_shadow_atlas_set_size(1024 if look.shadow <= 1 else (2048 if phone else 4096), true)
+	vp.scaling_3d_scale = Gfx.scale(phone, draw.res, minf(get_window().size.x, get_window().size.y))
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][draw.aa]
+	_glass.visible = draw.crisp
+	RenderingServer.directional_shadow_atlas_set_size(1024 if draw.shadow <= 1 else (2048 if phone else 4096), true)
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), save.gfx < 0)
-	Showcase.thrifty = phone and not look.full
-	View3D.shadows = look.shadow > 0
-	View3D.shadow_q = look.shadow
-	View3D.glow = look.glow
-	View3D.rich = look.rich
-	_glass.material.set_shader_parameter("grade", 1.0 if look.rich else 0.0)
-	View3D.keep_still = not look.sway
-	View3D.thin = not look.full
+	Showcase.thrifty = phone and not draw.full
+	View3D.shadows = draw.shadow > 0
+	View3D.shadow_q = draw.shadow
+	View3D.glow = draw.glow
+	View3D.rich = draw.rich
+	_glass.material.set_shader_parameter("grade", 1.0 if draw.rich else 0.0)
+	View3D.keep_still = not draw.sway
+	View3D.slow_sway = phone and draw.sway and not _no_slow
+	View3D.thin = not draw.full
 	if view != null:
 		view.refresh()
 	get_tree().call_group("nguoi", "remesh")
@@ -274,7 +282,10 @@ func pace() -> int:
 		return 60
 	if screen == "play" and paused:
 		return 20
-	return pace_picked()
+	if hot > 0:
+		return mini(pace_picked(), 60 if hot == 1 else 30)
+	# không có quái, không ai chạm màn hình thì trên 60 hình cũng chẳng thấy khác, để máy nghỉ
+	return pace_picked() if _quiet < 2.0 or (screen == "play" and not enemies.is_empty()) else mini(pace_picked(), 60)
 
 
 ## Số hình người chơi chọn; màn quét chậm hơn thì theo màn.
@@ -282,9 +293,39 @@ func pace_picked() -> int:
 	return mini(save.fps, fastest)
 
 
+## Mỗi năm giây hỏi máy có nóng không.
+func _cool(delta: float) -> void:
+	_feel += delta
+	if _feel < 5.0:
+		return
+	var want := _gauge.settle(hot, Gfx.heat(), _feel)
+	_feel = 0.0
+	if want == hot:
+		return
+	if want > hot and screen == "play" and notice.is_empty() and (want == 2 or pace_picked() > 60):
+		notice = {"text": Lang.t("Máy đang nóng, game tạm vẽ nhẹ bớt cho nguội") if want == 2 else Lang.t("Máy đang nóng, tạm về 60 hình/giây cho nguội"), "life": 4.0}
+	hot = want
+	_gauge.rest()
+	use_gfx()
+
+
+## Chụp lại nền làm vài khung nặng hơn hẳn. Máy nào vì thế mà hụt hình thì thôi, vẽ thẳng cả cảnh.
+func _watch_sway(delta: float) -> void:
+	var goal := float(pace())
+	var rate := DisplayServer.screen_get_refresh_rate()
+	if rate > 0.0:
+		goal = minf(goal, rate)
+	var bad: bool = View3D.slow_sway and screen == "play" and not paused and view.still != null and view.still.on and Engine.get_frames_per_second() < goal * 0.88
+	_slow_lag = _slow_lag + delta if bad else 0.0
+	if _slow_lag > 4.0:
+		_no_slow = true
+		_slow_lag = 0.0
+		use_gfx()
+
+
 ## Để Tự động thì vừa đánh vừa đo: giật thì hạ một mức, dư sức lâu thì lên một mức. Mức nào từng giật thì không lên lại nữa.
 func _ease(delta: float) -> void:
-	if save.gfx >= 0 or screen != "play" or paused or view.unsettled():
+	if save.gfx >= 0 or hot > 0 or screen != "play" or paused or view.unsettled():
 		_gauge.rest()
 		return
 	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
@@ -1292,6 +1333,8 @@ func explode(p: Vector2, q: Dictionary) -> void:
 				u.hurt(map.erupt.ally, null, {"cause": "blast", "from": p, "heavy": true})
 	var hot: bool = q.k != "shell"
 	fx.explosion(p, R * (0.8 if sky else 1.0), hot)
+	if sky:
+		view.scars.hit(p, 1.0 if p == q.hub else 0.74)
 	sfx.play("meteor_boom" if q.k == "meteor" or q.k == "lava" else "boom", 0.08 if q.k == "meteor" else 0.12)
 	shake = maxf(shake, {"meteor": 7.0, "lava": 6.0, "ball": 4.5, "slab": 5.5}.get(q.k, 2.5))
 
@@ -1383,17 +1426,18 @@ func cast_ability(id: String, p: Vector2) -> void:
 # ---------------------------------------------------------------- vòng lặp
 
 func _process(delta: float) -> void:
+	_quiet += delta
 	if phone and Engine.max_fps != pace():
 		Engine.max_fps = pace()
 		_gauge.rest()
 		_ask = 0.0
-		if pace() <= 60:
+		if pace_picked() <= 60 or hot > 0:
 			Gfx.ask_rate(0)
-	if phone and pace() > 60:
+	if phone and pace_picked() > 60 and hot == 0:
 		_ask -= delta
 		if _ask <= 0.0:
 			_ask = 2.0   # ra ngoài rồi vào lại là Android quên, nên thỉnh thoảng xin lại
-			Gfx.ask_rate(pace())
+			Gfx.ask_rate(pace_picked())
 	if loading or view == null or not view.is_ready:
 		return
 	if touch and _calm:
@@ -1402,6 +1446,9 @@ func _process(delta: float) -> void:
 		mouse = get_global_mouse_position()
 		mouse_ground = view.to_logic(mouse)
 	sfx.play_music(music())
+	if phone:
+		_cool(delta)
+		_watch_sway(delta)
 	_ease(delta)
 	if not notice.is_empty() and not paused:
 		notice.life -= delta
@@ -1700,6 +1747,7 @@ func meteor_at(p: Dictionary) -> Vector3:
 # ---------------------------------------------------------------- điều khiển
 
 func _input(event: InputEvent) -> void:
+	_quiet = 0.0
 	if event is InputEventScreenTouch:
 		touch = true
 	elif event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION:

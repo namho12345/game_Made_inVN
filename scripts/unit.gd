@@ -199,6 +199,11 @@ func look() -> String:
 	return "soldier_%d" % tower.look() if kind == "soldier" else (hdef.look if kind == "hero" else kind)
 
 
+## Tên lưới để vẽ: tướng cấp cao mặc giáp khác, còn lại như look().
+func suit() -> String:
+	return Heroes.suit(hid, ranks) if kind == "hero" else look()
+
+
 ## Bắt đầu một nhát đánh: đếm, chọn kiểu, tính giây tới lúc chạm. snap: chạm ngay (lướt chém).
 func _swing(snap := false) -> void:
 	atk_n += 1

@@ -4,6 +4,7 @@ extends RefCounted
 ## Sửa ở đây xong thì chạy lại công cụ đó.
 
 const Kit = preload("res://scripts/view/mesh_kit.gd")
+const Regalia = preload("res://scripts/view/regalia.gd")
 
 const GOLD := Color("#f0c04a")
 const STEEL := Color("#c3ccd6")
@@ -68,16 +69,28 @@ const CAST := {
 		"dye": [["Head", -1, -1, Color("#2a1d18")], ["", 0.5, 0.7, Color("#7a2230")], ["", -1, -1, Color("#6b4a38")]], "gear": ["topknot", "headband", "sabre_r", "sabre_l"]},
 	"reinf": {"base": "Barbarian", "scale": 0.45, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg", "1H_Axe$"],
 		"dye": [["1H_Axe", 0.5, 0.7, Color("#8b98a5")], ["Head", -1, -1, Color("#3a2a20")], ["", 0.5, 0.7, Color("#5f8a3c")], ["", -1, -1, Color("#8c7a55")]], "gear": ["hat", "rattan"]},
-	"hero": {"base": "Knight", "scale": 0.60, "parts": ["Knight_Arm", "Knight_Body", "Knight_Head", "Knight_Leg", "Knight_Cape"],
-		"dye": [["Leg", -1, -1, Color("#4a3b3a")], ["Head", 0.08, 0.12, Color("#1c1512")], ["Head", 0.05, 0.08, null], ["Head", 0.4, 0.7, Color("#1c1512")], ["Cape", 0.0, 1.0, Color("#d03427")], ["", 0.9, 1.0, Color("#b98a42")], ["", 0.0, 0.08, Color("#8a5a28")], ["Body", -1, -1, Color("#a9763a"), 0.6], ["", -1, -1, Color("#74472c")]], "gear": ["axe_scarf", "glaive", "shoulder:r:#8a5a34:#b98a42", "shoulder:l:#8a5a34:#b98a42", "bracer:r:#6a4028:#b98a42", "bracer:l:#6a4028:#b98a42", "skirt:cape:#74472c:#b98a42", "apron:#c5362a:#b98a42", "mirror"]},
-	"hero_nguyet": {"base": "Rogue", "scale": 0.57, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg", "Rogue_Cape", "2H_Crossbow"],
-		"dye": [["Head", 0.0, 0.054, Color("#33263f")], ["Leg", 0.0, 0.047, Color("#4a4590")], ["Leg", 0.047, 0.056, Color("#c9cfe8")], ["Crossbow", -1, -1, Color("#d9b04a")], ["Cape", 0.0, 1.0, Color("#dfe4fb")], ["Head", -1, -1, Color("#231a2c")], ["", 0.38, 0.62, Color("#5a5fc4")], ["", -1, -1, Color("#c9cfe8")]], "gear": ["hair_bun", "sash", "shoulder:r:#c9cfe8:#f0c04a", "shoulder:l:#c9cfe8:#f0c04a", "quiver"]},
-	"hero_son": {"base": "Barbarian", "scale": 0.72, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg"],
-		"dye": [["Head", -1, -1, Color("#3a2c22")], ["", 0.5, 0.7, Color("#a8452a")], ["", -1, -1, Color("#6e5a44")]], "gear": ["helm_buffalo", "maul", "drum_shield", "shoulder:r:#c58a3c:#f0c04a", "shoulder:l:#c58a3c:#f0c04a", "skirt:#c58a3c:#7a3320", "apron:#7a2a1c:#f0c04a"]},
-	"hero_van": {"base": "Mage", "scale": 0.58, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg", "Mage_Cape", "2H_Staff"],
-		"dye": [["Staff", 0.15, 0.62, Color("#8fdcff")], ["Cape", 0.0, 1.0, Color("#7fb6e0")], ["Head", -1, -1, Color("#e9eef6")], ["", 0.62, 0.8, Color("#e4edf7")], ["", 0.45, 0.62, Color("#5fa8d8")], ["", -1, -1, Color("#a9c6dd")]], "gear": ["hat_white", "sash_blue", "mantle:#3f86c4:#f0c04a"]},
+	# Tướng: "gear" là đồ chung cả ba bậc, số bậc thay vào chỗ "%"; "more" là đồ thêm từ bậc 2, bậc 3 (xem suit()).
+	"hero": {"base": "Knight", "scale": 0.60, "parts": ["Knight_Arm", "Knight_Body", "Knight_Head", "Knight_Leg"],
+		"dye": [["Head", 0.08, 0.12, Color("#1c1512")], ["Head", 0.05, 0.08, null], ["Head", 0.4, 0.7, Color("#1c1512")], ["Head", -1, -1, Color("#1c1512")], ["Leg", -1, -1, Color("#2b3140")], ["Leg", 0.0, 1.0, Color("#3a2a2a")], ["", 0.0, 1.0, Color("#15808a")], ["", -1, -1, Color("#15808a")]],
+		"gear": ["p_head:%", "p_glaive:%", "t_vest:#dc9a40:#f0c04a:%", "t_belly:#dc9a40:%", "t_belt:#8f1f1c:#f0c04a:%", "t_skirt:#15808a:#f0c04a:0.30:7:%", "t_cape:#d2382b:#f0c04a:tron:%", "t_pad:r:#15808a:#f0c04a:%", "t_pad:l:#15808a:#f0c04a:%", "t_cuff:r:#8f1f1c:#f0c04a:%", "t_cuff:l:#8f1f1c:#f0c04a:%"],
+		"more": [["t_medal:#c3ccd6:#f0c04a:%", "t_tassets:#dc9a40:#f0c04a:%"], ["t_greave:r:#dc9a40:#f0c04a:%", "t_greave:l:#dc9a40:#f0c04a:%"]]},
+	"hero_nguyet": {"base": "Rogue", "scale": 0.57, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg"],
+		"dye": [["Head", 0.0, 0.054, Color("#33263f")], ["Head", -1, -1, Color("#1d1614")], ["Leg", 0.0, 0.047, Color("#4a4590")], ["Leg", 0.047, 0.056, Color("#e4e8fb")], ["Arm", 0.0, 0.2, Color("#f3c7a2")], ["", 0.38, 0.62, Color("#e4e8fb")], ["Body", 0.0, 1.0, Color("#e4e8fb")], ["", -1, -1, Color("#c9cfe8")]],
+		"gear": ["n_head:%", "n_bow:%", "t_coat:#e4e8fb:#e8527f:%", "t_waist:#e4e8fb:%", "t_sash:#e8527f:#f0c04a:%", "t_skirt:#4a48b4:#d6dfee:0.42:4:%", "n_quiver:%", "t_cuff:r:#4a48b4:#d6dfee:%", "t_cuff:l:#4a48b4:#d6dfee:%"],
+		"more": [["n_hat:%", "t_pad:r:#4a48b4:#d6dfee:%", "t_pad:l:#4a48b4:#d6dfee:%"], ["t_medal:#d6dfee:#f0c04a:1", "t_greave:r:#4a48b4:#d6dfee:%", "t_greave:l:#4a48b4:#d6dfee:%"]]},
+	"hero_son": {"base": "Barbarian", "scale": 0.70, "parts": ["Barbarian_Arm", "Barbarian_Body", "Barbarian_Head", "Barbarian_Leg"],
+		"bulk": {"hips": Vector3(1.12, 1.0, 1.12), "spine": Vector3(1.18, 1.0, 1.16), "chest": Vector3(1.20, 1.0, 1.14), "upperarm": Vector3(1.0, 1.25, 1.25), "lowerarm": Vector3(1.0, 1.25, 1.25), "hand": Vector3(1.1, 1.15, 1.15), "upperleg": Vector3(1.15, 1.0, 1.15), "lowerleg": Vector3(1.18, 1.0, 1.18)},
+		"dye": [["Head", -1, -1, Color("#33241b")], ["Body", 0.0, 1.0, Color("#8c2a22")], ["Leg", 0.0, 1.0, Color("#5b3324")], ["", 0.5, 0.7, Color("#8c2a22")], ["", -1, -1, Color("#5b3324")]],
+		"gear": ["s_head:%", "s_maul:%", "s_shield:%", "t_vest:#dc9a40:#f0c04a:%", "t_belly:#dc9a40:%", "t_belt:#2f7d68:#f0c04a:%", "t_skirt:#8c2a22:#f0c04a:0.27:7:%", "t_tassets:#dc9a40:#f0c04a:%", "t_pad:r:#dc9a40:#f0c04a:%", "t_pad:l:#dc9a40:#f0c04a:%", "t_cuff:r:#8c2a22:#dc9a40:%", "t_cuff:l:#8c2a22:#dc9a40:%"],
+		"more": [["t_medal:#2f7d68:#f0c04a:%", "t_greave:r:#dc9a40:#f0c04a:%", "t_greave:l:#dc9a40:#f0c04a:%"], ["t_cape:#2f7d68:#f0c04a:tron:%"]]},
+	"hero_van": {"base": "Mage", "scale": 0.58, "parts": ["Mage_Arm", "Mage_Body", "Mage_Head", "Mage_Leg"],
+		"dye": [["Head", -1, -1, Color("#eef3f9")], ["Head", 0.0, 1.0, null], ["Leg", 0.0, 1.0, Color("#3b6fa8")], ["Leg", -1, -1, Color("#3b6fa8")], ["", 0.62, 0.8, Color("#eef3fa")], ["", 0.45, 0.62, Color("#eef3fa")], ["Body", 0.0, 1.0, Color("#eef3fa")], ["", -1, -1, Color("#d5e2ef")]],
+		"gear": ["b_head:%", "b_staff:%", "t_coat:#eef3fa:#3f8fd0:%", "t_waist:#eef3fa:%", "b_mantle:%", "t_sash:#2f7fc4:#f0c04a:%", "t_skirt:#eef3fa:#3f8fd0:0.50:6:%", "t_sleeve:r:#eef3fa:#3f8fd0:%", "t_sleeve:l:#eef3fa:#3f8fd0:%", "b_gourd:%"],
+		"more": [["t_cape:#7fc0ea:#f6f9fd:tron:%"], ["t_pad:r:#2f7fc4:#f0c04a:2", "t_pad:l:#2f7fc4:#f0c04a:2"]]},
 	"hero_hac": {"base": "Rogue", "scale": 0.56, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg"],
-		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["Head", -1, -1, Color("#1a1518")], ["", 0.38, 0.62, Color("#4a4466")], ["", 0.0, 0.08, Color("#4c3a3a")], ["", -1, -1, Color("#8a8298")]], "gear": ["mask", "scarf", "sabre_r", "sabre_l", "sash_red", "bracer:r:#c3ccd6:#c5362a", "bracer:l:#c3ccd6:#c5362a", "shoulder:r:#4a4560:#c5362a", "shoulder:l:#4a4560:#c5362a"]},
+		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["Head", -1, -1, Color("#1a1518")], ["Leg", 0.0, 1.0, Color("#262230")], ["Leg", -1, -1, Color("#4b4660")], ["Arm", 0.0, 0.2, Color("#332d44")], ["", 0.38, 0.62, Color("#332d44")], ["Body", 0.0, 1.0, Color("#332d44")], ["", -1, -1, Color("#4b4660")]],
+		"gear": ["h_head:%", "h_scarf:%", "h_blade:r:%", "h_blade:l:%", "t_coat:#332d44:#d2382b:%", "t_waist:#332d44:%", "h_harness:%", "t_belt:#8f1f1c:#d6dfee:%", "t_skirt:#332d44:#d2382b:0.32:6:%", "t_cuff:r:#4b5168:#d2382b:%", "t_cuff:l:#4b5168:#d2382b:%"],
+		"more": [["t_pad:r:#4b5168:#d2382b:%", "t_pad:l:#4b5168:#d2382b:%"], ["t_cape:#262230:#d2382b:xe:%", "t_greave:r:#4b5168:#d2382b:%", "t_greave:l:#4b5168:#d2382b:%"]]},
 	"bowman": {"base": "Rogue", "scale": 0.40, "parts": ["Rogue_Arm", "Rogue_Body", "Rogue_Head", "Rogue_Leg", "2H_Crossbow"],
 		"dye": [["Head", 0.0, 0.054, Color("#2a1d18")], ["Crossbow", -1, -1, Color("#8a8f98")], ["", 0.38, 0.58, Color("#3f7a4a")]], "gear": ["hat"]},
 	# người trong tháp: pháp sư theo cấp tháp, người nạp đá, người kéo tời, người châm ngòi
@@ -180,7 +193,23 @@ const ANIMS := {
 
 
 ## Vẽ thêm một món đồ. Trả về tên xương gắn vào; hình nằm trong hệ toạ độ của xương đó.
+## Tướng có ba bộ đồ theo cấp: "hero", "hero_2", "hero_3". Trả về tên gốc, dùng để tra động tác, cỡ người.
+static func base(k: String) -> String:
+	return k.trim_suffix("_2").trim_suffix("_3") if k.begins_with("hero") else k
+
+
+## Danh sách đồ của một bộ, bậc 1 tới 3.
+static func suit(spec: Dictionary, tier: int) -> Array:
+	var out: Array = spec.gear.duplicate()
+	for i in tier - 1:
+		out.append_array(spec.more[i])
+	return out.map(func(g): return g.replace("%", str(tier)))
+
+
 static func gear(k: Kit, name: String) -> String:
+	var own := Regalia.gear(k, name)
+	if own != "":
+		return own
 	# món dùng chung nhiều người ghi dạng "tên:...:màu chính:màu viền"
 	var word := name.split(":")
 	var c1 := Color(word[-2]) if word.size() > 2 else GOLD

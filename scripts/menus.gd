@@ -500,7 +500,7 @@ func _newest() -> int:
 func _village() -> void:
 	_put(Art.Home.new(), Vector2.ZERO)
 	var area := Ink.room.size
-	_show.home(game.save.heroes.map(func(id): return Heroes.HEROES[id].look), area, _px())
+	_show.home(game.save.heroes.map(_suit), area, _px())
 	_print_of(Ink.room.position, area, _px())
 
 
@@ -922,6 +922,13 @@ func _heroes() -> void:
 			_focus(b)
 
 
+## Bộ giáp tướng này đang mặc.
+func _suit(id: String) -> String:
+	return Heroes.suit(id, game.save.ranks_of(id))
+
+var _dressed := false   # vừa lên cấp được thay giáp
+
+
 func _hero_print(stars: int) -> void:
 	var d: Dictionary = Heroes.HEROES[_look]
 	var open := Heroes.unlocked(_look, stars)
@@ -929,7 +936,8 @@ func _hero_print(stars: int) -> void:
 	var area := Vector2(290, 430)
 	_put(Art.Print.make(Color(d.col).lerp(Color("#e9cf96"), 0.35) if open else Color("#c3b18a"), Heroes.ORDER.find(_look)), at, area)
 	var window := area - Vector2(20, 104)
-	_show.person(d.look, window, _px())
+	_show.person(_suit(_look), window, _px(), _dressed)
+	_dressed = false
 	_print_of(at + Vector2(10, 10), window, _px(), Color(0, 0, 0, 0) if open else Color("#6f5d43"))
 	_put(Art.Name.make(game.big, Lang.t(d.name), 44), at + Vector2(0, area.y - 88), Vector2(area.x, 56))
 	_put(_label(d.role, 19, INK), at + Vector2(0, area.y - 36), Vector2(area.x, 26))
@@ -944,7 +952,7 @@ func _hero_card(id: String, stars: int) -> Button:
 	var b := _card(func(): _toggle_hero(id), on, open, id)
 	b.size_flags_horizontal = SIZE_EXPAND_FILL
 	b.custom_minimum_size = Vector2(0, 112)
-	_put(_icon(d.look, 84.0, Color(0, 0, 0, 0) if open else Color("#8d7854")), Vector2(0, 12), Vector2(84, 84), b)
+	_put(_icon(_suit(id), 84.0, Color(0, 0, 0, 0) if open else Color("#8d7854")), Vector2(0, 12), Vector2(84, 84), b)
 	var v := _column_box(1)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	_put(v, Vector2(86, 6), Vector2(90, 100), b)
@@ -1025,7 +1033,8 @@ func _hero_detail() -> void:
 	var say := _left(d.desc, 20, INK, true)
 	say.size_flags_horizontal = SIZE_EXPAND_FILL
 	top.add_child(say)
-	top.add_child(_left(Lang.t("Nâng một bậc là lên một cấp"), 16, SOFT))
+	var ahead := Heroes.SUIT_AT.filter(func(at): return at > Heroes.level(ranks))
+	top.add_child(_left(Lang.t("Nâng một bậc là lên một cấp") if ahead.is_empty() else Lang.t("Lên cấp %d được thay giáp mới") % ahead[0], 16, SOFT))
 	v.add_child(top)
 	var rows := [["", Lang.t("Máu"), Lang.t("Giáp"), Lang.t("Sát thương"), Lang.t("Tốc độ đánh"), Lang.t("Tầm đánh")]]
 	var lv := Heroes.level(ranks)
@@ -1061,7 +1070,9 @@ func _hero_detail() -> void:
 
 
 func _raise(i: int) -> void:
+	var was := _suit(_look)
 	if game.save.raise_skill(_look, i):
+		_dressed = _suit(_look) != was
 		game.sfx.play("levelup", 0.2, 0.0)
 		game.sfx.speak(Heroes.HEROES[_look].voice + "_levelup", 0)
 	_raised = i
@@ -1482,7 +1493,7 @@ func _kit_heroes(i: int) -> void:
 		b.disabled = not open
 		b.tooltip_text = "%s\n%s" % [Lang.t(d.role), Lang.t(d.desc)]
 		_put(b, Vector2(24 + j * (w + 7.0), 577), Vector2(w, 52))
-		_put(_icon(d.look, 46.0, Color(0, 0, 0, 0) if open else Color("#8d7854")), Vector2(1, 3), Vector2(46, 46), b)
+		_put(_icon(_suit(id), 46.0, Color(0, 0, 0, 0) if open else Color("#8d7854")), Vector2(1, 3), Vector2(46, 46), b)
 		_put(_left(d.name, 14, INK if open else SOFT, true), Vector2(48, 7), Vector2(w - 50, 18), b)
 		_put(_left(Lang.t("Cấp %d") % Heroes.level(sv.ranks_of(id)) if open else Lang.t("Cần %d sao") % d.stars, 13, SOFT if open else RED), Vector2(48, 26), Vector2(w - 50, 18), b)
 		if on:
@@ -1751,7 +1762,7 @@ func _graphics() -> void:
 			_graphics())
 		grid.add_child(c)
 	items.append(grid)
-	items.append(_label(Lang.t("Máy giật thì tắt Cây đung đưa trước, rồi mới hạ Độ nét"), 16, SOFT))
+	items.append(_label(Lang.t("Máy đang nóng, game tạm vẽ nhẹ bớt cho nguội") if game.hot > 1 else Lang.t("Máy giật thì tắt Cây đung đưa trước, rồi mới hạ Độ nét"), 16, RED if game.hot > 1 else SOFT))
 	var done := _button(Lang.t("Xong"), _leave_graphics, "red")
 	items.append(done)
 	_panel(items, 560.0, 8, Lang.t("Đồ hoạ"))

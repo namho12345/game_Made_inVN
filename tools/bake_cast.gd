@@ -26,7 +26,12 @@ func _initialize() -> void:
 	for key in Cast.CAST:
 		if not only.is_empty() and not only.has(key):
 			continue
-		_bake(key, Cast.CAST[key], skel, skin)
+		var spec: Dictionary = Cast.CAST[key]
+		if spec.has("more"):   # tướng: ba bộ đồ theo cấp
+			for t in [1, 2, 3]:
+				_bake(key if t == 1 else "%s_%d" % [key, t], spec, skel, skin, Cast.suit(spec, t))
+		else:
+			_bake(key, spec, skel, skin, spec.gear)
 	quit()
 
 
@@ -352,7 +357,7 @@ var D: PackedFloat32Array   # khe tối tới mức nào: 1 ở quần áo giáp
 var U: PackedVector2Array   # x: độ ánh kim, y: độ mềm của vải; xem mesh_kit.gd
 
 
-func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin) -> void:
+func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin, gear: Array) -> void:
 	V = []; N = []; C = []; B = []; W = []; I = []; U = []; D = []
 	var src = load("res://models/kaykit/%s.glb" % spec.base).instantiate()
 	for m in src.find_children("*", "MeshInstance3D", true, false):
@@ -367,7 +372,8 @@ func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin) -> void:
 			_add_part(m, String(pr[0]), spec.dye, skel, pr[1], m.transform)
 		ps.free()
 	_deep = 1.0
-	for g in spec.gear:
+	var skirts := []   # [đỉnh đầu, đỉnh cuối] của vạt áo quanh hông
+	for g in gear:
 		var k := Kit.new(3)
 		var bone := skel.find_bone(Cast.gear(k, g))
 		var to: Transform3D = skel.get_bone_global_rest(bone)
@@ -375,8 +381,14 @@ func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin) -> void:
 		for i in k.v.size():
 			_vert(to * k.v[i], (to.basis * k.n[i]).normalized(), k.c[i], [bone, 0, 0, 0], [1.0, 0.0, 0.0, 0.0], k.sheen[i])
 			I.append(base + i)
+		if g.begins_with("t_skirt") or g.begins_with("t_tassets"):
+			skirts.append([base, V.size()])
 	_fatten(skel, spec.get("bulk", {}))
 	_reshape()
+	for q in skirts:
+		_follow_legs(skel, q[0], q[1])
+	if spec.has("more"):
+		_weld()
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = V
@@ -400,6 +412,38 @@ func _bake(key: String, spec: Dictionary, skel: Skeleton3D, skin: Skin) -> void:
 
 
 var _deep := 1.0
+
+
+## Vạt áo càng xuống thấp càng đi theo đùi, để lúc chạy đầu gối không đâm xuyên vải.
+func _follow_legs(skel: Skeleton3D, from: int, to: int) -> void:
+	var hips := skel.find_bone("hips")
+	var l := skel.find_bone("upperleg.l")
+	var r := skel.find_bone("upperleg.r")
+	var top := _new[l].origin.y + 0.02
+	for i in range(from, to):
+		var k := 0.80 * smoothstep(0.0, 0.40, top - V[i].y)
+		var s := smoothstep(-0.16, 0.16, V[i].x)
+		for j in 4:
+			B[i * 4 + j] = [hips, l, r, 0][j]
+			W[i * 4 + j] = [1.0 - k, k * s, k * (1.0 - s), 0.0][j]
+
+
+## Gộp các đỉnh giống hệt nhau: chip đồ hoạ phải tính chuyển động cho từng đỉnh, bớt được là máy mát hơn.
+func _weld() -> void:
+	var at := {}
+	var to := PackedInt32Array()
+	var v := V; var n := N; var c := C; var b := B; var w := W; var u := U; var d := D
+	V = []; N = []; C = []; B = []; W = []; U = []; D = []
+	for i in v.size():
+		var key := [v[i].snappedf(0.0002), n[i].snappedf(0.01), c[i], u[i], b.slice(i * 4, i * 4 + 4), d[i]]
+		if not at.has(key):
+			at[key] = V.size()
+			V.append(v[i]); N.append(n[i]); C.append(c[i]); U.append(u[i]); D.append(d[i])
+			B.append_array(b.slice(i * 4, i * 4 + 4))
+			W.append_array(w.slice(i * 4, i * 4 + 4))
+		to.append(at[key])
+	for i in I.size():
+		I[i] = to[I[i]]
 
 
 ## Tô khe tối vào màu đỉnh: từ mỗi đỉnh bắn tia ra quanh, càng bị che càng sẫm; chân sẫm hơn đầu một chút.

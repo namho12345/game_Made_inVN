@@ -31,7 +31,7 @@ func of(by) -> Dictionary:
 		"soldier":
 			return of(by.tower)
 		"hero":
-			return _row(by.hid, by.hdef.name, by.hdef.look)
+			return _row(by.hid, by.hdef.name, by.suit())
 	return of("reinf")
 
 

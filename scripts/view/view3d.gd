@@ -13,6 +13,8 @@ const ToonLite = preload("res://shaders/toon_lite.gdshader")
 const RICH := {"toon": "toon_rich", "leaf": "leaf_rich", "terrain": "terrain_rich", "water3d": "water_rich"}
 const Ambience = preload("res://scripts/view/ambience.gd")
 const Still = preload("res://scripts/view/still.gd")
+const Blobs = preload("res://scripts/view/blobs.gd")
+const Scars = preload("res://scripts/view/scars.gd")
 const Lamps = preload("res://scripts/view/lamps.gd")
 
 const PX := 0.025
@@ -75,7 +77,7 @@ static var fine := false
 static var thin := false
 ## Hào quang quanh chỗ sáng: phải vẽ lại cả khung hình nhiều lượt, điện thoại chỉ bật khi chọn đồ hoạ cao.
 static var glow := true
-## Mặt trời có đổ bóng không, và chất lượng bóng (0 tắt, 1 thấp, 2 cao).
+## Có bóng không, và loại bóng (0 tắt, 1 thấp: đĩa tròn mềm dưới chân, xem blobs.gd, 2 cao: mặt trời đổ bóng thật).
 static var shadows := true
 static var shadow_q := 2
 ## Ánh sáng đẹp (chỉ máy bàn): bóng khe, nước phản chiếu, vân đất nổi, nắng xuyên lá, cỏ sỏi viền đường.
@@ -85,7 +87,13 @@ var rev := 0
 var _env: Environment
 ## Vẽ cảnh tĩnh một lần rồi giữ làm ảnh nền (xem still.gd). Bật tắt theo mức đồ hoạ.
 static var keep_still := false
+## Điện thoại để Cây đung đưa: vẫn dùng ảnh nền nhưng chụp lại 24 lần mỗi giây. Cây lay chậm nên nhìn y hệt, mà đỡ vẽ đất, cây, nhà 120 lần mỗi giây.
+static var slow_sway := false
 var still: Still
+var scars := Scars.new()   # hố thiên thạch, cây đổ
+## Mọi đám cây cỏ, để thiên thạch rơi trúng thì biết ẩn cây nào: {mm, sm (lưới đổ bóng), at (chỗ từng cây), low (cỏ, hoa, đá), off (đang ẩn → chỗ cũ)}.
+var plots: Array = []
+var blobs: Blobs   # bóng tròn dưới chân, thay bóng thật ở mức bóng Thấp
 var _sun: DirectionalLight3D
 
 var level := 0
@@ -173,6 +181,18 @@ static func leafy(wind := 0.0) -> ShaderMaterial:
 	return _mats[key]
 
 
+## Lá cháy sém của cây vừa đổ.
+static func scorched() -> ShaderMaterial:
+	if not _mats.has("leaf_chay"):
+		var m := ShaderMaterial.new()
+		m.shader = _shader("leaf")
+		m.set_shader_parameter("leaves", load("res://textures/leaves.png"))
+		m.set_shader_parameter("burnt", 1.0)
+		_lamp_up(m)
+		_mats["leaf_chay"] = m
+	return _mats["leaf_chay"]
+
+
 ## Vật liệu của người và quái: như toon() nhưng tươi hơn một chút.
 static func living() -> ShaderMaterial:
 	if not _mats.has("living"):
@@ -231,6 +251,7 @@ func setup(idx: int, path_list: Array) -> void:
 	cam.near = 2.0
 	cam.far = 90.0
 	add_child(cam)
+	add_child(scars)
 	_place_camera(1.0)
 	if _headless:
 		is_ready = true
@@ -241,7 +262,11 @@ func setup(idx: int, path_list: Array) -> void:
 	_scenery()
 	_night()
 	_push_blasts()   # vật liệu dùng chung giữa các màn: xoá vụ nổ còn sót của màn trước
+	blobs = Blobs.new()
+	add_child(blobs)
+	blobs.setup(self, model("bridge", Props.bridge))
 	_freeze()
+	scars.setup(self)
 	if not lite:
 		_creases()
 	var air := Ambience.new()
@@ -302,7 +327,7 @@ func _place_camera(k: float) -> void:
 	var dk := smoothstep(0.0, 1.0, _drift_k)
 	_zoom_now = lerpf(_zoom_now, zoom + 0.5 * dk, k)
 	_pan_now = _pan_now.lerp(pan + Vector2(sin(_drift_t * 0.09) * 120.0, cos(_drift_t * 0.07) * 50.0) * dk, k)
-	if keep_still and not drift and absf(_zoom_now - zoom) < 0.002 and _pan_now.distance_to(pan) < 0.4 and dk == 0.0:
+	if (keep_still or slow_sway) and not drift and absf(_zoom_now - zoom) < 0.002 and _pan_now.distance_to(pan) < 0.4 and dk == 0.0:
 		_zoom_now = zoom   # tới nơi thì đứng hẳn, để còn chụp ảnh nền
 		_pan_now = pan
 	var a := deg_to_rad(PITCH - (_zoom_now - 1.0) * 7.0)
@@ -374,6 +399,11 @@ func shake_trees(p: Vector2, R: float) -> void:
 	_push_blasts()
 
 
+## Có vụ nổ vừa làm cây ngả mạnh.
+func blown() -> bool:
+	return _blasts.any(func(b: Vector4) -> bool: return b.w < 0.6)
+
+
 func _push_blasts() -> void:
 	var v := PackedVector4Array(_blasts)
 	v.resize(4)
@@ -399,16 +429,16 @@ func _process(delta: float) -> void:
 		_water.mesh.material.set_shader_parameter("level", _level)
 	_place_camera(1.0 - exp(-delta * 9.0))
 	if still != null:
-		still.follow()
+		still.follow(delta)
 
 
 # ---------------------------------------------------------------- dựng cảnh
 
-## Mép bóng luôn làm mềm một chút: tắt đi thì mái ngói, mái rơm nổi sọc tối. Bóng thưa điểm ảnh hơn thì phải đẩy lệch xa hơn.
+## Mép bóng luôn làm mềm một chút: tắt đi thì mái ngói, mái rơm nổi sọc tối.
 static func _soft(s: DirectionalLight3D) -> void:
 	s.shadow_blur = 0.8
-	s.shadow_bias = 0.08 if shadow_q <= 1 else 0.04
-	s.shadow_normal_bias = 2.0 if shadow_q <= 1 else 1.2
+	s.shadow_bias = 0.04
+	s.shadow_normal_bias = 1.2
 
 
 ## Nắng gắt hơn, bóng râm sâu hơn khi bật Ánh sáng đẹp; bóng khe đã lo phần chuyển.
@@ -560,7 +590,7 @@ func _lights() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.look_at_from_position(Vector3(-7, 12, 6.5), Vector3.ZERO)
 	sun.light_color = mood.sun
-	sun.shadow_enabled = shadows
+	sun.shadow_enabled = shadows and shadow_q > 1
 	sun.shadow_opacity = 0.82
 	_soft(sun)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -610,8 +640,10 @@ func _freeze() -> void:
 func refresh() -> void:
 	rev += 1
 	if _sun != null:
-		_sun.shadow_enabled = shadows
+		_sun.shadow_enabled = shadows and shadow_q > 1
 		_soft(_sun)
+	if blobs != null:
+		blobs.refresh()
 	for si in _tree_shadows:
 		si.visible = shadows and shadow_q > 1
 	for k in _mats:
@@ -691,7 +723,7 @@ func set_lamps(list: Array, steady: Array) -> void:
 
 ## Đang kéo, phóng bản đồ, hoặc vừa đổi mức: lúc này máy vẽ nặng hơn bình thường, đừng lấy làm số đo.
 func unsettled() -> bool:
-	return keep_still and still != null and not still.on
+	return (keep_still or slow_sway) and still != null and not still.on
 
 
 func _params(m: ShaderMaterial) -> void:
@@ -1051,7 +1083,8 @@ func _in_frame(at: Vector3) -> bool:
 	return s.x > -55.0 - side and s.x < 1015.0 + side and s.y > -25.0 - tall and s.y < 740.0 + tall
 
 
-func _many(m: Mesh, xs: Array, shadow := true) -> void:
+## plant: cây cỏ, thiên thạch phá được (bệ đá của ô xây thì không).
+func _many(m: Mesh, xs: Array, shadow := true, plant := true) -> void:
 	xs = xs.filter(func(x): return _in_frame(x.origin))
 	if xs.is_empty():
 		return
@@ -1067,9 +1100,14 @@ func _many(m: Mesh, xs: Array, shadow := true) -> void:
 	if not shadow or _shades.has(m):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	var plot := {"mm": mm, "sm": null, "low": not (shadow and _shades.has(m)) or m.get_aabb().end.y < 0.7, "off": {},
+		"at": PackedVector2Array(xs.map(func(x): return Vector2(x.origin.x, x.origin.z) / PX + CENTER))}
+	if plant:
+		plots.append(plot)
 	if shadow and _shades.has(m):
 		var sm := mm.duplicate() as MultiMesh
 		sm.mesh = _shades[m]
+		plot.sm = sm
 		var si := MultiMeshInstance3D.new()
 		si.multimesh = sm
 		si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -1086,7 +1124,7 @@ func _scenery() -> void:
 	for s in map.slots:
 		# (bệ đá nằm yên cả khi có tháp ở trên)
 		slots_xf.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at(s)))
-	_many(model("slot", Props.slot), slots_xf)
+	_many(model("slot", Props.slot), slots_xf, true, false)
 	place(model("gate", Houses.gate), map.gate[0], PI / 2.0 * map.gate[1], 1.0, 0.0)
 	for b in map.bridges:
 		var br := place(model("bridge", Props.bridge), b)

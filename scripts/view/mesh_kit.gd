@@ -3,7 +3,8 @@ extends RefCounted
 ## Màu lưu theo đỉnh. Màu có alpha < 1 là phần tự phát sáng.
 
 ## Màu nào là kim loại (và bóng tới mức nào). Đỉnh mang đúng màu này sẽ có ánh kim, xem shaders/toon.gdshader.
-const METAL := {Color("#f0c04a"): 1.0, Color("#c3ccd6"): 0.9, Color("#dfe5ec"): 0.9, Color("#6a6f7a"): 0.6}
+const METAL := {Color("#f0c04a"): 1.0, Color("#c3ccd6"): 0.9, Color("#dfe5ec"): 0.9, Color("#6a6f7a"): 0.6,
+	Color("#dc9a40"): 0.9, Color("#d6dfee"): 0.9, Color("#4b5168"): 0.7}   # đồng, bạc, thép đen của tướng (regalia.gd)
 
 ## Bản nhẹ cho điện thoại (View3D.model bật lên lúc dựng): bớt cạnh ống tròn, bỏ vát cạnh khối nhỏ, ngói và rạ to hơn một chút.
 ## Trên màn điện thoại một cây chỉ cao vài chục điểm ảnh nên nhìn không khác, mà nhẹ hơn mấy lần.

@@ -150,12 +150,16 @@ func home(looks: Array, area: Vector2, px: float) -> void:
 
 
 ## Một nhân vật đứng giữa khung.
-func person(key: String, area: Vector2, px: float) -> void:
+## fresh: vừa thay đồ mới thì nảy lên, chớp sáng một cái.
+func person(key: String, area: Vector2, px: float, fresh := false) -> void:
 	if not _open("person" + key, area, px):
 		return
 	_camera(Vector3(0, 1.75, 9.0), Vector3(0, 1.02, 0), 17.5)
-	var face := -0.5 if key == "hero" else 0.42   # đại đao dài, quay sang trái thì lưỡi đao mới lọt trong khung
+	var face := -0.5 if Actor.Cast.base(key) == "hero" else 0.42   # đại đao dài, quay sang trái thì lưỡi đao mới lọt trong khung
 	_actor(key, Vector3(0, LIFT.get(key, 0.0), 0), face, SIZES.get(key, 1.0) * (0.84 if key.begins_with("hero") else 0.92))
+	if fresh:
+		_acts[-1][0]._born = 0.2
+		_acts[-1][0]._flash = 1.0
 
 
 ## Một loại trụ ở dạng `look`, có người đứng trong như ngoài trận.

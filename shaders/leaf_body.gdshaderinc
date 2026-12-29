@@ -2,6 +2,7 @@
 #include "wind.gdshaderinc"
 uniform sampler2D leaves : source_color, filter_linear_mipmap, repeat_disable;
 uniform float wind = 0.0;
+uniform float burnt = 0.0;   // 1: lá cháy sém (cây đổ vì thiên thạch)
 #ifdef RICH
 #include "lamp.gdshaderinc"
 varying vec3 hue;
@@ -32,6 +33,7 @@ void fragment() {
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5;
 	c *= hue * mix(0.70, 1.20, smoothstep(0.15, 0.95, up));
 #endif
+	c = mix(c, vec3(dot(c, vec3(0.35, 0.55, 0.10))) * vec3(0.62, 0.40, 0.24), burnt * 0.85);
 	ALBEDO = c;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = c * rim * 0.12;

@@ -110,6 +110,7 @@ var _still := false
 
 
 func clear() -> void:
+	game.view.scars.clear()
 	for id in _actors:
 		_actors[id].free_all()
 	for r in _dying + lingering + _leaving:
@@ -189,6 +190,7 @@ func sync(dt: float) -> void:
 	else:
 		now += dt
 	Actor.thrift = _actors.size() > 40
+	Actor.swift = game.phone and Engine.max_fps > 60
 	_sync_actors(dt)
 	_sync_towers(dt)
 	_sync_shells(dt)
@@ -197,6 +199,8 @@ func sync(dt: float) -> void:
 	_sync_traps(dt)
 	_sync_graves(dt)
 	_sync_ground()
+	game.view.scars.follow(game.fx, dt)
+	game.view.blobs.follow(self)
 	if game.map.night:
 		_sync_lamps()
 
@@ -210,7 +214,7 @@ static func yaw_of(d: Vector2) -> float:
 func _spawn(id: int, o, at: Vector2, face: float, size: float, how: String) -> Rec:
 	var a = Actor.new()
 	add_child(a)
-	a.setup(o.look(), game.view.at(at), face)
+	a.setup(o.suit() if "ranks" in o else o.look(), game.view.at(at), face)
 	a.floor_at = game.view.ground
 	a.scl *= size
 	a.appear(how if not _still else "")

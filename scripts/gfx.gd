@@ -5,7 +5,7 @@ const NAMES := ["Thấp", "Vừa", "Cao", "Rất cao"]
 ## Người chơi tự chỉnh từng mục (trang Đồ hoạ trong menus.gd): save.gfx bằng số này, các mục nằm ở save.gfx_own.
 const OWN := 4
 ## res: độ nét của khung 3D, điện thoại tính bằng số dòng (0 là đủ mọi điểm ảnh của màn hình), máy bàn tính bằng phần trăm.
-## aa: khử răng cưa 0 tắt, 1 là 2x, 2 là 4x (đã vẽ 150% rồi thu lại thì 2x nhìn y như 4x). shadow: bóng đổ 0 tắt, 1 thấp, 2 cao.
+## aa: khử răng cưa 0 tắt, 1 là 2x, 2 là 4x (đã vẽ 150% rồi thu lại thì 2x nhìn y như 4x). shadow: bóng đổ 0 tắt, 1 thấp (đĩa tròn mềm dưới chân, gần như không tốn gì), 2 cao.
 ## sway: cây đung đưa; tắt thì đất, cây, nhà chỉ vẽ một lần làm nền (xem view/still.gd), là khoản nhẹ máy nhất.
 ## glow: hào quang, crisp: lớp làm nét, cả hai phải đọc lại cả khung hình nên tốn trên chip điện thoại. full: nhân vật đủ chi tiết.
 ## rich: Ánh sáng đẹp (bóng khe, nước phản chiếu, vân đất nổi, nắng xuyên lá), chỉ máy bàn có.
@@ -21,8 +21,8 @@ const DESK := [
 	{"res": 150, "aa": 1, "shadow": 2, "sway": true, "glow": true, "crisp": true, "full": true, "rich": true}]
 const RES_PHONE := [540, 720, 900, 1080, 0]
 const RES_DESK := [70, 100, 150]
-## Tự động chỉ lên tới mức này. Điện thoại dừng ở Cao, để còn mát máy.
-const TOP_PHONE := 2
+## Tự động chỉ lên tới mức này. Điện thoại dừng ở Vừa: dư sức cũng không vẽ thêm, để còn mát máy.
+const TOP_PHONE := 1
 const TOP_DESK := 3
 
 
@@ -98,6 +98,54 @@ static func ask_rate(rate: int) -> void:
 	var surface: Variant = _java(["getGodot", "getRenderView", "getView", "getHolder", "getSurface"])
 	if surface is Object and surface.has_java_method("setFrameRate"):   # có từ Android 11
 		surface.setFrameRate(float(rate), 0)
+
+
+## Máy đang nóng cỡ nào: 0 bình thường, 1 nóng (về 60 hình mỗi giây, hình vẫn đẹp y nguyên), 2 rất nóng (vẽ nhẹ bớt, 30 hình). Android 10 trở lên mới cho hỏi, không hỏi được thì coi như mát.
+static func heat() -> int:
+	if not Engine.has_singleton("AndroidRuntime"):
+		return 0
+	var o: Variant = Engine.get_singleton("AndroidRuntime").getActivity()
+	if not o is Object or not o.has_java_method("getSystemService"):
+		return 0
+	var power: Variant = o.getSystemService("power")
+	if not power is Object:
+		return 0
+	var status: Variant = power.getCurrentThermalStatus() if power.has_java_method("getCurrentThermalStatus") else 0
+	# độ nóng dự đoán sau 10 giây, 1 là lúc máy tự bóp chip; máy nào không đo được thì trả về NaN
+	var near: Variant = power.getThermalHeadroom(10) if power.has_java_method("getThermalHeadroom") else 0.0
+	return heat_of(status if status is int else 0, near if near is float else 0.0)
+
+
+static func heat_of(status: int, near: float) -> int:
+	if is_nan(near):
+		near = 0.0
+	if status >= 3 or near >= 1.0:
+		return 2
+	return 1 if status == 2 or near >= 0.92 else 0
+
+
+## Các mục đồ hoạ sau khi bớt cho máy nguội; mục nào vốn đã nhẹ hơn thì giữ nguyên.
+static func cooler(q: Dictionary, hot: int) -> Dictionary:
+	if hot < 2:
+		return q
+	var out := q.duplicate()
+	out.res = 720 if q.res == 0 else mini(q.res, 720)
+	out.aa = mini(q.aa, 1)
+	out.shadow = mini(q.shadow, 1)
+	for k in ["sway", "glow", "crisp", "full", "rich"]:
+		out[k] = false
+	return out
+
+
+## Nóng lên thì theo ngay, nguội xuống thì phải nguội suốt một phút rưỡi mới tin, kẻo hình đổi qua đổi lại. Trả về mức nóng nên theo.
+var _mild := 0.0
+
+func settle(was: int, reading: int, secs: float) -> int:
+	_mild = _mild + secs if reading < was else 0.0
+	if reading < was and _mild < 90.0:
+		return was
+	_mild = 0.0
+	return reading
 
 
 ## Đếm số giây máy bị đuối và số giây máy quá thảnh thơi, đủ lâu thì trả về -1 (hạ mức) hoặc 1 (lên mức).
