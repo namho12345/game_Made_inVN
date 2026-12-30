@@ -42,6 +42,8 @@ static func rules(m: Dictionary) -> Array:
 	var out := []
 	if m.night:
 		out.append(Lang.t("Ban đêm"))
+	if m.storm:
+		out.append(Lang.t("Mưa giông, sét đánh quái"))
 	if m.has("graves"):
 		out.append(Lang.t("%d mồ hoang") % m.graves.at.size())
 	if m.has("flood"):
@@ -64,6 +66,8 @@ static func rules(m: Dictionary) -> Array:
 
 ## Trụ bị cấm riêng ở màn này: màn trước đó đã cho dùng rồi mà màn này lại không.
 static func banned(m: Dictionary) -> Array:
+	if m.has("dare"):   # thử thách tự nói luật của nó
+		return []
 	return ALL_TOWERS.filter(func(k): return not m.towers.has(k) and opens_at(k) < m.num - 1)
 
 
@@ -83,6 +87,8 @@ static func towers_in(r: int) -> Array:
 
 ## Chiêu dùng được ở màn m.
 static func spells_in(m: Dictionary) -> Array:
+	if m.get("bare", false):
+		return []
 	return Data.ABIL.keys().filter(func(k): return Data.ABIL[k].from <= m.num)
 
 
@@ -132,6 +138,13 @@ static func counters(kind: String, foe: String) -> bool:
 ## Loại quái này đáng lo chừng nào: vừa đông vừa trâu thì càng đáng lo.
 static func _threat(foe: String, n: int) -> float:
 	return sqrt(maxf(n, 1.0) * minf(Data.ENEMIES[foe].hp, 600.0))
+
+
+## Nhà khắc được loại quái foe trong các nhà dùng được: những loại chưa mang theo trước, mang đủ rồi thì chính những loại đang mang. [danh sách, đã mang chưa]
+static func answer(foe: String, all: Array, had: Array) -> Array:
+	var good := all.filter(func(k): return counters(k, foe))
+	var new := good.filter(func(k): return not had.has(k))
+	return [new, false] if not new.is_empty() else [good, true]
 
 
 ## Bộ nhà nên mang vào màn m: nhà nào khắc được nhiều quái của màn thì lấy trước.
@@ -191,7 +204,7 @@ static func _read() -> void:
 			m.merge({"made": k, "waves": Waves.WAVES[k], "gold": Waves.START_GOLD[k], "hp": Waves.HP_MUL[k], "hp_step": Waves.HP_STEP[k]})
 		else:
 			m = _from_json(q)
-		m.merge({"night": false, "gap": Data.WAVE_GAP, "lives": Data.START_LIVES, "towers": towers_in(r), "poor": false, "fog": false})
+		m.merge({"night": false, "storm": false, "gap": Data.WAVE_GAP, "lives": Data.START_LIVES, "towers": towers_in(r), "poor": false, "fog": false})
 		m.boss = m.waves.any(func(w): return w.any(func(g): return Data.ENEMIES[g.t].get("boss", false)))
 		m.id = q.id
 		m.region = r
@@ -214,6 +227,8 @@ static func _from_json(q: Dictionary) -> Dictionary:
 		return o))
 	if q.has("night"):
 		m.night = true
+	if q.has("storm"):
+		m.storm = true
 	if q.has("graves"):
 		m.graves = {"at": q.graves.at.map(_v), "waves": q.graves.waves.map(func(w): return int(w)), "who": q.graves.who}
 	if q.has("gap"):

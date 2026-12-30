@@ -12,6 +12,8 @@ static var path := "user://save.cfg"
 
 ## Điểm nâng cấp thêm khi thắng mức Khó của một màn lần đầu.
 const HARD_POINT := 1
+## Điểm nâng cấp cho mỗi ngày thắng thử thách.
+const DARE_POINT := 1
 
 ## Mã màn -> số sao cao nhất.
 var stars := {}
@@ -57,6 +59,11 @@ var forms := {}
 var deeds := {}
 ## Mã màn -> bộ nhà và chiêu người chơi chọn lần gần nhất ở màn đó (xem Levels.kit).
 var kits := {}
+## Thử thách của hôm nay (xem dare.gd), và ngày -> đã thắng thử thách ngày đó.
+var dare := {}
+var dares := {}
+## Săn trùm: một lượt hạ được nhiều nhất mấy con, và hạ đủ nhanh nhất trong bao nhiêu giây (0 là chưa hạ đủ).
+var hunt := {"n": 0, "t": 0}
 ## Số thứ tự vùng -> đã xem lời mở đầu.
 var visited := {}
 ## Ván đang đánh dở (xem keep.gd), rỗng nếu không có. Nằm ở tệp riêng, xem battle_path.
@@ -125,6 +132,7 @@ func _init() -> void:
 	# phải đọc hai thứ này trước khi soát điểm ở dưới, vì chúng cho thêm điểm
 	hard = _dict(c, "muc_kho")
 	feats = _dict(c, "thanh_tuu")
+	dares = _dict(c, "thu_thach_da_thang")
 	if points() < 0:
 		ranks = {}   # tệp hỏng hoặc bị sửa tay: trả lại hết điểm
 		spells = {}
@@ -157,6 +165,9 @@ func _init() -> void:
 	deeds = _dict(c, "viec_da_lam")
 	visited = _dict(c, "vung_da_vao")
 	kits = _dict(c, "bo_nha")
+	dare = _dict(c, "thu_thach")
+	var hu := _counts(c, "san_trum")
+	hunt = {"n": int(hu.get("n", 0)), "t": int(hu.get("t", 0))}
 
 
 func _dict(c: ConfigFile, key: String) -> Dictionary:
@@ -211,6 +222,9 @@ func store() -> void:
 	c.set_value("tien_trinh", "viec_da_lam", deeds)
 	c.set_value("tien_trinh", "vung_da_vao", visited)
 	c.set_value("tien_trinh", "bo_nha", kits)
+	c.set_value("tien_trinh", "thu_thach", dare)
+	c.set_value("tien_trinh", "thu_thach_da_thang", dares)
+	c.set_value("tien_trinh", "san_trum", hunt)
 	if c.save(path + ".tam") == OK:
 		_move(path + ".tam", path)
 
@@ -329,6 +343,22 @@ func add_best(i: int, wave: int) -> void:
 		store()
 
 
+## Thắng thử thách của ngày day. Mỗi ngày chỉ được điểm một lần; trả về số điểm vừa nhận.
+func win_dare(day: String) -> int:
+	var more := 0 if dares.has(day) else DARE_POINT
+	dares[day] = true
+	store()
+	return more
+
+
+## Săn trùm: lượt này đã hạ n con; sec là số giây đã đánh nếu vừa hạ đủ.
+func add_hunt(n: int, sec := 0) -> void:
+	hunt.n = maxi(hunt.n, n)
+	if sec > 0 and (hunt.t == 0 or sec < hunt.t):
+		hunt.t = sec
+	store()
+
+
 ## Đếm quái đã giết. Không ghi tệp ngay: hết ván hoặc rời màn mới ghi.
 func slay(kind: String, boss: bool) -> void:
 	kills += 1
@@ -359,9 +389,9 @@ func ranks_of(id: String) -> Array:
 	return ranks.get(id, [1, 0, 0]).duplicate()
 
 
-## Tổng điểm nâng cấp đã nhận: mỗi sao một điểm, mỗi màn thắng mức Khó thêm HARD_POINT, và điểm thưởng của thành tựu.
+## Tổng điểm nâng cấp đã nhận: mỗi sao một điểm, mỗi màn thắng mức Khó thêm HARD_POINT, mỗi ngày thắng thử thách thêm DARE_POINT, và điểm thưởng của thành tựu.
 func earned() -> int:
-	return total_stars() + Feats.bonus(feats) + HARD_POINT * range(Levels.count()).filter(hard_won).size()
+	return total_stars() + Feats.bonus(feats) + DARE_POINT * dares.size() + HARD_POINT * range(Levels.count()).filter(hard_won).size()
 
 
 ## Điểm nâng cấp chưa dùng.

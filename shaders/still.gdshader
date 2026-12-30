@@ -11,12 +11,14 @@ uniform float px = 0.025;
 uniform vec2 center = vec2(480.0, 326.0);
 uniform vec2 region_size = vec2(1480.0, 1360.0);
 uniform vec2 region_pos = vec2(-260.0, -460.0);
-uniform float shade = 0.45;   // bóng của quái, trụ, tướng làm nền tối đi bấy nhiêu
+uniform vec2 slide = vec2(0.0);   // cả khung hình đang xê đi bao nhiêu vì rung (view3d.gd)
+uniform vec3 shade = vec3(0.65);   // bóng của quái, trụ, tướng làm nền tối đi bấy nhiêu
 void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
 void fragment() {
-	vec3 c = texture(shot, SCREEN_UV).rgb;
-	if (fade < 1.0) c = mix(texture(shot_old, SCREEN_UV).rgb, c, fade);
-	vec3 k = floor(texture(shot_depth, SCREEN_UV).rgb * 255.0 + 0.5);
+	vec2 uv = SCREEN_UV + slide;
+	vec3 c = texture(shot, uv).rgb;
+	if (fade < 1.0) c = mix(texture(shot_old, uv).rgb, c, fade);
+	vec3 k = floor(texture(shot_depth, uv).rgb * 255.0 + 0.5);
 	float d = (k.r + (k.g + k.b / 255.0) / 255.0) / 255.0;
 	DEPTH = d;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
@@ -31,7 +33,7 @@ void fragment() {
 		if (abs(w.y / px - h) < 3.0) decals(lp, TIME, c, em, 0.6);   // chỉ mặt đất, không vẽ lên mái nhà, ngọn cây; nền đã tính sáng tối rồi nên màu vẽ thêm phải dịu bớt
 	}
 	ALBEDO = c;
-	EMISSION = em + c * (1.0 - shade);
+	EMISSION = em + c * (vec3(1.0) - shade);
 	ROUGHNESS = 1.0;
 }
-void light() { DIFFUSE_LIGHT += vec3(ATTENUATION * shade); }
+void light() { DIFFUSE_LIGHT += ATTENUATION * shade; }

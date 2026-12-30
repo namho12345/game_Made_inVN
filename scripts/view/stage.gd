@@ -38,6 +38,7 @@ class Rec:
 	## Đã có bụi riêng theo nhịp giậm chân trong luật chơi (Quỷ Núi, Vua Xương, Hoả Thần).
 	var stomper := false
 	var up := 0.0
+	var g0 := NAN   # mặt đất dưới chân cao bao nhiêu
 	var name := ""
 	var last := Vector2.ZERO
 	var face := 0.0
@@ -494,7 +495,9 @@ func _move(r: Rec, o, dt: float, face: float, up: float, spd: float) -> void:
 		face = yaw_of(d)
 	r.face = face
 	# lên xuống bậc đất cho êm, không giật
-	var g0: float = game.view.ground(o.position)
+	if d != Vector2.ZERO or is_nan(r.g0):
+		r.g0 = game.view.ground(o.position)
+	var g0: float = r.g0
 	r.h = lerpf(r.h, maxf(g0, -0.12), 1.0 - exp(-dt * 16.0))
 	if r.flying:
 		r.a.air = up   # để lúc gục rơi đúng xuống mặt đất

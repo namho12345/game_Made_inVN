@@ -7,6 +7,7 @@ const Data = preload("res://scripts/data.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Keep = preload("res://scripts/keep.gd")
+const Dare = preload("res://scripts/dare.gd")
 ## [màn, mức chơi, đợt bắt đầu, số giây đánh trước khi chụp, loại quái thả thêm]
 const CASES := [
 	[0, "", 0, 0.0, []],
@@ -20,6 +21,8 @@ const CASES := [
 	[39, "", 6, 22.0, ["golem", "golem", "ogre"]],
 	[45, "", 7, 16.0, ["corpse", "corpse", "corpse", "wisp", "bull"]],
 	[49, "", 8, 20.0, ["treant", "corpse", "corpse", "bull"]],
+	[17, "daily", 4, 16.0, ["orc", "goblin"]],
+	[9, "hunt", 1, 15.0, ["wolfking"]],
 ]
 
 var game
@@ -86,13 +89,19 @@ func _setup(i: int) -> void:
 	var c: Array = CASES[i]
 	var g = game
 	g.mode = c[1]
+	g.dare = {}
+	if c[1] == "daily":
+		g.dare = {"day": "2026-01-02", "id": Levels.get_level(c[0]).id, "rule": "storm", "far": 2}
+	elif c[1] == "hunt":
+		g.dare = Dare.hunt(g.save)
+		g.felled = 1
 	g.save.heroes = [Heroes.ORDER[i % 5], Heroes.ORDER[(i + 2) % 5]]
 	for id in Heroes.ORDER:
 		g.save.ranks[id] = [3, 3, 3]
 	for id in Data.ABIL:
 		g.save.spells[id] = [i % 2, 1 + i % 3]
 	seed(100 + i)
-	g.kit = {} if i % 2 == 0 else Levels.kit(Levels.get_level(c[0]))
+	g.kit = {} if i % 2 == 0 else Levels.kit(Dare.board(c[0], c[1], g.dare))
 	await g.start_level(c[0])
 	g.lives = 500
 	g.gold = 99999
@@ -109,6 +118,9 @@ func _setup(i: int) -> void:
 			for r in q + 1:
 				g.learn(g.slots[k].tower, q)
 	g.gold = 321
+	if c[1] == "endless":
+		g.lucky = {"might": 2, "slow": 1, "calm": 1}
+		g.stats.leak("bat", 3)
 	g.wave = c[2] if not g.map.has("flood") else g.map.flood.waves[0] - 1
 	g._extend_waves()
 	if c[3] == 0.0:
@@ -124,6 +136,7 @@ func _setup(i: int) -> void:
 	g.sell(g.slots[1].tower)
 	g.slots[2].tower.freeze(3.5, "ice")
 	g.erupt_t = 0.8
+	g.storm_t = 6.0
 	g.heroes[0].hurt(1e6)
 	g.cast_ability("reinf", g.heroes[1].position)
 	g.cast_ability("horn", Vector2.ZERO)
@@ -419,6 +432,16 @@ func _progress() -> void:
 	sv.stars = {Levels.get_level(0).id: 3, Levels.get_level(1).id: 2}
 	sv.store()
 	_check(Save.new().total_stars() == 5, "mở lại phải còn sao")
+	var was: int = sv.points()
+	_check(sv.win_dare("2026-01-02") == 1 and sv.win_dare("2026-01-02") == 0 and sv.win_dare("2026-01-03") == 1, "mỗi ngày thắng thử thách được điểm một lần")
+	sv.add_hunt(4)
+	sv.add_hunt(2)
+	sv.add_hunt(6, 500)
+	sv.add_hunt(6, 700)
+	sv.dare = {"day": "2026-01-03", "id": Levels.get_level(6).id, "rule": "bat", "far": 0}
+	sv.store()
+	var back = Save.new()
+	_check(back.points() == was + 2 and back.dares == sv.dares and back.dare == sv.dare and back.hunt == {"n": 6, "t": 500}, "mở lại phải còn thử thách và kỷ lục săn trùm: %s %s" % [back.dares, back.hunt])
 	sv.stars[Levels.get_level(2).id] = 1
 	sv.store()
 	var good := FileAccess.get_file_as_bytes(Save.path)

@@ -9,12 +9,13 @@ const Heroes = preload("res://scripts/heroes.gd")
 const Tower = preload("res://scripts/tower.gd")
 const Enemy = preload("res://scripts/enemy.gd")
 const Unit = preload("res://scripts/unit.gd")
+const Dare = preload("res://scripts/dare.gd")
 
 ## Đổi cách ghi, hoặc đổi luật tới mức ván cũ không đánh tiếp được, thì tăng số này: ván lưu từ bản trước sẽ bị bỏ.
 const VERSION := 1
 ## Biến của ván (game.gd) được chép nguyên.
-const GAME := ["gold", "lives", "wave", "t", "countdown", "cd", "speed", "old_best", "erupt_t", "spawn_queue", "_summoned", "projectiles", "clouds", "traps", "horn_t", "horn_k", "pools", "graves"]
-const STATS := ["kills", "built", "spells", "faints"]
+const GAME := ["gold", "lives", "wave", "t", "countdown", "cd", "speed", "old_best", "erupt_t", "storm_t", "felled", "spawn_queue", "_summoned", "projectiles", "clouds", "traps", "horn_t", "horn_k", "pools", "graves", "luck", "lucky", "retried"]
+const STATS := ["kills", "built", "spells", "faints", "leaks"]
 ## Biến không chép: dựng lại được từ dữ liệu game, hoặc chỉ để vẽ.
 const SKIP := ["game", "path", "def", "hdef", "slot", "rage", "hits", "end", "e", "q"]
 
@@ -40,10 +41,10 @@ static func mark(m: Dictionary) -> String:
 
 ## Ván đã lưu có còn chơi tiếp được với bản game này không.
 static func usable(q: Dictionary) -> bool:
-	if q.get("version") != VERSION or not q.get("mode") in ["", "hard", "endless"]:
+	if q.get("version") != VERSION or not q.get("mode") in ["", "hard", "endless", "daily", "hunt"]:
 		return false
 	var i := Levels.index_of(str(q.get("id")))
-	return i >= 0 and q.get("mark") == mark(Levels.get_level(i)) \
+	return i >= 0 and q.get("mark") == mark(Dare.board(i, q.mode, q.get("dare", {}))) \
 		and q.towers.all(func(x): return Data.TOWERS.has(x.kind)) and q.enemies.all(func(x): return Data.ENEMIES.has(x.kind)) \
 		and q.units.all(func(x): return x.kind != "hero" or Heroes.HEROES.has(x.hid))
 
@@ -70,8 +71,8 @@ func _pack(g) -> Dictionary:
 				sold += 1
 		_rows.append([key, st.sources[k]])
 	_rows.append(["", st.lost])
-	var m: Dictionary = g.Levels.get_level(g.level)
-	var q := {"version": VERSION, "id": m.id, "mark": mark(m), "mode": g.mode, "kit": g.kit, "flood": g.view.flood, "game": {}, "stats": {}}
+	var m: Dictionary = g.base()
+	var q := {"version": VERSION, "id": m.id, "mark": mark(m), "mode": g.mode, "dare": g.dare, "kit": g.kit, "flood": g.view.flood, "game": {}, "stats": {}}
 	for k in GAME:
 		q.game[k] = _out(g.get(k))
 	for k in STATS:
@@ -181,7 +182,8 @@ func _unpack(g, q: Dictionary) -> void:
 			st.sources["tru%d" % _lists.tru[int(key.substr(1))].get_instance_id() if key.begins_with("@") else key] = row
 		_lists.dong[key] = row
 	for k in STATS:
-		st.set(k, _in(q.stats[k]))
+		if q.stats.has(k):
+			st.set(k, _in(q.stats[k]))
 	for k in GAME:
 		if q.game.has(k):   # ván lưu từ bản cũ chưa có mồ hoang
 			g.set(k, _in(q.game[k]))

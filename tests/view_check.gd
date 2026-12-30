@@ -66,7 +66,7 @@ func _run() -> void:
 		await _ready_level()
 		game.save.gfx = 3   # máy chạy test chậm thì Tự động sẽ đổi mức giữa chừng
 		game.use_gfx()
-		for part in ["_sharp", "_levels", "_meteor", "_boss_down", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_aid", "_new_houses", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_resume", "_dice", "_soak"]:
+		for part in ["_sharp", "_levels", "_meteor", "_boss_down", "_linger", "_hero", "_stomp", "_crowd", "_sell", "_aid", "_new_houses", "_escape", "_pause", "_ending", "_restart", "_menus", "_travel", "_resume", "_dice", "_weather", "_soak"]:
 			var t0 := Time.get_ticks_msec()
 			var e0 := errors.n
 			await call(part)
@@ -155,6 +155,18 @@ func _levels() -> void:
 	game.save.gfx = 1
 	game.use_gfx()
 	await _frames(12)
+	# rung màn hình: chỉ xê khung hình, không được bỏ ảnh nền
+	var taken: int = game.view.still.shots
+	var kept: bool = game.view.still.on
+	var most := 0.0
+	game.shake = 12.0
+	for i in 40:
+		await _frames(1)
+		kept = kept and game.view.still.on
+		most = maxf(most, game.view.slid.length())
+	_check(kept and game.view.still.shots == taken, "rung màn hình làm mất ảnh nền")
+	_check(most > 0.0 and most < 0.03, "rung màn hình xê khung %.4f" % most)
+	_check(game.view.slid == Vector2.ZERO and game.view.cam.projection == Camera3D.PROJECTION_PERSPECTIVE, "rung xong mà khung hình chưa về chỗ cũ")
 	game.stage.visible = false
 	await _frames(3)
 	var a := _tone()
@@ -855,3 +867,32 @@ func _census() -> Dictionary:
 		"vật thể": Performance.get_monitor(Performance.OBJECT_COUNT), "MB": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 		"hoãn": f._later.size(), "gục": s._dying.size() + s.lingering.size(), "vòng": f.rings.size(), "chữ": f.texts.size(), "vệt": f._bolts.size() + f._slashes.size() + f._dashes.size(),
 		"đạn": s.shot_count(), "mất đích": s.lost_count(), "nhân vật": s._actors.size()}
+
+
+## Đổi luật của một màn thì cảnh phải dựng lại cho đúng: đêm giông có mưa, có chớp; chơi thường thì trời lại như cũ.
+func _weather() -> void:
+	var rain := func(): return game.view.find_children("*", "MultiMeshInstance3D", true, false).filter(func(n): return n.material_override is ShaderMaterial and n.material_override.shader.resource_path.get_file() in ["rain.gdshader", "splash.gdshader", "puddle.gdshader"]).size()
+	var id: String = game.Levels.get_level(lv).id
+	var night: bool = game.map.night
+	game.mode = "daily"
+	game.dare = {"day": "2026-01-01", "id": id, "rule": "storm", "far": 0}
+	game.start_level(lv)
+	await _ready_level()
+	_check(game.view.map.night and rain.call() == 3, "đêm giông phải có mưa, giọt vỡ và vũng nước, đang có %d lớp" % rain.call())
+	_board()
+	_foe("ogre", 260.0)
+	await _frames(20)
+	game.storm_t = 0.0
+	await _frames(2)
+	_check(game._glare.visible and game._glare.color.b > 0.05, "sét đánh thì phải chớp sáng")
+	await _frames(70)
+	_check(not game._glare.visible, "chớp phải tắt")
+	_check(game.sfx._rain.playing and game.sfx._rain.volume_db > -30.0, "phải nghe tiếng mưa")
+	game.save.drop_battle()
+	game.mode = ""
+	game.dare = {}
+	game.start_level(lv)
+	await _ready_level()
+	_check(game.view.map.night == night and rain.call() == (3 if game.map.storm else 0), "chơi thường thì hết giông")
+	await _frames(150)
+	_check(game.map.storm or not game.sfx._rain.playing, "hết giông thì tiếng mưa phải dứt")

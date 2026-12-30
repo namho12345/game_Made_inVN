@@ -24,6 +24,11 @@ func _initialize() -> void:
 	root.add_child(game)
 
 
+## Luồng nền phải bung hết tiếng động ra bộ nhớ (audio.gd), kẻo mỗi lần phát lại phải giải nén.
+func _unpacked(list: Array) -> bool:
+	return list.all(func(st): return st is AudioStreamWAV and st.get_length() > 0.02)
+
+
 func _process(_delta: float) -> bool:
 	# phải đứng đầu: lỗi script ở dưới cắt ngang hàm thì vẫn hết giờ được
 	if Time.get_ticks_msec() - start > (10000 if errors.n > 0 else 60000):
@@ -31,7 +36,7 @@ func _process(_delta: float) -> bool:
 		quit(1)
 		return true
 	var s = game.sfx
-	if s != null and game.menus != null and not game.loading and s._track != "":
+	if s != null and game.menus != null and not game.loading and s._track != "" and s.sounds.values().all(_unpacked):
 		var missing := USED.filter(func(n): return not s.sounds.has(n))
 		for key in s.voices:
 			for i in s.voices[key].size():

@@ -21,7 +21,8 @@ float away(vec2 p, float seed) {
 float high(vec2 p, float seed, float deep) {
 	float r = away(p, seed);
 	float b = min(r / 0.46, 1.0);
-	float rim = exp(-pow((r - 0.50) / 0.075, 2.0)) * (0.06 + 0.05 * noise(p * 9.0 + seed * 50.0));
+	float off = (r - 0.50) / 0.075;   // tự nhân, đừng dùng pow(): số âm mà đưa vào pow() thì chip điện thoại trả về rác, hiện thành ô đen
+	float rim = exp(-off * off) * (0.06 + 0.05 * noise(p * 9.0 + seed * 50.0));
 	return deep * (-0.26 * (1.0 - b * b) + rim);
 }
 void vertex() {

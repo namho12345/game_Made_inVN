@@ -6,6 +6,7 @@ const Data = preload("res://scripts/data.gd")
 const Moves = preload("res://scripts/view/moves.gd")
 const Rage = preload("res://scripts/rage.gd")
 const Waves = preload("res://scripts/waves.gd")
+const Bond = preload("res://scripts/bond.gd")
 
 const HEAL_CD := 4.0
 const HEAL_RADIUS := 70.0
@@ -86,6 +87,9 @@ var wet_t := 0.0
 var wet_k := 0.0
 var brace_t := 0.0
 var hush_t := 0.0
+## Còn dính băng bấy nhiêu giây, và còn bấy nhiêu giây nữa mới dính ăn ý lại được (xem bond.gd).
+var chill_t := 0.0
+var bond_t := 0.0
 ## Quỷ Nhập Tràng: đang nằm chờ bật dậy còn mấy giây, đã dậy lần nào chưa.
 var down_t := 0.0
 var risen := false
@@ -107,6 +111,7 @@ var skill_n := 0
 ## Mỗi đòn trúng: {cause, from, when, amt, heavy}. cause: "blade" · "arrow" · "blast" · "magic" · "ice" · "shock" · "burn" · "".
 ## from: chỗ đòn bay tới (Vector2.INF nếu không rõ). when: giờ ván chơi lúc đòn CHẠM trên hình. heavy: đòn nặng.
 var hits: Array = []
+var _hit_end := 0.0   # lúc đòn cuối cùng trong sổ chạm tới nơi
 ## Đòn kết liễu (như trên, thêm frozen: đang đông cứng).
 var end := {}
 ## Kiểu đánh vừa chọn (xem moves.gd) và số giây từ lúc vung tới lúc chạm.
@@ -122,7 +127,7 @@ func setup(g, k: String, hp_mul: float, path_idx := 0) -> void:
 	snd = def.get("snd", k)
 	max_hp = roundf(def.hp * hp_mul)
 	hp = max_hp
-	spd = def.spd * randf_range(0.94, 1.06) * Waves.calm(g.map, k, g.mode)
+	spd = def.spd * randf_range(0.94, 1.06) * Waves.calm(g.map, k, g.mode) * g.map.get("haste", 1.0)
 	armor = def.armor
 	mres = def.mres
 	gold = def.gold
@@ -181,7 +186,7 @@ func speed() -> float:
 		return 0.0
 	if ram_t > 0.0:
 		return RAM.spd
-	return spd * (DIG_SPEED if under else 1.0) * (1.0 - slow_k if slow_t > 0.0 else 1.0) * (1.4 if haste_t > 0.0 else (1.0 + ELITE.lead if led_t > 0.0 else 1.0)) * (0.5 if not flying and not def.get("wade", false) and game.in_flood(position) else 1.0)
+	return spd * (DIG_SPEED if under else 1.0) * (1.0 - slow_k if slow_t > 0.0 else 1.0) * (1.4 if haste_t > 0.0 else (1.0 + ELITE.lead if led_t > 0.0 else 1.0)) * (0.5 if not flying and not def.get("wade", false) and game.in_flood(position) else 1.0) * (1.0 - game.lot("slow"))
 
 
 ## how: {cause, from, lag, heavy} cho phần hình, xem `hits`; by: nguồn sát thương, xem stats.gd; deep: trúng cả con đang chui đất.
@@ -208,6 +213,12 @@ func hurt(amount: float, dtype: String, pierce := 0.0, how := {}) -> void:
 		m = Data.DRY
 	if wet_t > 0.0:
 		m *= 1.0 + wet_k
+	if bond_t <= 0.0 and (wet_t > 0.0 or chill_t > 0.0):
+		m *= _bond(how)
+	if how.get("cause", "") == "ice":
+		chill_t = Bond.CHILL
+	if boss:
+		m *= 1.0 + game.lot("boss")
 	if dtype != "burn" and dtype != "poison" and how.get("cause", "") != "blade":
 		m *= _walled(amount * m, how.get("cause", "") == "blast" or dtype == "sun")
 	game.stats.add(burn_by if dtype == "burn" else how.get("by"), minf(amount * m, hp))
@@ -232,6 +243,45 @@ func hurt(amount: float, dtype: String, pierce := 0.0, how := {}) -> void:
 			game.split(self)
 	elif rage != null:
 		rage.check()
+
+
+## Đòn này có gặp ăn ý không: trả về đau gấp mấy lần.
+func _bond(how: Dictionary) -> float:
+	var id := ""
+	match how.get("cause", ""):
+		"shock":
+			id = "shock" if wet_t > 0.0 else ""
+		"ice":
+			id = "freeze" if wet_t > 0.0 else ""
+		"blast":
+			id = "shatter" if chill_t > 0.0 else ""
+	if id == "":
+		return 1.0
+	var q: Dictionary = Bond.LIST[id]
+	bond_t = q.rest
+	if id == "shatter":
+		chill_t = 0.0
+	stun(q.stun)
+	game.bonded(id, self)
+	return q.k
+
+
+## Vừa trúng độc vừa bốc cháy: nổ, lây sang mấy con gần nhất. Con bị lây thì khỏi nổ tiếp, kẻo cả đám nổ dây chuyền.
+func _flare(by) -> void:
+	if dead or bond_t > 0.0 or poison_t <= 0.0 or burn_t <= 0.0:
+		return
+	var q: Dictionary = Bond.LIST.toxic
+	var r2: float = q.r * q.r
+	var near: Array = game.enemies.filter(func(e): return e != self and not e.dead and not e.under and e.d > 0.0 and e.position.distance_squared_to(position) <= r2)
+	near.sort_custom(func(a, b): return a.position.distance_squared_to(position) < b.position.distance_squared_to(position))
+	var dmg: float = poison_dps * q.k
+	var src: Dictionary = game.stats.of(by)
+	bond_t = q.rest
+	game.bonded("toxic", self)
+	for e in near.slice(0, q.n):
+		e.bond_t = maxf(e.bond_t, q.rest)
+		e.hurt(dmg * q.near, "poison", 0.0, {"by": src})
+	hurt(dmg, "poison", 0.0, {"by": src})
 
 
 ## Quỷ Nhập Tràng gục lần đầu: nằm im một lúc rồi bật dậy. Đang nằm thì chỉ đòn trúng cả dưới đất mới đụng tới được.
@@ -286,15 +336,17 @@ func _log_hit(amt: float, how: Dictionary) -> void:
 	if hits.size() >= 12:
 		hits.pop_front()
 	hits.append(q)
+	_hit_end = maxf(_hit_end, q.when)
 
 
 ## Máu hiện trên thanh máu: đòn chưa chạm thì chưa tụt.
 func hp_seen() -> float:
 	var x := maxf(hp, 0.0)
 	var now: float = maxf(game.t, game.stage.now)   # hết ván thì game.t đứng, chỉ giờ của hình còn chạy
-	for q in hits:
-		if q.when > now:
-			x += q.amt
+	if _hit_end > now:
+		for q in hits:
+			if q.when > now:
+				x += q.amt
 	return minf(x, max_hp)
 
 
@@ -314,6 +366,7 @@ func burn(dps: float, sec: float, by = null) -> void:
 		burn_by = game.stats.of(by)
 	burn_dps = maxf(dps, burn_dps if burn_t > 0.0 else 0.0)
 	burn_t = sec
+	_flare(by)
 
 
 ## Độc không cộng dồn: liều mạnh hơn thì thay liều cũ, bằng hoặc yếu hơn thì chỉ kéo dài thời gian nếu cùng cỡ.
@@ -326,6 +379,7 @@ func poison(dps: float, sec: float, by = null, spread := 0, src = null) -> void:
 	poison_by = by
 	poison_src = src if src != null else game.stats.of(by)
 	poison_spread = spread
+	_flare(poison_src)
 
 
 func sunder(k: float, sec: float) -> void:
@@ -382,6 +436,8 @@ func update(dt: float) -> void:
 	wet_t -= dt
 	brace_t -= dt
 	hush_t -= dt
+	chill_t -= dt
+	bond_t -= dt
 	if down_t > 0.0:
 		down_t -= dt
 		if down_t <= 0.0:

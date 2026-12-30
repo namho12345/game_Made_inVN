@@ -4,7 +4,7 @@ extends RefCounted
 
 const Tower = preload("res://scripts/tower.gd")
 
-const SPELLS := {"meteor": "Mưa thiên thạch", "reinf": "Dân quân", "lava": "Đá núi lửa"}
+const SPELLS := {"meteor": "Mưa thiên thạch", "reinf": "Dân quân", "lava": "Đá núi lửa", "sky": "Sét trời"}
 
 var kills := 0
 ## Khóa nguồn -> {"name", "icon", "dmg"}. Trụ bán rồi thì số vẫn nằm lại đây.
@@ -15,6 +15,8 @@ var lost := {"name": "", "icon": "", "dmg": 0.0}
 var built := {}
 var spells := 0
 var faints := 0
+## Loại quái -> số mạng đã mất vì nó lọt vào thành.
+var leaks := {}
 
 
 ## Dòng thống kê của một nguồn. Giữ dòng này thay cho trụ thì trụ bán đi, đạn còn bay vẫn tính đúng chỗ.
@@ -53,6 +55,19 @@ func sign_shots(shots: Array, n: int, tw) -> void:
 	for i in range(n, shots.size()):
 		if not shots[i].has("src"):
 			shots[i].src = of(tw)
+
+
+func leak(kind: String, lives: int) -> void:
+	leaks[kind] = leaks.get(kind, 0) + lives
+
+
+## Loại quái làm mất nhiều mạng nhất, rỗng nếu chưa con nào lọt.
+func worst() -> String:
+	var out := ""
+	for k in leaks:
+		if out == "" or leaks[k] > leaks[out]:
+			out = k
+	return out
 
 
 func total() -> float:

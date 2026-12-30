@@ -26,7 +26,7 @@ void fragment() {
 	float a = noise(p * vec2(2.0, 3.4) + tm * vec2(0.25, 0.15));
 	float b = noise(p * vec2(2.6, 4.2) - tm * vec2(0.3, 0.1) + a * 1.4);
 	vec3 c = mix(shallow, deep, smoothstep(0.0, 11.0, depth));
-	c += pow(1.0 - abs(a - b), 10.0) * 0.12 * (1.0 - ice);
+	c += pow(max(1.0 - abs(a - b), 0.0), 10.0) * 0.12 * (1.0 - ice);
 	c = mix(c, c + vec3(0.20, 0.24, 0.24), smoothstep(0.58, 0.85, b) * 0.55);
 	float foam = smoothstep(2.6, 0.6, depth + sin(tm * 1.6 + a * 7.0) * 0.8);
 	c = mix(c, vec3(0.93, 0.98, 0.97), foam * 0.75);

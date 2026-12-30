@@ -78,6 +78,8 @@ func _process(_delta: float) -> bool:
 			_terrain()
 			_aims()
 			_modes()
+			_odd()
+			_storm()
 			_new_foes()
 			_rages()
 			_guide()
@@ -641,13 +643,397 @@ func _modes() -> void:
 	_check(not g.win and g.save.best_of(lv) == waves + 27, "vô tận: không có thắng, kỷ lục phải là %d (đang %d)" % [waves + 27, g.save.best_of(lv)])
 	_check(Levels.get_level(lv).waves.size() == waves, "vô tận không được sửa dữ liệu gốc của màn")
 	g.menus.show_end(false, 0)
+	_blessings()
 	g.save.best = {}
 	g.save.hard = {}
 	g.mode = ""
 	g.go_screen("play")
 	g.new_game()
 	_check(g.total_waves() == waves, "chơi thường lại đủ số đợt")
+	_bonds()
+	_retry()
+	g.new_game()
 	print("MODES ok")
+
+
+## Ăn ý của các nhà: đúng cặp mới có, đúng số, không dính liền nhau, nổ độc không nổ dây chuyền.
+func _bonds() -> void:
+	var g = game
+	var Bond = g.Bond
+	g.save.deeds = {}
+	var hit := func(e, dmg: float, cause: String) -> float:
+		var was: float = e.hp
+		e.hurt(dmg, "true", 0.0, {"cause": cause, "by": "sky"})
+		return was - e.hp
+	var fresh := func(d := 200.0):
+		var e = g.spawn_enemy("orc", 0)
+		e.max_hp = 1e6
+		e.hp = 1e6
+		e.d = d
+		e.off = 0.0
+		e._place()
+		return e
+	for q in [["shock", "wet_t"], ["ice", "wet_t"], ["blast", "chill_t"]]:
+		g.new_game()
+		var e = fresh.call()
+		var id: String = {"shock": "shock", "ice": "freeze", "blast": "shatter"}[q[0]]
+		_check(is_equal_approx(hit.call(e, 100.0, q[0]), 100.0) and e.stun_t <= 0.0, "%s: chưa ướt, chưa dính băng thì đánh như thường" % id)
+		e.chill_t = 0.0
+		e.set(q[1], 3.0)
+		_check(absf(hit.call(e, 100.0, q[0]) - 100.0 * Bond.LIST[id].k) < 0.2 and is_equal_approx(maxf(e.stun_t, 0.0), Bond.LIST[id].stun), "%s phải có tác dụng" % id)
+		e.set(q[1], 3.0)
+		_check(is_equal_approx(hit.call(e, 100.0, q[0]), 100.0), "%s không được dính liền hai lần" % id)
+		_check(not g.notice.is_empty() and g.save.deeds.size() > 0, "%s: lần đầu phải kể cho người chơi" % id)
+		var boss = fresh.call()
+		boss.boss = true
+		boss.set(q[1], 3.0)
+		hit.call(boss, 1.0, q[0])
+		_check(boss.stun_t <= Bond.LIST[id].stun * 0.25 + 0.001, "%s: trùm chỉ khựng một phần tư" % id)
+	var e = fresh.call()
+	hit.call(e, 1.0, "ice")
+	_check(e.chill_t > 0.0, "trúng băng thì dính băng")
+	# nổ độc: đốt trước hay độc trước đều nổ
+	for first in ["burn", "poison"]:
+		g.new_game()
+		var all := range(7).map(func(i): return fresh.call(300.0 + i * 4.0))
+		var far = fresh.call(600.0)
+		for x in all:
+			x.poison(10.0, 5.0, null, 0, g.stats.of("sky"))
+			x.bond_t = 0.0
+		if first == "burn":
+			all[0].burn(5.0, 3.0, "sky")
+		else:
+			all[0].poison_t = 0.0
+			all[0].burn(5.0, 3.0, "sky")
+			_check(all.all(func(x): return x.hp == 1e6), "chưa trúng độc thì đốt không nổ")
+			all[0].poison(10.0, 5.0, null, 0, g.stats.of("sky"))
+		var sore: Array = all.filter(func(x): return x.hp < 1e6)
+		_check(sore.size() == 1 + Bond.LIST.toxic.n and all[0].hp < 1e6 and far.hp == 1e6, "nổ độc phải trúng chính nó và %d con gần: %d" % [Bond.LIST.toxic.n, sore.size()])
+		_check(sore.all(func(x): return x == all[0] or 1e6 - x.hp < 1e6 - all[0].hp), "con bị lây đau ít hơn")
+		var hp: Array = all.map(func(x): return x.hp)
+		for x in sore:
+			x.burn(5.0, 3.0, "sky")
+		_check(all.map(func(x): return x.hp) == hp, "con vừa bị lây không nổ tiếp ngay")
+	_check(g.save.deeds.size() == Bond.LIST.size() and g.Feats.progress(g.save, g.Feats.LIST.filter(func(q): return q[0] == "bonds")[0]) == [4, 4], "đủ bốn kiểu ăn ý: %s" % g.save.deeds)
+	_check(g.stats.lost.dmg == 0.0, "ăn ý phải biết rõ nguồn sát thương")
+	# danh sách khớp với dữ liệu trụ
+	for id in Bond.LIST:
+		for q in Bond.LIST[id].a + Bond.LIST[id].b:
+			_check(Data.TOWERS.has(q[0]) and q[1] in [-1, 0, 1], "ăn ý %s ghi sai nhà %s" % [id, q])
+	_check(Bond.among(["wheel", "mage"]) == ["shock", "freeze"] and Bond.among(["archer", "poison"]).is_empty() and Bond.of("barracks").is_empty() and Bond.of("mage").size() == 3, "bộ nhà ghép được những ăn ý nào")
+	# bắn thật: Tháp Sấm bắn con đang ướt, Tháp Băng rồi Máy Bắn Đá
+	g.new_game()
+	g.save.deeds = {}
+	g.gold = 99999
+	g.map.towers = Data.TOWERS.keys()
+	g.build(g.slots[0], "mage")
+	var tw = g.slots[0].tower
+	for b in [-1, -1, 1]:
+		g.upgrade(tw, b)
+	var foe = fresh.call()
+	foe.soak(0.1, 3.0)
+	g._lightning(tw, foe)
+	_check(g.save.deeds.has("an_y_shock"), "Tháp Sấm đánh con đang ướt phải giật nước")
+	foe.bond_t = 0.0
+	foe.chill_t = 2.0
+	g.explode(foe.position, {"k": "shell", "R": 50.0, "dmg": 10.0, "dtype": "phys", "by": "lava"})
+	_check(g.save.deeds.has("an_y_shatter"), "đá nổ trúng con dính băng phải vỡ băng")
+	g.save.deeds = {}
+	print("BONDS ok")
+
+
+## Thua rồi đánh lại từ giữa trận: đúng đợt, đúng tiền, mạng, trụ; thắng tối đa hai sao; chỉ kiểu chơi thường mới có.
+func _retry() -> void:
+	var g = game
+	g.new_game()
+	var most: int = g.map.lives
+	var die := func():
+		g.lives = 1
+		g.on_enemy_escaped(g.spawn_enemy("goblin", 0))
+	var next := func():
+		g.start_wave()
+		g.spawn_queue.clear()
+		g.countdown = 1.0
+	die.call()
+	_check(g.over and not g.can_retry(), "thua ngay từ đợt đầu thì đánh lại cả màn")
+	g.retry_wave()
+	_check(g.over, "không có gì để quay lại thì thôi")
+	g.new_game()
+	g.gold = 5000
+	g.build(g.slots[0], g.map.towers[0])
+	for i in 3:
+		next.call()
+	g.lives = ceili(most / 2.0)
+	g.gold = 777
+	next.call()   # đợt 4, còn vừa đúng nửa số mạng
+	g.lives = 1
+	g.gold = 5
+	g.sell(g.slots[0].tower)
+	next.call()
+	_check(not g.can_retry(), "chưa thua thì chưa được quay lại")
+	die.call()
+	_check(g.can_retry(), "thua thì được đánh lại")
+	g.menus.show_end(false, 0)
+	for again in 2:
+		g.retry_wave()
+		_check(not g.over and g.wave == 3 and g.gold == 777 and g.lives == ceili(most / 2.0) and g.slots[0].tower != null and g.enemies.is_empty(), "phải về đúng lúc sắp vào đợt 4: đợt %d vàng %d mạng %d" % [g.wave, g.gold, g.lives])
+		_check(g.countdown == float(g.map.gap) and g.menus.page == "play" and not g.save.battle.is_empty(), "được nghỉ trọn một lượt để xây lại")
+		g.gold = 1
+		die.call()
+	g.retry_wave()
+	var kept: Dictionary = g.Keep.pack(g)
+	g.new_game()
+	_check(not g.retried and g._back.is_empty(), "ván mới thì xóa dấu đánh lại")
+	g.Keep.unpack(g, kept)
+	_check(g.retried, "thoát ra vào lại vẫn nhớ là đã đánh lại")
+	g.lives = most
+	g.save.clean = {}
+	g.wave = g.total_waves()
+	g.countdown = -3.0
+	g.step(1.0 / 30.0)
+	_check(g.win and g.stars() == g.RETRY_STARS and g.save.clean.is_empty(), "đánh lại mà thắng thì tối đa 2 sao, không tính là không mất mạng")
+	g.menus.show_end(true, g.stars())
+	for q in ["hard", "endless"]:
+		g.mode = q
+		g.new_game()
+		for i in 4:
+			next.call()
+		die.call()
+		_check(not g.can_retry(), "%s thì không được đánh lại giữa trận" % q)
+	g.mode = ""
+	print("RETRY ok")
+
+
+## Hái lộc ở Vô tận: đúng lúc mới bày, chọn xong mới đánh tiếp, lộc nào cũng có tác dụng thật, hái đủ thì thôi. Kiểu chơi khác không có.
+func _blessings() -> void:
+	var g = game
+	var Luck = g.Luck
+	g.mode = "endless"
+	g.new_game()
+	_check(g.luck.is_empty() and g.lucky.is_empty(), "ván mới chưa có lộc")
+	for i in 6:
+		g.start_wave()
+		g.spawn_queue.clear()
+		if i < 5:
+			g.countdown = 20.0
+			var e = g.spawn_enemy("goblin", 0)
+			g.step(1.0 / 30.0)
+			_check(g.luck.is_empty(), "đợt %d còn quái trên sân thì chưa bày lộc" % (i + 1))
+			e.dead = true
+	g.spawn_enemy("goblin", 0)
+	g.countdown = -2.0
+	g._deal_luck()
+	_check(g.luck.size() == 3 and g.luck[0] != g.luck[1] and g.luck[1] != g.luck[2] and g.luck[0] != g.luck[2], "sang đợt 6 phải bày ba lộc khác nhau: %s" % [g.luck])
+	g._offer_luck()
+	_check(g.paused and g.menus.page == "luck", "bày lộc thì trận phải dừng")
+	g.toggle_pause()
+	_check(g.paused and g.menus.back() and g.menus.page == "luck", "chưa chọn thì không bỏ qua được")
+	var offer: Array = g.luck
+	var kept: Dictionary = g.Keep.pack(g)
+	g.new_game()
+	g.Keep.unpack(g, kept)
+	_check(g.luck == offer, "mở lại ván phải đúng ba lộc đó")
+	g.take_luck("khong co")
+	_check(g.luck == offer, "không chọn được lộc không bày ra")
+	g.take_luck(offer[0])
+	_check(not g.paused and g.menus.page == "play" and g.luck.is_empty() and Luck.taken(g.lucky) == 1, "chọn xong thì đánh tiếp")
+	g._deal_luck()
+	_check(g.luck.is_empty(), "năm đợt chỉ được một lộc")
+	g.new_game()
+	g.gold = 99999
+	g.build(g.slots[0], "archer")
+	var tw = g.slots[0].tower
+	var h = g.heroes[0]
+	var foe = g.spawn_enemy("goblin", 0)
+	var boss = g.spawn_enemy("chief", 0)
+	boss.max_hp = 1e6
+	var now := func(): return {"might": g.might_at(tw.position), "haste": 1.0 / tw.pace(), "far": tw.range_r(), "slow": -foe.speed(), "hero": h.max_hp * h._luck(), "lives": g.lives, "gold": g.gold}
+	for id in Luck.LIST:
+		var was: Dictionary = now.call()
+		for i in 3:
+			g.luck = [id]
+			g.take_luck(id)
+		var got: Dictionary = now.call()
+		if was.has(id):
+			_check(got[id] > was[id], "%s phải có tác dụng: %s → %s" % [id, was[id], got[id]])
+			for k in was:
+				_check(k == id or is_equal_approx(got[k], was[k]), "%s không được đụng tới %s" % [id, k])
+	_check(is_equal_approx(h.hp, h.max_hp) and is_equal_approx(h.max_hp, g.Heroes.stats(h.hid, h.ranks).hp * 1.6), "ba Lộc tướng khỏe thì tướng thêm 60%% máu: %s" % h.max_hp)
+	boss.hp = 1e6
+	boss.hurt(100.0, "true")
+	_check(is_equal_approx(1e6 - boss.hp, 160.0), "ba Lộc trị trùm thì trùm đau thêm 60%%: %s" % (1e6 - boss.hp))
+	g.cd["meteor"] = 10.0
+	h.skill_cd = 10.0
+	h.update(1.0)
+	_check(is_equal_approx(h.skill_cd, 8.55), "Lộc thư thái: chiêu tướng hồi nhanh hơn: %s" % h.skill_cd)
+	var purse: int = g.gold
+	foe.gold = 1000
+	foe.hurt(1e9, "true")
+	_check(g.gold - purse >= 1300 and g.gold - purse <= 1301, "Lộc làm ăn: con 1000 vàng phải được 1300: %d" % (g.gold - purse))
+	_check(Luck.deal(g.lucky).all(func(k): return Luck.LIST[k].most == 0) and Luck.deal(g.lucky).size() == 2, "hái đủ rồi thì chỉ còn vàng và mạng")
+	g.mode = "hard"
+	g.new_game()
+	_check(g.lucky.is_empty(), "ván mới thì hết lộc")
+	g.wave = 6
+	g.countdown = 9.0
+	g.step(1.0 / 30.0)
+	_check(g.luck.is_empty(), "chỉ Vô tận mới có lộc")
+	# quái lọt vào thành: nhớ con nào, chỉ nhà khắc được nó
+	for k in ["goblin", "bat", "bat"]:
+		g.on_enemy_escaped(g.spawn_enemy(k, 0))
+	_check(g.stats.worst() == "bat" and g.stats.leaks.bat == 2 * Data.ENEMIES.bat.life, "con lọt nhiều nhất phải là dơi: %s" % g.stats.leaks)
+	_check(Levels.answer("bat", ["archer", "kite", "mage"], ["archer"]) == [["kite"], false] and Levels.answer("bat", ["archer", "mage"], ["archer"]) == [["archer"], true], "nhà khắc dơi")
+	g.menus.show_end(false, 0)
+	var Dare = g.Dare
+	Dare.clock = "2026-03-02"
+	_check(Dare.streak({}) == 0 and Dare.streak({"2026-03-01": true, "2026-02-28": true, "2026-02-26": true}) == 2 and Dare.streak({"2026-03-02": true, "2026-03-01": true}) == 2 and Dare.streak({"2026-02-28": true}) == 0, "chuỗi ngày thắng")
+	var week: Array = Dare.week({"2026-03-02": true, "2026-02-24": true})
+	_check(week.size() == 7 and week[6] == [1, true] and week[0] == [2, true] and week[5] == [0, false], "bảy ngày gần nhất, 2/3/2026 là thứ hai: %s" % [week])
+	Dare.clock = ""
+
+
+## Hết quái, hết đợt: ván phải thắng ngay ở bước kế.
+func _finish() -> void:
+	var g = game
+	g.wave = g.total_waves()
+	g.countdown = -3.0
+	g.spawn_queue.clear()
+	g._summoned.clear()
+	for e in g.enemies:
+		e.dead = true
+	g.step(1.0 / 30.0)
+
+
+## Thử thách mỗi ngày và săn trùm: chọn đúng luật cho cả ngày, luật có tác dụng, không sửa vào dữ liệu gốc, thưởng một lần, không đụng tới sao.
+func _odd() -> void:
+	var g = game
+	var sv = g.save
+	var Dare = g.Dare
+	var keep: Dictionary = sv.stars
+	var m: Dictionary = Levels.get_level(lv)
+	var origin := var_to_str(m).md5_text()
+	var few := func(n):
+		sv.stars = {}
+		for i in n:
+			sv.stars[Levels.get_level(i).id] = 3
+	few.call(4)
+	_check(Dare.daily(sv).is_empty() and not Dare.hunt_open(sv), "mới thắng 4 màn thì chưa có thử thách")
+	few.call(12)
+	_check(Dare.hunt_open(sv) and Dare.hunt(sv).towers == Levels.ALL_TOWERS.filter(sv.tower_open), "thắng màn 10 thì được đi săn")
+	var rules := {}
+	for d in 10:
+		Dare.clock = "2026-03-%02d" % (d + 1)
+		var q: Dictionary = Dare.daily(sv)
+		rules[q.rule] = true
+		_check(Levels.index_of(q.id) >= Dare.EASIEST and sv.stars_of(Levels.index_of(q.id)) > 0, "thử thách phải ở màn đã thắng")
+		few.call(30)
+		_check(Dare.daily(sv) == q, "trong ngày thì thử thách không được đổi")
+		few.call(12)
+	_check(rules.size() == Dare.RULES.size(), "mười ngày liền phải đủ mười luật, đang có %s" % [rules.keys()])
+	var n := func(w): return w.reduce(func(a, x): return a + x.reduce(func(b, y): return b + y.n, 0), 0)
+	for r in Dare.RULES:
+		var pick := {"day": "2026-03-01", "id": m.id, "rule": r, "far": 0}
+		g.mode = "daily"
+		g.dare = pick
+		g.kit = Levels.kit(g.base())
+		g.new_game()
+		var b: Dictionary = g.map
+		_check(b.waves.size() == m.waves.size() and not g.kit.towers.is_empty(), "%s: đủ số đợt, có nhà để mang" % r)
+		for w in b.waves:
+			for x in w:
+				_check(x.n > 0 and x.i > 0.0 and Data.ENEMIES.has(x.t), "%s: nhóm quái hỏng %s" % [r, x])
+		match r:
+			"bat":
+				_check(b.night and Levels.foes(b).keys().all(func(k): return k == "bat" or Data.ENEMIES[k].get("boss", false) or Levels.foes(b)[k] == 0), "đêm dơi chỉ có dơi và trùm")
+			"few":
+				_check(b.towers.size() == mini(3, m.towers.size()) and (b.towers.has("archer") or b.towers.has("mage")) and b.towers.all(func(k): return m.towers.has(k)), "ba loại nhà: %s" % [b.towers])
+			"fast":
+				g.save.seen.goblin = true
+				_check(g.spawn_enemy("goblin", 0).spd > Data.ENEMIES.goblin.spd * 1.2, "quái phải chạy nhanh hơn")
+			"mob":
+				_check(n.call(b.waves) > n.call(m.waves) * 1.35, "quái phải đông hơn")
+			"giant":
+				_check(n.call(b.waves) < n.call(m.waves) * 0.75, "quái phải ít đi")
+			"bare":
+				_check(g.spells().is_empty() and g.action_buttons().size() == 2, "không được mang chiêu")
+			"thin":
+				_check(g.lives == 5, "chỉ còn 5 mạng")
+			"rich":
+				_check(g.gold == m.gold * 2, "vàng gấp đôi")
+		g.start_wave()
+		for i in 20:
+			g.step(1.0 / 30.0)
+	_check(var_to_str(Levels.get_level(lv)).md5_text() == origin, "thử thách không được sửa dữ liệu gốc của màn")
+	var stars: Dictionary = sv.stars.duplicate()
+	for want in [1, 0]:
+		g.new_game()
+		_finish()
+		_check(g.win and g.gained == want and sv.stars == stars, "thắng thử thách: điểm %d, phải là %d, sao giữ nguyên" % [g.gained, want])
+		g.menus.show_end(true, 3)
+	if lv == Levels.index_of(Dare.ARENA):
+		g.mode = "hunt"
+		g.dare = Dare.hunt(sv)
+		g.kit = Levels.kit(g.base())
+		g.new_game()
+		_check(g.total_waves() == Dare.bosses() and g.map.storm, "săn trùm: mỗi đợt một con, trời giông")
+		var last := 0.0
+		for i in Dare.bosses():
+			g.start_wave()
+			var boss: Array = g.spawn_queue.filter(func(s): return Data.ENEMIES[s.type].get("boss", false))
+			_check(boss.size() == 1, "đợt %d phải có đúng một trùm" % (i + 1))
+			g.spawn_queue.clear()
+			var e = g.spawn_enemy(boss[0].type, i, boss[0].path)
+			_check(e.max_hp > last, "con trùm sau phải trâu hơn con trước")
+			last = e.max_hp
+			e.hurt(1e9, "true")
+			g._summoned.clear()
+			_check(g.felled == i + 1 and sv.hunt.n == i + 1, "hạ con thứ %d phải được ghi ngay" % (i + 1))
+			g.countdown = 0.5
+		g.t = 321.0
+		_finish()
+		_check(g.win and sv.hunt.t >= 321 and sv.hunt.t < 330 and sv.stars == stars, "săn đủ sáu con thì thắng, ghi thời gian: %s" % sv.hunt)
+		g.menus.show_end(true, 3)
+	Dare.clock = ""
+	sv.stars = keep
+	sv.dare = {}
+	sv.dares = {}
+	sv.hunt = {"n": 0, "t": 0}
+	g.mode = ""
+	g.dare = {}
+	g.kit = {}
+	g.new_game()
+	print("ODD ok")
+
+
+## Mưa giông: tới giờ là sét đánh trúng một con, không đánh lung tung khi sân trống. Màn khác thì không bao giờ có sét.
+func _storm() -> void:
+	var g = game
+	g.new_game()
+	g._flash = 0.0
+	g.storm_t = 0.0
+	g.countdown = 99.0
+	g.step(1.0 / 30.0)
+	_check(g._flash == 0.0, "sân trống thì không có sét")
+	var hit := []
+	for k in ["ogre", "chief"]:
+		g.new_game()
+		var e = g.spawn_enemy(k, 0)
+		e.d = 200.0
+		e._place()
+		g.countdown = -2.0
+		g.spawn_queue.append({"t": 1e9, "type": "goblin", "wave": 0, "path": 0})
+		g.storm_t = 0.0
+		var hp: float = e.hp
+		for h in g.heroes:
+			h.dead = true
+		g._storm(1.0 / 30.0)
+		hit.append((hp - e.hp) / e.max_hp)
+	if g.map.storm:
+		_check(hit[0] > 0.15 and hit[1] > 0.005 and hit[1] < 0.05 and g.storm_t >= g.STORM.every[0], "sét phải làm quái đau, trùm thì chỉ rát: %s" % [hit])
+	else:
+		_check(hit == [0.0, 0.0], "trời không giông thì không có sét")
+	g._flash = 0.0
+	g.new_game()
 
 
 ## Mức Khó: đợt nào cũng phải có đúng số tinh nhuệ như bảng xem trước báo, và nó dẫn đồng bọn chạy nhanh hơn.
@@ -898,6 +1284,7 @@ func _sources() -> void:
 func _arena(k: String, b: int) -> Array:
 	var g = game
 	g.new_game()
+	g.storm_t = 1e9
 	g.gold = 99999
 	for h in g.heroes:
 		h.dead = true
@@ -982,18 +1369,22 @@ func _feats() -> void:
 	for k in Data.TOWERS:
 		for b in 2:
 			sv.forms["%s_%d" % [k, b]] = true
-	for k in ["one", "awake", "no_spell"]:
+	for k in ["one", "awake", "no_spell"] + g.Bond.LIST.keys().map(func(id): return "an_y_" + id):
 		sv.deeds[k] = true
+	for i in 7:
+		sv.dares["2026-01-0%d" % (i + 1)] = true
+	sv.hunt = {"n": 6, "t": 600}
 	Feats.sweep(sv)
 	_check(sv.feats.size() == Feats.LIST.size(), "làm hết thì đạt hết, còn thiếu %s" % [Feats.LIST.filter(func(q): return not sv.feats.has(q[0]))])
-	_check(sv.points() == Levels.count() * 4 + Feats.bonus(sv.feats), "tổng điểm cả game")
+	_check(sv.points() == Levels.count() * 4 + 7 + Feats.bonus(sv.feats), "tổng điểm cả game")
 	print("FEATS ok, tối đa %d điểm" % sv.points())
 	g.toast.push(Feats.LIST)
 	g.toast._process(0.1)
 	_check(g.toast._text != "" and g.toast.mouse_filter == Control.MOUSE_FILTER_IGNORE, "thông báo thành tựu không được chặn chuột")
 	g.toast._queue.clear()
-	for key in ["hard", "feats", "bosses", "clean", "won_with", "forms", "deeds", "best"]:
+	for key in ["hard", "feats", "bosses", "clean", "won_with", "forms", "deeds", "best", "dares"]:
 		sv.set(key, {})
+	sv.hunt = {"n": 0, "t": 0}
 	sv.kills = 0
 	sv.stars = keep
 	g.mode = ""

@@ -6,6 +6,9 @@ extends Node3D
 const Kit = preload("res://scripts/view/mesh_kit.gd")
 const MoteShader = preload("res://shaders/mote.gdshader")
 const BirdShader = preload("res://shaders/bird.gdshader")
+const RainShader = preload("res://shaders/rain.gdshader")
+const SplashShader = preload("res://shaders/splash.gdshader")
+const PuddleShader = preload("res://shaders/puddle.gdshader")
 
 ## Bóng mây trên mặt đất đậm cỡ nào theo vùng (núi lửa và ban đêm thì không có).
 const CLOUD := [0.26, 0.24, 0.17, 0.22, 0.0, 0.14]
@@ -25,9 +28,13 @@ func setup(v, trees: Array, huts: Array) -> void:
 	rng.seed = 977 + view.level
 	var th: int = view.map.theme
 	var night: bool = view.map.night
-	_smoke(huts, night)
+	if not view.map.storm:
+		_smoke(huts, night)
 	if view.map.fog:
 		_banks(night)
+	if view.map.storm:   # mưa thì chim, đom đóm, lá bay đều nghỉ
+		_storm()
+		return
 	match th:
 		0, 1:
 			if night:
@@ -51,6 +58,50 @@ func setup(v, trees: Array, huts: Array) -> void:
 			_fireflies(34, 26.0, 1.0 if night else 0.75)
 			if not night:
 				_leaves(trees, th)
+
+
+# ---------------------------------------------------------------- mưa giông
+
+## Hạt mưa rơi xiên, giọt vỡ trên mặt đất, vũng nước đọng ven đường. Đều là vài tấm mỏng do shader dời chỗ, gần như không tốn gì.
+func _storm() -> void:
+	var xs := []
+	for i in (190 if view.lite else 330):
+		xs.append([_anywhere(0.0), rng.randf_range(0.7, 1.2), Color(0.70, 0.80, 0.98, rng.randf_range(0.16, 0.34))])
+	var q := QuadMesh.new()
+	q.size = Vector2(1.0, 1.0)
+	_layer(q, RainShader, xs, {})
+	xs = []
+	for i in (70 if view.lite else 130):
+		var p := Vector2(rng.randf_range(-60, 1020), rng.randf_range(-60, 700))
+		xs.append([view.at(p, 0.05), rng.randf_range(0.10, 0.17), Color(0.80, 0.88, 1.0, 0.5)])
+	var flat := PlaneMesh.new()
+	flat.size = Vector2.ONE * 2.0
+	_layer(flat, SplashShader, xs, {})
+	_puddles()
+
+
+## Vũng nước nằm chỗ bằng, sát mép đường, không nằm trong sông hồ hay dưới ô xây.
+func _puddles() -> void:
+	var xs := []
+	for i in 900:
+		if xs.size() >= 16:
+			break
+		var p := Vector2(rng.randf_range(30, 930), rng.randf_range(20, 620))
+		var near: float = view.path_near(p)
+		if near > 62.0 or view._slot_near(p) < 44.0 or view._water_near(p) < 40.0 or xs.any(func(q): return q[3].distance_to(p) < 74.0):
+			continue
+		var y: float = view.ground(p)
+		if range(6).any(func(k): return absf(view.ground(p + Vector2.from_angle(k * TAU / 6.0) * 20.0) - y) > 1.6):
+			continue
+		xs.append([view.at(p, 0.0), rng.randf_range(0.42, 0.72), Color.WHITE, p])
+	if xs.is_empty():
+		return
+	var m := PlaneMesh.new()
+	m.size = Vector2.ONE * 2.0
+	m.subdivide_width = 5
+	m.subdivide_depth = 5
+	var mi := _layer(m, PuddleShader, xs, {"height_map": view._bakes[view.level].ht, "center": view.CENTER})
+	mi.material_override.render_priority = -112   # dưới hố đất, bóng tròn
 
 
 # ---------------------------------------------------------------- hạt trôi

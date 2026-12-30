@@ -107,6 +107,7 @@ func _level() -> void:
 		if g.slots[0].tower != null:
 			g.sell(g.slots[0].tower)
 	_check(m.waves.any(func(w): return w.any(func(q): return Data.ENEMIES[q.t].get("flying", false))) == m.night, who + "dơi phải ra ban đêm, và chỉ ban đêm")
+	_check(not m.storm or (m.night and not m.theme in [2, 4]), who + "mưa giông chỉ ở màn đêm, không ở vùng tuyết và núi lửa")
 	if m.night:
 		_graves(who)
 	else:

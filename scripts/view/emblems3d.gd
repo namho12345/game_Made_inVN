@@ -30,7 +30,7 @@ const WIND := Color(0.86, 0.96, 1.0, 0.45)
 const WATER := Color(0.30, 0.74, 1.0, 0.5)
 const FOAM := Color(0.88, 0.98, 1.0, 0.45)
 
-const KEYS := ["meteor", "reinf_call", "horn", "herbs", "gale", "lava",
+const KEYS := ["meteor", "reinf_call", "horn", "herbs", "gale", "lava", "sky",
 	"whirl", "cleave", "vigor", "rain", "pierce", "eagle", "quake", "thorns", "wall", "frost", "spring", "arc", "dash", "evade", "crit",
 	"art_hail", "art_snipe", "art_flare", "art_salve", "art_net", "art_guard", "art_beam", "art_push", "art_hex", "art_salvo", "art_oil", "art_slam",
 	"art_rush", "art_dread", "art_cheer", "art_fog", "art_melt", "art_spill", "art_field", "art_spring", "art_snare", "art_dive", "art_gust", "art_lull",
@@ -56,6 +56,11 @@ static func build(k: Kit, id: String) -> void:
 			for q in [[0.10, 0.16, 0.95, 0.92, 0.26], [-0.10, 0.34, 0.42, 0.98, 0.17], [0.30, -0.04, 0.98, 0.38, 0.17]]:
 				k.rod(Vector3(q[0], q[1], -0.15), Vector3(q[2], q[3], -0.2), q[4], 0.0, FIRE, 8, EMBER)
 			k.rod(Vector3(0.04, 0.10, 0.05), Vector3(0.72, 0.70, 0.0), 0.17, 0.0, EMBER, 8)
+		"sky":
+			for q in [[-0.42, 0.42, 0.36], [0.0, 0.58, 0.44], [0.44, 0.42, 0.36]]:
+				k.ball(Vector3(q[0], q[1], 0), Vector3(q[2], q[2] * 0.86, 0.3), Color("#5d6b8a"), 10)
+			_zap(k, Vector3(0.20, 0.30, 0.3), Vector3(-0.22, -0.95, 0.3))
+			_zap(k, Vector3(-0.38, 0.22, 0.2), Vector3(-0.62, -0.42, 0.2))
 		"reinf_call":
 			for s in [-1.0, 1.0]:
 				_spear(k, Vector3(s * 0.62, -0.92, -0.1), Vector3(-s * 0.50, 0.92, -0.1))

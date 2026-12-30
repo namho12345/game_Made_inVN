@@ -27,7 +27,7 @@ REGIONS = [
 ]
 
 # (tên, mô tả, kiểu đường, tuỳ chọn). "made": k = bản đồ vẽ tay thứ k trong scripts/levels.gd
-# Tuỳ chọn: flip lật ngang · seed đổi nếu dáng chưa đẹp · night đêm: số mồ hoang ven đường · gap giây nghỉ giữa hai đợt · lives số mạng · gold hệ số vàng · fog sương mù, trụ nhìn gần hơn · towers tháp được dùng
+# Tuỳ chọn: flip lật ngang · seed đổi nếu dáng chưa đẹp · night đêm: số mồ hoang ven đường · storm mưa giông (chỉ màn đêm) · gap giây nghỉ giữa hai đợt · lives số mạng · gold hệ số vàng · fog sương mù, trụ nhìn gần hơn · towers tháp được dùng
 # flood (ngả ngập, đổi sang ngả nào, tên ngả ngập, tên ngả thay) · erupt (mấy giây phun một lần, mấy tảng đá)
 # id: số trong mã màn khi khác thứ tự. File lưu ghi sao theo mã, nên màn đã phát hành phải giữ mã cũ (hai màn trùm v4_01, v5_01).
 A, B, M, S, D, P, C, K, W, G = "archer", "barracks", "mage", "artillery", "drum", "poison", "spike", "kite", "wheel", "mirror"
@@ -40,7 +40,7 @@ LEVELS = [
         ("Đồi Rơm", "Đường rẽ đôi ôm lấy đồi rơm rồi nhập lại.", "kim_cuong", {"waves": 7, "slots": 12}),
         ("Dốc Bậc Thang", "Trời tối dần, đường tụt từng bậc theo ruộng lúa.", "bac_thang", {"waves": 8, "slots": 12, "flip": 1, "night": 2}),
         ("Xóm Trên", "Hai con dốc phía bắc đổ xuống cùng lúc.", "bac_tran", {"waves": 8, "slots": 12}),
-        ("Canh Đêm", "Giặc lợi dụng đêm tối để tập kích.", "vong_cung", {"waves": 8, "slots": 12, "night": 2}),
+        ("Canh Đêm", "Giặc lợi dụng đêm giông để tập kích.", "vong_cung", {"waves": 8, "slots": 12, "night": 2, "storm": 1}),
         ("Đường Về Thành", "Giặc kẹp từ hai phía dồn vào cổng nam.", "gong_kim", {"waves": 9, "slots": 13}),
         {"made": 0},
     ],
@@ -52,7 +52,7 @@ LEVELS = [
         ("Ba Nhịp Cầu", "Một con đường ba lần vượt sông.", "ba_cau", {"waves": 9, "slots": 13}),
         ("Rừng Đêm", "Ba hướng dồn về giữa rừng, tối như mực.", "chu_thap", {"waves": 9, "slots": 13, "night": 2}),
         ("Bến Vắng", "Bến sông vắng người, kho vàng cũng cạn.", "hai_cau", {"waves": 9, "slots": 13, "flip": 1, "gold": 0.6, "seed": 5}),
-        ("Khúc Quanh", "Đêm không trăng, đường vòng một cung lớn, giữa chừng có lối tắt.", "vong_cung", {"waves": 10, "slots": 13, "seed": 3, "night": 3}),
+        ("Khúc Quanh", "Đêm mưa giông, đường vòng một cung lớn, giữa chừng có lối tắt.", "vong_cung", {"waves": 10, "slots": 13, "seed": 3, "night": 3, "storm": 1}),
         ("Đường Thợ Săn", "Không có Máy Bắn Đá, phải trông vào nỏ và phép.", "ba_hang", {"waves": 10, "slots": 14, "towers": [A, B, M, D, C, W]}),
         {"made": 1},
     ],
@@ -72,7 +72,7 @@ LEVELS = [
         ("Rừng Đước", "Đường tách đôi quanh rừng đước. Nước lên thì mất ngả phía nam.", "kim_cuong", {"id": 11, "waves": 12, "slots": 14, "seed": 2, "flood": (1, 0, "ngả phía nam", "ngả phía bắc")}),
         ("Kênh Nước Đen", "Kênh rộng trong đêm, giặc phải qua hai cây cầu.", "hai_cau", {"id": 12, "waves": 12, "slots": 14, "seed": 8, "night": 3}),
         ("Bãi Sậy", "Ba lối qua bãi sậy, lối giữa hay ngập.", "ba_hang", {"id": 13, "waves": 12, "slots": 15, "seed": 2, "flood": (0, 1, "lối giữa", "ngả phía bắc")}),
-        ("Đêm Nước Nổi", "Nước lên lúc nửa đêm, lối tắt ngập trước.", "vong_cung", {"id": 14, "waves": 13, "slots": 14, "seed": 5, "night": 3, "flood": (2, 0, "lối tắt", "đường vòng")}),
+        ("Đêm Nước Nổi", "Nước lên lúc nửa đêm, lối tắt ngập trước.", "vong_cung", {"id": 14, "waves": 13, "slots": 14, "seed": 5, "night": 3, "storm": 1, "flood": (2, 0, "lối tắt", "đường vòng")}),
         {"made": 3, "id": 1},
     ],
     [
@@ -90,7 +90,7 @@ LEVELS = [
         ("Miếu Bỏ Hoang", "Đêm mù sương, giặc qua hai cây cầu gỗ mục.", "hai_cau", {"waves": 13, "slots": 14, "seed": 3, "night": 3, "fog": 1}),
         ("Hẻm Rễ Cây", "Một lối độc đạo giữa rễ cây, giặc tới dồn dập.", "ran", {"waves": 13, "slots": 13, "seed": 6, "gap": 9}),
         ("Ngã Ba Cây Đa", "Sương dày, thành sứt mẻ chỉ còn 10 mạng.", "chu_y", {"waves": 13, "slots": 14, "seed": 7, "lives": 10, "fog": 1}),
-        ("Rừng Mất Lối", "Đêm đen, đường vòng một cung lớn, giữa chừng có lối tắt.", "vong_cung", {"waves": 14, "slots": 14, "seed": 9, "night": 4}),
+        ("Rừng Mất Lối", "Đêm mưa giông, đường vòng một cung lớn, giữa chừng có lối tắt.", "vong_cung", {"waves": 14, "slots": 14, "seed": 9, "night": 4, "storm": 1}),
         ("Gốc Cây Ngàn Năm", "Ba mũi giặc dồn về cổng nam trong màn sương.", "gong_kim", {"waves": 14, "slots": 15, "seed": 5, "fog": 1}),
         {"made": 5},
     ],
@@ -363,6 +363,8 @@ def build(name, desc, kind, opt, region, num, glob_no):
         lv["fog"] = 1
     if "night" in opt:
         lv["night"] = 1
+        if "storm" in opt:
+            lv["storm"] = 1
         lv["graves"] = {"at": graves(opt["night"], paths, segs, slots, wet, gate[0], bridges, region),
                         "waves": [w for w in range(3, opt["waves"] - 1) if w % 3 == 0] + [opt["waves"]], "who": RISE[region]}
     for k in ("gap", "lives", "towers"):

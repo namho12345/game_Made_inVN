@@ -242,9 +242,10 @@ static func flat(p: Vector2, y := 0.0) -> Vector3:
 	return Vector3((p.x - CENTER.x) * PX, y, (p.y - CENTER.y) * PX)
 
 
-func setup(idx: int, path_list: Array) -> void:
+## m: màn idx, có thể đã đổi luật (xem dare.gd).
+func setup(idx: int, path_list: Array, m: Dictionary) -> void:
 	level = idx
-	map = Levels.get_level(idx)
+	map = m
 	paths = path_list
 	_kept = map.slots + (map.graves.at if map.has("graves") else [])
 	_lamp_k = 0.0
@@ -278,6 +279,7 @@ func setup(idx: int, path_list: Array) -> void:
 	var air := Ambience.new()
 	add_child(air)
 	air.setup(self, _trees, _huts)
+	_air()
 	is_ready = true
 
 
@@ -346,11 +348,37 @@ func _place_camera(k: float) -> void:
 	var a := deg_to_rad(PITCH - (_zoom_now - 1.0) * 7.0)
 	var dist := DIST / _zoom_now
 	var look := Vector3(_pan_now.x * PX, 0.0, _pan_now.y * PX)
-	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * (0.0 if keep_still else shake) * 0.012   # rung thì phải vẽ lại cả nền
+	var kick := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.012 if shake > 0.0 else Vector2.ZERO
+	var jolt := Vector3.ZERO
+	if (keep_still or slow_sway) and not drift and not gazing():
+		_slide(kick * Vector2(1.0, cos(a)) / (dist * tan(deg_to_rad(cam.fov / 2.0))))
+	else:
+		_slide(Vector2.ZERO)
+		if not keep_still:
+			jolt = Vector3(kick.x, kick.y, 0)
 	cam.position = look + Vector3(0, sin(a) * dist, cos(a) * dist) + jolt
 	cam.rotation = Vector3(-a, 0, 0)
 	# màn hình cao hơn 3:2 (tablet) thì mở góc nhìn dọc, để khung 960×640 ở giữa vẫn y nguyên
 	cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(FOV / 2.0)) * (640.0 + pad.y * 2.0) / 640.0))
+
+
+## Rung màn hình lúc đang dùng ảnh nền: máy quay đứng yên, chỉ xê cả khung hình đi vài điểm ảnh, nên ảnh nền vẫn dùng được, khỏi vẽ lại cảnh.
+## by: xê bao nhiêu phần nửa chiều cao khung hình, theo máy quay (x sang phải, y lên trên).
+var slid := Vector2.ZERO   # đã xê bao nhiêu, tính bằng phần của cả khung hình (y xuống dưới)
+
+func _slide(by: Vector2) -> void:
+	var size := Vector2(still.size()) if still != null else Vector2.ONE
+	var px := (by * size.y / 2.0).round() if still != null and still.on else Vector2.ZERO   # tròn điểm ảnh, kẻo ảnh nền bị nhoè
+	if px == Vector2.ZERO:
+		if slid != Vector2.ZERO:
+			slid = Vector2.ZERO
+			cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+			still.slide(slid)
+		return
+	slid = Vector2(px.x, -px.y) / size
+	var tall := 2.0 * cam.near * tan(deg_to_rad(cam.fov / 2.0))
+	cam.set_frustum(tall, px * tall / size.y, cam.near, cam.far)
+	still.slide(slid)
 
 
 ## Đưa máy quay tới đích ngay, bỏ đoạn lướt.
@@ -419,6 +447,19 @@ func shake_trees(p: Vector2, R: float) -> void:
 	_push_blasts()
 
 
+## Gió hợp với cách vẽ đang dùng. Cây lay nhanh mà ảnh nền chỉ chụp 8 lần mỗi giây thì hai ảnh hoà vào nhau thành hai hình, mép lá nhấp nháy:
+## lúc đó cho gió chậm và êm. Mức không đung đưa thì cây đứng yên cả khi vẽ thẳng, kẻo mỗi lần kéo bản đồ là cây nhảy sang thế khác.
+const AIR := {"live": Vector3(1.5, 1.0, 0.45), "slow": Vector3(0.9, 1.0, 0.0), "none": Vector3(1.5, 0.0, 0.0)}
+
+var _aloft := false   # lần chỉnh gió trước máy quay có đang lượn ngoài menu không: ở đó cảnh vẽ thẳng nên cây cứ lay
+
+func _air() -> void:
+	_aloft = drift
+	var v: Vector3 = AIR.none if keep_still and not drift else (AIR.slow if slow_sway else AIR.live)
+	for m in _windy:
+		m.set_shader_parameter("breeze", v)
+
+
 ## Có vụ nổ vừa làm cây ngả mạnh.
 func blown() -> bool:
 	return _blasts.any(func(b: Vector4) -> bool: return b.w < 0.6)
@@ -447,6 +488,8 @@ func _process(delta: float) -> void:
 		for l in _lotus:
 			l.position.y = _level * PX
 		_water.mesh.material.set_shader_parameter("level", _level)
+	if _aloft != drift:
+		_air()
 	_place_camera(1.0 - exp(-delta * 9.0))
 	if still != null:
 		still.follow(delta)
@@ -680,6 +723,7 @@ func refresh() -> void:
 	if _env != null:
 		_env.glow_enabled = glow
 		_tone()
+	_air()
 	if is_ready:   # đang dựng cảnh thì setup tự thắp sau khi có đủ nhà
 		_night()
 

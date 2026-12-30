@@ -1,10 +1,11 @@
 // Gió và sóng ép của vụ nổ làm cây cỏ ngả nghiêng. Thân (toon) và lá (leaf) dùng chung để không rời nhau.
 uniform int blast_n = 0;             // các vụ nổ đang lay cây: (x, z, tầm mét, số giây đã qua)
 uniform vec4 blast[4];
+uniform vec3 breeze = vec3(1.5, 1.0, 0.45);   // nhịp lay, lay mạnh cỡ nào, và rung nhanh thêm bao nhiêu (view3d.gd _air)
 vec3 windy(vec3 v, mat4 model, float wind, float now) {
 	vec3 w = (model * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	float k = max(0.0, v.y);
-	float s = sin(now * 1.5 + w.x * 0.6 + w.z * 0.4) + 0.45 * sin(now * 3.7 + w.x * 1.7 + v.y * 2.0);
+	float s = (sin(now * breeze.x + w.x * 0.6 + w.z * 0.4) + breeze.z * sin(now * 3.7 + w.x * 1.7 + v.y * 2.0)) * breeze.y;
 	v.x += s * k * k * wind; v.z += s * 0.4 * k * k * wind;
 	for (int i = 0; i < blast_n; i++) {
 		vec2 d = w.xz - blast[i].xy;

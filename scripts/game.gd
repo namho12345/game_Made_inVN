@@ -30,6 +30,9 @@ const Feats = preload("res://scripts/feats.gd")
 const Toast = preload("res://scripts/toast.gd")
 const Rage = preload("res://scripts/rage.gd")
 const Keep = preload("res://scripts/keep.gd")
+const Dare = preload("res://scripts/dare.gd")
+const Luck = preload("res://scripts/luck.gd")
+const Bond = preload("res://scripts/bond.gd")
 const Gfx = preload("res://scripts/gfx.gd")
 const Road = preload("res://scripts/road.gd")
 const Showcase = preload("res://scripts/showcase.gd")
@@ -52,6 +55,8 @@ const SLOW_HIT := 0.55
 const IMPACT := 0.34
 const SLOW_MAX := 3.4
 ## Thứ rơi xuống nào cũng để lại hố, to bằng mấy phần hố thiên thạch.
+## Mưa giông: mấy giây một tia sét (từ, tới), mất bao nhiêu phần máu (quái thường, trùm), cộng thêm bao nhiêu máu với quái thường.
+const STORM := {"every": [9.0, 15.0], "part": 0.2, "boss": 0.015, "flat": 25.0}
 const PITS := {"lava": 0.62, "ball": 0.42, "slab": 0.66}
 
 var screen := "menu"
@@ -59,8 +64,15 @@ var loading := true
 var level := -1
 ## "" | "hard" | "endless"
 var mode := ""
+## Ván thử thách, săn trùm: ngày nào, màn nào, luật gì (xem dare.gd).
+var dare := {}
+## Săn trùm: đã hạ mấy con trong ván này.
+var felled := 0
 ## Kỷ lục Vô tận trước ván này.
 var old_best := 0
+## Vô tận: ba lộc đang chờ chọn và những lộc đã hái (xem luck.gd).
+var luck := []
+var lucky := {}
 var guide
 var map: Dictionary
 var paths: Array = []
@@ -117,6 +129,13 @@ var over := false
 var win := false
 ## Điểm nâng cấp vừa nhận khi thắng.
 var gained := 0
+## Thua thì được đánh lại từ đây: ván chụp lại trước đợt gần nhất mà thành còn ít nhất nửa số mạng, rỗng nếu chưa có.
+## retried: ván này đã từng đánh lại như vậy, thắng cũng không được đủ 3 sao.
+var _back := {}
+var retried := false
+const RETRY_STARS := 2
+## Ăn ý -> giờ ván chơi lần cuối hiện chữ, để cả đám cùng dính thì chữ không chồng lên nhau.
+var _bond_at := {}
 ## Thống kê của ván này.
 var stats = Stats.new()
 ## Thông báo thành tựu.
@@ -136,6 +155,12 @@ var banner := {}
 var pools: Array = []
 ## Số giây tới lần núi lửa phun kế tiếp.
 var erupt_t := 0.0
+## Số giây tới lần sét đánh kế tiếp, và chớp còn sáng cỡ nào.
+var storm_t := 0.0
+var _flash := 0.0
+var _glare: ColorRect
+## Cảnh đang dựng: [màn, đêm, giông, sương].
+var _sight := []
 ## Mồ hoang của màn đêm: {"p", "hp", "path", "d"}; hp <= 0 là đã vỡ.
 var graves: Array = []
 ## Hai tướng của ván này.
@@ -212,6 +237,13 @@ func _ready() -> void:
 	glass.material.shader = load("res://shaders/sharpen.gdshader")
 	lens.add_child(glass)
 	_glass = glass
+	_glare = ColorRect.new()   # chớp: cả cảnh sáng lên một thoáng, chữ và nút thì không
+	_glare.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_glare.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_glare.material = CanvasItemMaterial.new()
+	_glare.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_glare.visible = false
+	lens.add_child(_glare)
 	use_gfx()
 	if save.full:
 		set_full(true)
@@ -322,10 +354,22 @@ func _cool(delta: float) -> void:
 	use_gfx()
 
 
+## Màn hình đang quét mấy lần mỗi giây. Hỏi hệ điều hành khá lâu nên hai giây mới hỏi lại một lần.
+var _scan := 0.0
+var _scan_at := -9999
+
+func _scan_rate() -> float:
+	var now := Time.get_ticks_msec()
+	if now - _scan_at > 2000:
+		_scan_at = now
+		_scan = DisplayServer.screen_get_refresh_rate()
+	return _scan
+
+
 ## Chụp lại nền làm vài khung nặng hơn hẳn. Máy nào vì thế mà hụt hình thì thôi, vẽ thẳng cả cảnh.
 func _watch_sway(delta: float) -> void:
 	var goal := float(pace())
-	var rate := DisplayServer.screen_get_refresh_rate()
+	var rate := _scan_rate()
 	if rate > 0.0:
 		goal = minf(goal, rate)
 	var bad: bool = View3D.slow_sway and screen == "play" and not paused and view.still != null and view.still.on and Engine.get_frames_per_second() < goal * 0.88
@@ -343,7 +387,7 @@ func _ease(delta: float) -> void:
 		return
 	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 	var goal := float(pace()) if phone else 60.0
-	var rate := DisplayServer.screen_get_refresh_rate()
+	var rate := _scan_rate()
 	if goal > 60.0 and rate > 0.0:
 		goal = minf(goal, rate)   # máy đang tiết kiệm pin thì màn chỉ quét 60, đừng tưởng là giật mà hạ đồ hoạ
 	var step := _gauge.judge(delta, Engine.get_frames_per_second(), goal, gpu)
@@ -456,10 +500,12 @@ func lost_focus() -> void:
 
 ## Dựng bản đồ idx (nếu chưa dựng) rồi bày lại ván mới.
 func load_level(idx: int) -> void:
-	if idx != level:
+	level = idx
+	var sight := [idx] + Dare.look(base())
+	if sight != _sight:
 		loading = true
-		level = idx
-		map = Levels.get_level(idx)
+		_sight = sight
+		map = base()
 		_clear_entities()
 		fx.clear()
 		if view != null:
@@ -472,7 +518,7 @@ func load_level(idx: int) -> void:
 		add_child(view)
 		stage = Stage.new()
 		stage.game = self
-		await view.setup(idx, paths)
+		await view.setup(idx, paths, map)
 		view.add_child(stage)
 	new_game()
 	loading = false
@@ -504,11 +550,14 @@ func resume_level() -> void:
 	save.last_level = idx
 	save.store()
 	mode = q.mode
+	dare = q.get("dare", {})
 	kit = q.get("kit", {})
 	screen = "play"
 	await load_level(idx)
 	Keep.unpack(self, q)
 	stage.restore()
+	if _sound(wave, lives):
+		_back = q
 	hud._shown_gold = gold   # khỏi chạy số từ đầu
 	if not enemies.is_empty() or not spawn_queue.is_empty():
 		_ready_t = READY
@@ -533,6 +582,11 @@ func music() -> String:
 	return "r%d" % map.region
 
 
+## Màn đang đánh, đã đổi luật nếu là thử thách hay săn trùm.
+func base() -> Dictionary:
+	return Dare.board(level, mode, dare)
+
+
 ## Vô tận thì không có đợt cuối, nên không bao giờ thắng.
 func total_waves() -> int:
 	return map.waves.size() if mode != "endless" else 1 << 30
@@ -542,9 +596,9 @@ func total_waves() -> int:
 func _extend_waves() -> void:
 	if mode != "endless":
 		return
-	var base: Array = Levels.get_level(level).waves
+	var own: Array = Levels.get_level(level).waves
 	while map.waves.size() < wave + 3:
-		map.waves.append(Waves.more(base, map.waves.size() - base.size()))
+		map.waves.append(Waves.more(own, map.waves.size() - own.size()))
 
 
 func _clear_entities() -> void:
@@ -569,14 +623,20 @@ func new_game() -> void:
 	_clear_entities()
 	for s in slots:
 		s.tower = null
-	map = Levels.get_level(level)
+	map = base()
 	if mode == "endless":   # bản riêng để thêm đợt, không đụng vào dữ liệu gốc của màn
 		map = map.duplicate()
 		map.waves = map.waves.duplicate()
 	if not kit.is_empty():
 		map = map.duplicate()
 		map.towers = Levels.kit(map, kit).towers
-	old_best = save.best_of(level)
+	old_best = save.best_of(level) if mode != "hunt" else save.hunt.n
+	felled = 0
+	luck = []
+	lucky = {}
+	_back = {}
+	retried = false
+	_bond_at = {}
 	gold = int(map.gold * (HARD_GOLD if mode == "hard" else 1.0)) if not save.rich else 9999
 	lives = map.lives
 	wave = 0
@@ -601,6 +661,7 @@ func new_game() -> void:
 	_drama = 0.0
 	_slow = 1.0
 	view.gaze = Vector2.INF
+	storm_t = STORM.every[0]
 	erupt_t = map.erupt.every * 0.6 if map.has("erupt") else 0.0
 	graves = map.graves.at.map(_dig) if map.has("graves") else []
 	view.flood = false
@@ -681,6 +742,8 @@ func can_call_wave() -> bool:
 func start_wave() -> void:
 	if wave >= total_waves():
 		return
+	if _sound(wave, lives):
+		_back = Keep.pack(self)
 	var at: Vector2 = paths[0].pos_at(70.0)
 	var early := Waves.early(countdown, wave)
 	_skip_time(maxf(countdown, 0.0))
@@ -707,6 +770,63 @@ func start_wave() -> void:
 	if wave == 1:
 		say("wave", heroes[0])
 	keep()
+
+
+## Ván ở đợt n còn chừng ấy mạng thì có đáng giữ lại để lỡ thua còn đánh lại không. Chỉ kiểu chơi thường mới có.
+func _sound(n: int, left: int) -> bool:
+	return mode == "" and n >= 2 and left * 2 >= base().lives
+
+
+## Thua rồi: quay lại lúc sắp vào đợt đã giữ, còn nguyên thời gian nghỉ để xây lại cho hợp.
+func can_retry() -> bool:
+	return over and not _back.is_empty()
+
+
+func retry_wave() -> void:
+	if not can_retry():
+		return
+	var q := _back
+	new_game()
+	Keep.unpack(self, q)
+	stage.restore()
+	_back = q
+	retried = true
+	if countdown >= 0.0:
+		countdown = maxf(countdown, map.gap)
+	hud._shown_gold = gold
+	menus.show_screen("play")
+	keep()
+
+
+## Con e vừa dính ăn ý id: hiện chữ, tóe hình. Lần đầu gặp thì kể cho người chơi biết.
+func bonded(id: String, e) -> void:
+	var q: Dictionary = Bond.LIST[id]
+	var col := Color(q.col)
+	if t - _bond_at.get(id, -9.0) >= 0.6:
+		_bond_at[id] = t
+		fx.text(e.position, Lang.t(q.name) + "!", col, e.up() + 0.9)
+		match id:
+			"shock":
+				sfx.play("zap", 0.2, 0.1, -7.0)
+			"toxic":
+				sfx.play("boom", 0.2, 0.15, -9.0)
+			_:
+				sfx.play("ice", 0.2, 0.1, -4.0)
+	match id:
+		"shock":
+			fx.burst(e.position, col, 6, 80.0, e.up())
+		"freeze":
+			fx.ring(e.position, e.r + 12.0, col, 0.5)
+			fx.burst(e.position, col, 8, 60.0, e.up())
+		"shatter":
+			fx.shatter(view.at(e.position, e.up()), 1.1)
+		"toxic":
+			fx.ring(e.position, q.r, col, 0.45)
+			fx.poison_splash(e.position, e.up(), 1.5)
+	var mark := "an_y_" + id
+	if not save.deeds.has(mark):
+		save.deeds[mark] = true
+		notice = {"text": "%s: %s" % [Lang.t(q.name), Lang.t(q.about)], "life": 6.0}
 
 
 ## Gọi sớm thì chiêu, tướng và lính đang chờ cũng được hồi luôn số giây vừa bỏ qua.
@@ -745,6 +865,48 @@ func spells() -> Array:
 ## Tù Và đang vang thì trụ, tướng, lính đánh nhanh thêm bao nhiêu phần.
 func horn() -> float:
 	return horn_k if horn_t > 0.0 else 0.0
+
+
+## Lộc id đang cộng thêm bao nhiêu phần, 0 nếu chưa hái.
+func lot(id: String) -> float:
+	return 0.0 if lucky.is_empty() else Luck.LIST[id].k * lucky.get(id, 0)
+
+
+## Vô tận: đã giữ xong đủ số đợt thì bày lộc ra. Chờ lúc sân trống, sắp hoặc vừa sang đợt mới, để không cắt ngang đang đánh.
+func _deal_luck() -> void:
+	var done := wave if countdown != -2.0 else wave - 1
+	if Luck.taken(lucky) < done / Luck.EVERY and (enemies.is_empty() or countdown == -2.0 or (countdown >= 0.0 and countdown < 3.0)):
+		luck = Luck.deal(lucky)
+
+
+## Dừng trận, mở bảng chọn lộc. Ghi ván lại luôn: tắt game mở lại vẫn đúng ba lộc đó.
+func _offer_luck() -> void:
+	paused = true
+	cancel_modes()
+	keep()
+	sfx.play("levelup", 0.3, 0.0)
+	menus.show_screen("luck")
+
+
+## Người chơi đã chọn lộc id.
+func take_luck(id: String) -> void:
+	if not luck.has(id):
+		return
+	luck = []
+	lucky[id] = lucky.get(id, 0) + 1
+	match id:
+		"gold":
+			gold += Luck.purse(wave)
+		"lives":
+			lives += int(Luck.LIST.lives.k)
+		"hero":
+			var part: float = (1.0 + lot("hero")) / (1.0 + lot("hero") - Luck.LIST.hero.k)
+			for h in heroes:
+				h.max_hp *= part
+				h.hp *= part
+	paused = false
+	menus.show_screen("play")
+	keep()
 
 
 ## Nhánh đã chọn của chiêu id kèm bậc: {"id", "i", ...}, rỗng nếu chưa nâng.
@@ -862,6 +1024,37 @@ func _volcano(dt: float) -> void:
 	fx.crater(View3D.PEAK, 4.6 * View3D.PEAK_S - 0.5)
 
 
+## Chớp sáng rồi tắt dần, nháy nhẹ một lần. Người chơi tắt rung màn hình thì chớp cũng dịu đi.
+func _lighten(delta: float) -> void:
+	_flash = maxf(0.0, _flash - delta * 2.6)
+	_glare.visible = _flash > 0.0
+	if _glare.visible:
+		var a := _flash * _flash * (0.75 + 0.25 * sin(_flash * 21.0)) * (0.34 if save.shake else 0.12)
+		_glare.color = Color(0.62 * a, 0.72 * a, a)
+
+
+## Mưa giông: lâu lâu một tia sét giáng xuống con quái nào đó. Trùm chỉ rát da.
+func _storm(dt: float) -> void:
+	if not map.storm or enemies.is_empty():
+		return
+	storm_t -= dt
+	if storm_t > 0.0:
+		return
+	storm_t = randf_range(STORM.every[0], STORM.every[1])
+	var seen := enemies.filter(func(e): return not e.dead and not e.under and e.d > 60.0)
+	if seen.is_empty():
+		return
+	var e = seen[randi() % seen.size()]
+	var at: Vector2 = e.position
+	fx.sky_bolt(at, e.up())
+	view.scars.hit(at, PITS.ball, false)
+	_flash = 1.0
+	shake = maxf(shake, 5.0)
+	buzz(45, 0.35)
+	sfx.play("thunder", 0.5, 0.08, 2.0)
+	e.hurt(e.max_hp * (STORM.boss if e.boss else STORM.part) + (0.0 if e.boss else STORM.flat), "true", 0.0, {"cause": "shock", "from": at, "by": "sky"})
+
+
 ## Quỷ Lửa gục thì nổ, làm bỏng lính và tướng đứng gần.
 func imp_burst(e) -> void:
 	var at: Vector2 = e.position
@@ -885,6 +1078,7 @@ func spawn_enemy(kind: String, wave_idx: int, path_idx := 0):
 	if mode != "endless":
 		tough *= Waves.swell(map, wave_idx, map.waves.size(), mode == "hard")
 	e.setup(self, kind, tough, path_idx)
+	e.gold = maxi(1, roundi(e.gold * float(map.get("pay", 1.0))))
 	save.meet(kind)
 	enemies.append(e)
 	entities.add_child(e)
@@ -918,9 +1112,14 @@ func _boss_enters(e) -> void:
 
 
 func on_enemy_killed(e) -> void:
+	if not lucky.is_empty():   # phần lẻ thì tính bằng may rủi, kẻo quái một hai vàng chẳng bao giờ được thêm
+		e.gold += int(e.gold * lot("pay") + randf())
 	gold += e.gold
 	stats.kills += 1
 	save.slay(e.kind, e.boss)
+	if e.boss and mode == "hunt":
+		felled += 1
+		save.add_hunt(felled)
 	if e.poison_t > 0.0 and e.poison_spread > 0:
 		_infect(e)
 	Rage.raise(self, e)
@@ -976,6 +1175,7 @@ func buzz(ms: int, hard: float) -> void:
 
 
 func on_enemy_escaped(e) -> void:
+	stats.leak(e.kind, mini(e.life, lives))
 	lives = maxi(0, lives - e.life)
 	shake = 4.0
 	buzz(70, 0.8)
@@ -1243,7 +1443,7 @@ func surge_at(p: Dictionary) -> float:
 
 ## Sương mù thì trụ thấy gần hơn: tầm còn mấy phần.
 func sight() -> float:
-	return Data.FOG if map.get("fog", false) else 1.0
+	return (Data.FOG if map.get("fog", false) else 1.0) * (1.0 + lot("far"))
 
 
 ## Trụ này được trống thúc bắn nhanh hơn bao nhiêu phần. Nhiều trống thì lấy cái mạnh nhất; trống không thúc trống.
@@ -1256,7 +1456,7 @@ func haste_of(tw) -> float:
 			var r: float = q.range_r()
 			if q.position.distance_squared_to(tw.position) <= r * r:
 				best = maxf(best, q.haste())
-	return best
+	return best + lot("haste")
 
 
 ## Trụ hoặc quân đứng ở p được Trống Thúc Quân tăng sức đánh bao nhiêu phần.
@@ -1267,7 +1467,7 @@ func might_at(p: Vector2) -> float:
 			var r: float = q.range_r()
 			if q.position.distance_squared_to(p) <= r * r:
 				best = maxf(best, q.might())
-	return best
+	return best + lot("might")
 
 
 ## Con trúng Cổ Độc gục: độc nhảy sang mấy con gần nhất, yếu dần sau mỗi lần nhảy.
@@ -1470,6 +1670,7 @@ func cast_ability(id: String, p: Vector2) -> void:
 				if e.dead or e.d <= -10.0 or e.under or e.position.distance_to(p) > R:
 					continue
 				e.slow(a.val, a.sec + (val if way == "freeze" else 0.0))
+				e.chill_t = maxf(e.chill_t, a.sec)
 				if way == "freeze":
 					e.stun(val)
 					fx.burst(e.position, Color("#bfeaff"), 6, 60.0, e.up())
@@ -1502,6 +1703,8 @@ func _process(delta: float) -> void:
 		mouse = get_global_mouse_position()
 		mouse_ground = view.to_logic(mouse)
 	sfx.play_music(music())
+	sfx.rain(screen == "play" and map.storm and not paused)
+	_lighten(delta)
 	if phone:
 		_cool(delta)
 		_watch_sway(delta)
@@ -1535,6 +1738,8 @@ func _process(delta: float) -> void:
 		for i in n:
 			step(dt)
 		sim = dt * n
+		if not luck.is_empty() and not over and _drama <= 0.0:
+			_offer_luck()
 	elif screen != "play" or over or win:
 		fx.update(dt)
 		sim = dt
@@ -1555,7 +1760,8 @@ func _process(delta: float) -> void:
 
 
 func stars() -> int:
-	return 0 if not win else (3 if lives >= star_lives(3) else (2 if lives >= star_lives(2) else 1))
+	var n := 0 if not win else (3 if lives >= star_lives(3) else (2 if lives >= star_lives(2) else 1))
+	return n if not retried else mini(n, RETRY_STARS)
 
 
 ## Phải giữ được ít nhất bao nhiêu mạng để có n sao.
@@ -1568,7 +1774,7 @@ func step(dt: float) -> void:
 	shake = maxf(0.0, shake - dt * 30.0)
 	horn_t = maxf(0.0, horn_t - dt)
 	for k in cd:
-		cd[k] = maxf(0.0, cd[k] - dt)
+		cd[k] = maxf(0.0, cd[k] - dt * (1.0 + lot("calm")))
 
 	while not spawn_queue.is_empty() and spawn_queue[0].t <= t:
 		var s: Dictionary = spawn_queue.pop_front()
@@ -1603,6 +1809,7 @@ func step(dt: float) -> void:
 			start_wave()
 
 	_volcano(dt)
+	_storm(dt)
 	Rage.update_pools(self, dt)
 	for e in enemies:
 		if not e.dead:
@@ -1629,14 +1836,22 @@ func step(dt: float) -> void:
 	_update_traps(dt)
 	fx.update(dt)
 
+	if mode == "endless" and luck.is_empty():
+		_deal_luck()
 	if countdown == -3.0 and spawn_queue.is_empty() and enemies.is_empty() and _summoned.is_empty() and lives > 0 and not win:
 		win = true
 		save.drop_battle()
 		sfx.play("win", 1.0, 0.0)
-		gained = save.add_stars(level, stars())
-		if mode == "hard":
-			gained += save.win_hard(level)
-		Feats.won(self)
+		match mode:
+			"daily":
+				gained = save.win_dare(dare.day)
+			"hunt":
+				save.add_hunt(felled, maxi(1, roundi(t)))
+			_:
+				gained = save.add_stars(level, stars())
+				if mode == "hard":
+					gained += save.win_hard(level)
+				Feats.won(self)
 		_feat_t = 0.0
 
 
@@ -1901,7 +2116,7 @@ func _pinch(event: InputEvent) -> void:
 
 
 func toggle_pause() -> void:
-	if over or win:
+	if over or win or menus.page == "luck":
 		return
 	paused = not paused
 	cancel_modes()

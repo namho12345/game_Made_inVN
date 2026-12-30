@@ -111,7 +111,7 @@ func _kill() -> void:
 	var g = game
 	if frame % 90 == 0:
 		var mid = g.enemies[g.enemies.size() / 2]
-		g.explode(mid.position, {"k": "meteor", "R": 80.0, "dmg": 1e9, "dtype": "true"})
+		g.explode(mid.position, {"k": "meteor", "hub": mid.position, "wide": 80.0, "R": 80.0, "dmg": 1e9, "dtype": "true"})
 	elif frame % 6 == 0:
 		var e = g.enemies[(kills * 7) % g.enemies.size()]
 		var how: Array = [{"cause": "blade", "from": e.position + Vector2(20, 0)}, {"cause": "arrow", "from": e.position + Vector2(0, 90)}, {"cause": "burn"}, {"cause": "ice", "from": e.position}, {"cause": "blast", "from": e.position + Vector2(-20, 5), "heavy": true}]

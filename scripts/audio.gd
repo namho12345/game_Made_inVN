@@ -28,6 +28,11 @@ var music_players := {}
 var _track := ""
 var _duck_t := 0.0
 var voice_player: AudioStreamPlayer
+## Tiếng mưa kéo dài suốt ván ở màn mưa giông.
+var _rain: AudioStreamPlayer
+var _rain_on := false
+const RAIN := "res://audio/music/rain.ogg"
+const RAIN_DB := -13.0
 ## khoá câu hô -> mảng AudioStream (null nếu chưa có file giọng)
 var voices := {}
 
@@ -45,6 +50,11 @@ func _ready() -> void:
 		p.volume_db = OFF_DB
 		add_child(p)
 		music_players[name] = p
+	_rain = AudioStreamPlayer.new()
+	_rain.stream = load(RAIN)
+	_rain.stream.loop = true
+	_rain.volume_db = OFF_DB
+	add_child(_rain)
 	voice_player = AudioStreamPlayer.new()
 	voice_player.volume_db = 2.0
 	add_child(voice_player)
@@ -60,6 +70,59 @@ func _load_sfx() -> void:
 		if not sounds.has(name):
 			sounds[name] = []
 		sounds[name].append(load(SFX_DIR + file))
+	_job = WorkerThreadPool.add_task(_unpack.bind(sounds.duplicate(true)), false, "bung tieng dong")
+
+
+## Tệp ogg mỗi lần phát phải dựng bộ giải nén, lâu gấp mấy chục lần tiếng đã bung sẵn, đánh đông là khựng.
+## Nên lúc mở game, một luồng nền bung dần mọi tiếng động ra bộ nhớ; tiếng nào chưa bung xong thì cứ phát tệp ogg.
+var _job := -1
+var _quit := false
+
+func _unpack(all: Dictionary) -> void:
+	for name in all:
+		for i in all[name].size():
+			if _quit:
+				return
+			var w := unpacked(all[name][i])
+			if w != null:
+				_swap.call_deferred(name, i, w)
+
+
+func _swap(name: String, i: int, w: AudioStream) -> void:
+	if sounds.has(name):
+		sounds[name][i] = w
+
+
+static func unpacked(st: AudioStream) -> AudioStreamWAV:
+	if not st is AudioStreamOggVorbis:
+		return null
+	var hz := int(st.packet_sequence.sampling_rate)
+	var from := st.instantiate_playback()
+	from.start(0.0)
+	var pcm := from.mix_audio(AudioServer.get_mix_rate() / hz, int(st.get_length() * hz)).to_byte_array()   # mỗi mẫu là hai số thực: trái, phải
+	if pcm.is_empty():
+		return null
+	var head := StreamPeerBuffer.new()
+	head.put_data("RIFF".to_ascii_buffer())
+	head.put_u32(36 + pcm.size())
+	head.put_data("WAVEfmt ".to_ascii_buffer())
+	head.put_u32(16)
+	head.put_u16(3)   # số thực 32 bit
+	head.put_u16(2)
+	head.put_u32(hz)
+	head.put_u32(hz * 8)
+	head.put_u16(8)
+	head.put_u16(32)
+	head.put_data("data".to_ascii_buffer())
+	head.put_u32(pcm.size())
+	return AudioStreamWAV.load_from_buffer(head.data_array + pcm)
+
+
+func _exit_tree() -> void:
+	if _job >= 0:
+		_quit = true
+		WorkerThreadPool.wait_for_task_completion(_job)
+		_job = -1
 
 
 ## Chỉnh âm lượng (0 → 1) cho tiếng động + giọng nói, và nhạc nền.
@@ -80,6 +143,7 @@ func set_volumes(sfx_v: float, music_v: float) -> void:
 	for p in players:
 		p.bus = "Sfx"
 	voice_player.bus = "Sfx"
+	_rain.bus = "Sfx"
 	for name in music_players:
 		music_players[name].bus = "Music"
 
@@ -123,6 +187,13 @@ func play_music(name: String) -> void:
 		music_players[name].play()
 
 
+## Mưa to dần lên, nhỏ dần đi.
+func rain(on: bool) -> void:
+	_rain_on = on
+	if on and not _rain.playing:
+		_rain.play()
+
+
 ## Phát giọng câu hô (nếu có file), trả về độ dài tính bằng giây. Câu mới cắt ngang câu cũ.
 func speak(key: String, idx: int) -> float:
 	var arr: Array = voices.get(key, [])
@@ -153,6 +224,10 @@ func load_voices() -> void:
 ## Nhạc nhỏ lại khi có giọng nói hoặc khúc thắng / thua, và hoà dần khi đổi bài.
 func _process(delta: float) -> void:
 	_duck_t = maxf(0.0, _duck_t - delta)
+	if _rain.playing:
+		_rain.volume_db = move_toward(_rain.volume_db, RAIN_DB if _rain_on else OFF_DB, 40.0 * delta)
+		if not _rain_on and _rain.volume_db <= OFF_DB:
+			_rain.stop()
 	for name in music_players:
 		var p: AudioStreamPlayer = music_players[name]
 		if name == _track:

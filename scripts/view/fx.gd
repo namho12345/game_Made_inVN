@@ -474,6 +474,29 @@ func lightning(a: Vector2, ha: float, b: Vector2, hb: float) -> void:
 	_add("glow", pb, Vector3.ZERO, 0.5, 0.18, Color("#b89aff"))
 
 
+## Sét từ trên trời giáng xuống p (up: chỗ trúng cao bao nhiêu), vài nhánh toẽ ra giữa đường.
+func sky_bolt(p: Vector2, up: float) -> void:
+	var foot: Vector3 = game.view.at(p, up)
+	var top := foot + Vector3(rng.randf_range(-2.4, 2.4), 13.0, rng.randf_range(-3.0, -1.0))
+	var pts := [top]
+	for i in range(1, 30):
+		pts.append(top.lerp(foot, i / 30.0) + Vector3(sin(i * 0.9 + top.x * 7.0) * 0.22 + rng.randf_range(-0.2, 0.2), 0, rng.randf_range(-0.2, 0.2)))
+	pts.append(foot)
+	for w in [0.075, 0.035]:
+		_bolts.append({"pts": pts, "life": 0.34, "ttl": 0.34, "w": w})
+	for k in 3:
+		var from: Vector3 = pts[9 + k * 7]
+		var way := Vector3(rng.randf_range(0.5, 1.0) * (1.0 if k % 2 else -1.0), -0.9, rng.randf_range(-0.3, 0.3))
+		var twig := [from]
+		for i in range(1, 6):
+			twig.append(from + way * i * 0.42 + _dir() * 0.16)
+		_bolts.append({"pts": twig, "life": 0.24, "ttl": 0.24, "w": 0.025})
+	_add("glow", foot, Vector3.ZERO, 1.5, 0.30, Color("#a9bcff"))
+	for i in 12:
+		_add("glow", foot, _dir() * rng.randf_range(1.2, 3.0), rng.randf_range(0.08, 0.2), 0.4, Color("#cfe0ff"), 3.0)
+	smoke(p, 0.8)
+
+
 ## Vệt đao hình lưỡi liềm trước mặt. yaw: hướng nhìn.
 func slash(at: Vector3, yaw: float, r: float, col: Color) -> void:
 	_slashes.append({"p": at, "yaw": yaw, "r": r, "life": 0.24, "ttl": 0.24, "col": col, "tilt": rng.randf_range(-0.35, 0.35)})

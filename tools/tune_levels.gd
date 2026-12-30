@@ -6,12 +6,14 @@ extends SceneTree
 ## Bot mang bộ nhà gợi ý của màn. Thêm "bo=archer,mage,spike" để ép đúng bộ đó, "n0" / "n1" để ép nhánh của mọi trụ, "khong_chieu" để bot không mua chiêu trụ.
 ## Thêm "suc" để in ra quái trâu gấp mấy lần thì bot còn giữ được nửa số mạng (số càng lớn, đội hình càng mạnh); "day": đủ vàng ngay từ đầu, so các nhánh cuối.
 ## Thêm "xem kho" để thử mức Khó, "xem vo_tan" để xem trụ được tới đợt mấy; hai kiểu này tính là tướng đã nâng gần hết.
+## "luat=bat,few 11 17": thử thách ngày với các luật đó ở màn 11, 17. "san 9 17 49": săn trùm khi người chơi đã thắng chừng ấy màn.
 
 const Data = preload("res://scripts/data.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const Arts = preload("res://scripts/arts.gd")
 const Spells = preload("res://scripts/spells.gd")
+const Dare = preload("res://scripts/dare.gd")
 const SEEDS := 6
 
 var game
@@ -24,6 +26,9 @@ var limit := false
 var rich := false
 var force := -1        # ép nhánh
 var frame := 0
+var laws: Array = []
+var hunting := false
+var over := {}   # số thử của săn trùm và thử thách: hp, hp_step, gold, gap đè lên của màn; x nhân thêm độ trâu
 
 
 func _initialize() -> void:
@@ -37,6 +42,12 @@ func _initialize() -> void:
 			arts = false
 		elif a == "n0" or a == "n1":
 			force = int(a[1])
+		elif a.begins_with("luat="):
+			laws = Array(a.substr(5).split(",")) if a != "luat=het" else Dare.RULES.keys()
+		elif a.contains("=") and a.get_slice("=", 0) in ["hp", "hp_step", "gold", "gap"]:
+			over[a.get_slice("=", 0)] = float(a.get_slice("=", 1))
+		elif a == "san":
+			hunting = true
 		elif a == "suc":
 			limit = true
 		elif a == "day":
@@ -57,7 +68,7 @@ func _process(_d: float) -> bool:
 		if todo.is_empty():
 			quit(0)
 			return true
-		game.start_level(todo[0])
+		game.start_level(todo[0] if not hunting else Levels.index_of(Dare.ARENA))
 	elif frame == 4:
 		_tune(todo.pop_front())
 		frame = 0
@@ -70,6 +81,9 @@ func _goal(i: int) -> float:
 
 
 func _tune(i: int) -> void:
+	if hunting or not laws.is_empty():
+		_odd(i)
+		return
 	var m: Dictionary = Levels.get_level(i)
 	game.kit = Levels.kit(m, {"towers": only} if not only.is_empty() else null)
 	# người chơi tới màn này thường có khoảng 2,5 sao mỗi màn trước đó: một phần tư cho chiêu, còn lại chia đều cho hai tướng
@@ -127,6 +141,42 @@ func _tune(i: int) -> void:
 	print(("HP" if m.made < 0 else "TAY") + " %s %.2f man=%d thang=%d/%d mang=%.0f%% dich=%.0f%% guc=%.1f" % [m.id, best.hp, i + 1, best.wins, SEEDS, best.left * 100.0, _goal(i) * 100.0, best.falls])
 
 
+## Thử thách ngày, săn trùm: người chơi đã thắng tới màn i, mang bộ nhà gợi ý.
+func _odd(i: int) -> void:
+	var points := roundi(i * 2.5)
+	for law in (["san"] if hunting else [""] + laws):
+		game.save.stars = {}
+		for k in i:
+			game.save.stars[Levels.get_level(k).id] = 3
+		game.mode = "hunt" if hunting else ("daily" if law != "" else "")
+		game.dare = Dare.hunt(game.save) if hunting else {"day": "2026-01-01", "id": Levels.get_level(i).id, "rule": law, "far": 0}
+		game.kit = Levels.kit(game.base())
+		game.save.spells = Spells.spread(game.kit.spells, points / 4)
+		game.save.ranks = Heroes.spread(game.save.heroes, points - points / 4)
+		if hunting:
+			var got := []
+			var time := 0.0
+			for sd in SEEDS:
+				_play(sd)
+				got.append(game.felled)
+				time += game.t / SEEDS
+			print("SAN da_thang=%d nha=%s ha=%s tb %.0f giay" % [i, game.kit.towers, got, time])
+		elif limit:   # quái trâu gấp mấy lần nữa thì bot còn giữ được nửa số mạng
+			var a := 0.5
+			var b := 4.5
+			for k in 5:
+				over.x = sqrt(a * b)
+				if _score(10, 3).left >= 0.5:
+					a = over.x
+				else:
+					b = over.x
+			over.erase("x")
+			print("SUC %-6s man=%d x%.2f" % [law if law != "" else "goc", i + 1, sqrt(a * b)])
+		else:
+			var r := _score(10, 4)
+			print("LUAT %-6s man=%d thang=%d/4 mang=%.0f%% guc=%.1f" % [law if law != "" else "goc", i + 1, r.wins, r.left * 100.0, r.falls])
+
+
 func _score(from: int, n := SEEDS) -> Dictionary:
 	var r := {"wins": 0, "left": 0.0, "falls": 0.0}
 	for sd in n:
@@ -140,6 +190,14 @@ func _score(from: int, n := SEEDS) -> Dictionary:
 func _play(sd: int) -> Dictionary:
 	var g = game
 	g.new_game()
+	for k in over:
+		if k == "x":
+			g.map = g.map.duplicate()
+			g.map.hp *= over.x
+		elif k == "gold":
+			g.gold = int(over.gold)
+		else:
+			g.map[k] = over[k]
 	seed(sd)
 	var order: Array = g.slots.duplicate()
 	var cov := {}
@@ -180,6 +238,8 @@ func _play(sd: int) -> Dictionary:
 			g.start_wave()
 		if n % 15 == 0:
 			_cast()
+		if not g.luck.is_empty():
+			g.take_luck(g.luck[randi() % g.luck.size()])
 		g.step(1.0 / 30.0)
 		n += 1
 		var down: bool = g.heroes.any(func(h): return h.dead)

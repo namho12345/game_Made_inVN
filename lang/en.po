@@ -669,9 +669,6 @@ msgstr "elite foes, bosses enrage sooner, less gold, 1 upgrade point for the fir
 msgid "Vô tận"
 msgstr "Endless"
 
-msgid "không giới hạn đợt"
-msgstr "waves never stop"
-
 msgid "Thắng mức Thường để mở"
 msgstr "Win on Normal to unlock"
 
@@ -1809,8 +1806,8 @@ msgstr "Thick fog, a cracked gate with only 10 lives."
 msgid "Rừng Mất Lối"
 msgstr "Lost Woods"
 
-msgid "Đêm đen, đường vòng một cung lớn, giữa chừng có lối tắt."
-msgstr "Pitch dark, a long bend with a shortcut halfway."
+msgid "Đêm mưa giông, đường vòng một cung lớn, giữa chừng có lối tắt."
+msgstr "Stormy night, a long bend with a shortcut halfway."
 
 msgid "Gốc Cây Ngàn Năm"
 msgstr "Thousand-Year Roots"
@@ -1847,3 +1844,306 @@ msgstr "Phone is hot, using lighter graphics to cool down"
 
 msgid "Máy đang nóng, tạm về 60 hình/giây cho nguội"
 msgstr "Phone is hot, running at 60 fps to cool down"
+
+msgid "Mưa giông, sét đánh quái"
+msgstr "Thunderstorm, lightning hits enemies"
+
+msgid "Đêm dơi"
+msgstr "Night of Bats"
+
+msgid "Trời tối mịt, chỉ toàn Dơi Quỷ kéo tới."
+msgstr "Pitch dark, nothing but Demon Bats."
+
+msgid "Ba loại nhà"
+msgstr "Three Towers"
+
+msgid "Chỉ được xây ba loại nhà cho sẵn."
+msgstr "Only three given tower types can be built."
+
+msgid "Quái cuồng chân"
+msgstr "Mad Rush"
+
+msgid "Quái chạy nhanh hơn 35%."
+msgstr "Enemies run 35% faster."
+
+msgid "Kéo cả đàn"
+msgstr "The Horde"
+
+msgid "Quái đông gấp rưỡi, mỗi con yếu hơn một chút."
+msgstr "Half again as many enemies, each a bit weaker."
+
+msgid "Ít mà trâu"
+msgstr "Few but Tough"
+
+msgid "Số quái còn một nửa, máu gấp đôi."
+msgstr "Half as many enemies, twice the health."
+
+msgid "Tay không"
+msgstr "Bare Hands"
+
+msgid "Không được mang chiêu nào."
+msgstr "No spells allowed."
+
+msgid "Thành sắp vỡ"
+msgstr "Crumbling Gate"
+
+msgid "Thành chỉ còn 5 mạng."
+msgstr "The gate has only 5 lives."
+
+msgid "Đêm giông"
+msgstr "Stormy Night"
+
+msgid "Mưa trắng trời, sét giáng xuống quái. Bù lại quái trâu hơn."
+msgstr "Pouring rain, lightning strikes enemies. In return they are tougher."
+
+msgid "Không kịp thở"
+msgstr "No Breather"
+
+msgid "Chỉ nghỉ 5 giây giữa hai đợt."
+msgstr "Only 5 seconds between waves."
+
+msgid "Đánh lớn"
+msgstr "High Stakes"
+
+msgid "Vàng đầu trận gấp đôi, quái trâu hơn hẳn."
+msgstr "Double starting gold, much tougher enemies."
+
+msgid "Săn trùm"
+msgstr "Boss Hunt"
+
+msgid "Thắng 1 thử thách ngày"
+msgstr "Win 1 daily challenge"
+
+msgid "Thắng 7 thử thách ngày"
+msgstr "Win 7 daily challenges"
+
+msgid "Săn trùm: hạ liền 3 con"
+msgstr "Boss Hunt: beat 3 in a row"
+
+msgid "Săn trùm: hạ đủ 6 con"
+msgstr "Boss Hunt: beat all 6"
+
+msgid "Đã hạ %d/%d trùm"
+msgstr "%d/%d bosses down"
+
+msgid "Thử thách"
+msgstr "Challenges"
+
+msgid "Thử thách hôm nay"
+msgstr "Today's Challenge"
+
+msgid "Mỗi ngày một màn với một luật lạ. Thắng được điểm nâng cấp."
+msgstr "One level a day with an odd rule. Win to earn an upgrade point."
+
+msgid "Hôm nay đã thắng. Mai có thử thách khác."
+msgstr "Won today. A new one comes tomorrow."
+
+msgid "Thắng: +%d điểm nâng cấp"
+msgstr "Win: +%d upgrade points"
+
+msgid "Đã thắng %d ngày"
+msgstr "Days won: %d"
+
+msgid "Nhận thử thách"
+msgstr "Accept"
+
+msgid "Sáu con trùm nối đuôi nhau trong một đêm giông, con sau trâu hơn con trước."
+msgstr "Six bosses in a row on a stormy night, each tougher than the last."
+
+msgid "Kỷ lục: %d/%d trùm"
+msgstr "Best: %d/%d bosses"
+
+msgid "Chưa đi săn lần nào"
+msgstr "No hunts yet"
+
+msgid "Hạ đủ nhanh nhất: %s"
+msgstr "Fastest full hunt: %s"
+
+msgid "Đi săn"
+msgstr "Hunt"
+
+msgid "Thắng màn %d để mở"
+msgstr "Beat level %d to unlock"
+
+msgid "Bỏ ván đó, nhận thử thách"
+msgstr "Drop it, take the challenge"
+
+msgid "Bỏ ván đó, đi săn trùm"
+msgstr "Drop it, go hunting"
+
+msgid "Chơi tiếp thử thách"
+msgstr "Resume Challenge"
+
+msgid "Săn trùm tiếp"
+msgstr "Resume Hunt"
+
+msgid "Thử thách đang đánh dở"
+msgstr "Challenge in Progress"
+
+msgid "Săn trùm đang đánh dở"
+msgstr "Hunt in Progress"
+
+msgid "Hạ %d/%d trùm"
+msgstr "%d/%d Bosses Down"
+
+msgid "Mai có thử thách khác"
+msgstr "A new one comes tomorrow"
+
+msgid "Hôm nay không được mang chiêu nào"
+msgstr "No spells allowed today"
+
+msgid "Sét trời"
+msgstr "Lightning"
+
+msgid "Hái lộc"
+msgstr "Pick a Blessing"
+
+msgid "Lộc vàng"
+msgstr "Golden Blessing"
+
+msgid "Nhận ngay %d vàng"
+msgstr "Gain %d gold right now"
+
+msgid "Lộc bình an"
+msgstr "Blessing of Peace"
+
+msgid "Thành thêm %d mạng"
+msgstr "The keep gains %d lives"
+
+msgid "Lộc sức trâu"
+msgstr "Ox Strength"
+
+msgid "Trụ, tướng và lính đánh mạnh thêm %d%%"
+msgstr "Towers, heroes and soldiers deal %d%% more damage"
+
+msgid "Lộc nhanh tay"
+msgstr "Quick Hands"
+
+msgid "Trụ bắn nhanh thêm %d%%"
+msgstr "Towers fire %d%% faster"
+
+msgid "Lộc tinh mắt"
+msgstr "Sharp Eyes"
+
+msgid "Tầm của trụ xa thêm %d%%"
+msgstr "Tower range +%d%%"
+
+msgid "Lộc thư thái"
+msgstr "Clear Mind"
+
+msgid "Chiêu của bạn và của tướng hồi nhanh thêm %d%%"
+msgstr "Your spells and hero skills recharge %d%% faster"
+
+msgid "Lộc tướng khỏe"
+msgstr "Hale Heroes"
+
+msgid "Tướng thêm %d%% máu và sức đánh"
+msgstr "Heroes gain %d%% health and damage"
+
+msgid "Lộc làm ăn"
+msgstr "Good Business"
+
+msgid "Hạ quái được thêm %d%% vàng"
+msgstr "Kills pay %d%% more gold"
+
+msgid "Lộc chùn chân"
+msgstr "Heavy Feet"
+
+msgid "Quái đi chậm lại %d%%"
+msgstr "Enemies move %d%% slower"
+
+msgid "Lộc trị trùm"
+msgstr "Boss Bane"
+
+msgid "Mọi đòn đánh trùm đau thêm %d%%"
+msgstr "Bosses take %d%% more damage"
+
+msgid "Đã có %d/%d"
+msgstr "Owned %d/%d"
+
+msgid "Giữ được %d đợt rồi. Chọn một lộc, có tác dụng tới hết ván."
+msgstr "You held %d waves. Pick one blessing; it lasts until the run ends."
+
+msgid "không giới hạn đợt, cứ 5 đợt được hái một lộc"
+msgstr "no wave limit, pick a blessing every 5 waves"
+
+msgid "Đã gây %d sát thương"
+msgstr "%d damage dealt so far"
+
+msgid "Thắng liền %d ngày, tổng cộng %d ngày"
+msgstr "%d days in a row, %d in total"
+
+msgid "CN"
+msgstr "Su"
+
+msgid "T2"
+msgstr "Mo"
+
+msgid "T3"
+msgstr "Tu"
+
+msgid "T4"
+msgstr "We"
+
+msgid "T5"
+msgstr "Th"
+
+msgid "T6"
+msgstr "Fr"
+
+msgid "T7"
+msgstr "Sa"
+
+msgid "%s lọt vào nhiều nhất, mất %d mạng"
+msgstr "%s got through the most: %d lives lost"
+
+msgid "Xây thêm:"
+msgstr "Build more:"
+
+msgid "Lần sau mang theo:"
+msgstr "Bring next time:"
+
+msgid "Giật Nước"
+msgstr "Water Jolt"
+
+msgid "Quái đang ướt mà trúng sét thì đau thêm 35% và khựng lại"
+msgstr "Lightning on a wet foe deals 35% more and staggers it"
+
+msgid "Đóng Băng"
+msgstr "Deep Freeze"
+
+msgid "Quái đang ướt mà trúng băng thì đông cứng 0,9 giây"
+msgstr "Ice on a wet foe freezes it for 0.9 seconds"
+
+msgid "Vỡ Băng"
+msgstr "Ice Break"
+
+msgid "Quái đang dính băng mà trúng đá thì đau thêm 45%"
+msgstr "Stones deal 45% more to a chilled foe"
+
+msgid "Nổ Độc"
+msgstr "Toxic Blast"
+
+msgid "Quái trúng độc mà bốc cháy thì nổ, lây sang 4 con đứng gần"
+msgstr "A poisoned foe that burns explodes, hurting 4 foes nearby"
+
+msgid "Dùng đủ các kiểu ăn ý của nhà"
+msgstr "Trigger every tower combo"
+
+msgid "Có đánh lại giữa trận nên tối đa %d sao"
+msgstr "Retried mid-battle, so %d stars at most"
+
+msgid "Đánh lại từ đợt %d"
+msgstr "Retry from wave %d"
+
+msgid "Còn %d mạng, %d vàng. Thắng thì tối đa %d sao."
+msgstr "%d lives, %d gold. A win gives %d stars at most."
+
+msgid "Ăn ý với"
+msgstr "Combo with"
+
+msgid "Ăn ý: %s"
+msgstr "Combos: %s"
+
+msgid "%s ăn ý với"
+msgstr "%s combo with"

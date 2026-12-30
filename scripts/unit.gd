@@ -87,6 +87,7 @@ var _dash_t := 0.0
 ## Mỗi đòn trúng: {cause, from, when, amt, heavy}. cause: "blade" · "arrow" · "blast" · "magic" · "ice" · "shock" · "burn" · "".
 ## from: chỗ đòn bay tới (Vector2.INF nếu không rõ). when: giờ ván chơi lúc đòn CHẠM trên hình. heavy: đòn nặng.
 var hits: Array = []
+var _hit_end := 0.0   # lúc đòn cuối cùng trong sổ chạm tới nơi
 ## Đòn kết liễu (như trên, thêm frozen: đang đông cứng).
 var end := {}
 ## Kiểu đánh vừa chọn (xem moves.gd) và số giây từ lúc vung tới lúc chạm.
@@ -215,7 +216,12 @@ func _swing(snap := false) -> void:
 func strike(e, amount: float, dtype: String, pierce := 0.0, how := {}) -> void:
 	if not game.alive(e):
 		return
-	e.hurt(amount, dtype, pierce, how.merged({"by": self}))
+	e.hurt(amount * _luck(), dtype, pierce, how.merged({"by": self}))
+
+
+## Lộc tướng khỏe (luck.gd) nhân sức đánh của tướng lên mấy lần.
+func _luck() -> float:
+	return 1.0 + game.lot("hero") if kind == "hero" else 1.0
 
 
 ## Sát thương một đòn thường, đã tính chí mạng.
@@ -343,7 +349,7 @@ func _shoot(e) -> void:
 	var magic: bool = hdef.dtype == "magic"
 	game.sfx.play("mage_cast" if magic else "arrow", 0.06, 0.12, -4.0)
 	game.projectiles.append({"k": "bolt" if magic else "arrow", "p": position, "lp": e.position, "h0": 0.62, "h1": e.up(), "tgt": e,
-		"spd": 380.0 if magic else 560.0, "dmg": _roll(e.position), "dtype": hdef.dtype, "gone": 0.0, "k01": 0.0,
+		"spd": 380.0 if magic else 560.0, "dmg": _roll(e.position) * _luck(), "dtype": hdef.dtype, "gone": 0.0, "k01": 0.0,
 		"pierce": val("pierce") / 100.0, "by": self, "jump": int(val("arc")), "keep": val("arc", "keep") / 100.0})
 
 
@@ -581,15 +587,17 @@ func _log_hit(amt: float, how: Dictionary) -> void:
 	if hits.size() >= 12:
 		hits.pop_front()
 	hits.append(q)
+	_hit_end = maxf(_hit_end, q.when)
 
 
 ## Máu hiện trên thanh máu: đòn chưa chạm thì chưa tụt.
 func hp_seen() -> float:
 	var x := maxf(hp, 0.0)
 	var now: float = maxf(game.t, game.stage.now)   # hết ván thì game.t đứng, chỉ giờ của hình còn chạy
-	for q in hits:
-		if q.when > now:
-			x += q.amt
+	if _hit_end > now:
+		for q in hits:
+			if q.when > now:
+				x += q.amt
 	return minf(x, max_hp)
 
 
@@ -669,7 +677,7 @@ func update(dt: float) -> void:
 	stun_t -= dt
 	guard_t -= dt
 	calm += dt
-	skill_cd = maxf(0.0, skill_cd - dt)
+	skill_cd = maxf(0.0, skill_cd - dt * (1.0 + game.lot("calm")))
 	if dead:
 		if kind == "reinf":
 			return

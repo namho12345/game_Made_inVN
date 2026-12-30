@@ -7,6 +7,8 @@ const Painter = preload("res://scripts/painter.gd")
 const Data = preload("res://scripts/data.gd")
 const Waves = preload("res://scripts/waves.gd")
 const Sprites = preload("res://scripts/sprites.gd")
+const Dare = preload("res://scripts/dare.gd")
+const Luck = preload("res://scripts/luck.gd")
 const Heroes = preload("res://scripts/heroes.gd")
 const Arts = preload("res://scripts/arts.gd")
 const Spells = preload("res://scripts/spells.gd")
@@ -21,6 +23,7 @@ const YELLOW := Color("#ffe7a0")
 const GREEN := Color("#5fd35f")
 const ELITE := Color("#ffc93a")
 const GRAVE := Color("#8ef0a0")
+const DEALT := Color("#ffcf8a")
 const PANEL_W := 300.0
 
 var game
@@ -91,8 +94,9 @@ func _process(delta: float) -> void:
 	draw_count += 1
 	var room := [g.edge, g.ui, get_viewport_rect().size, get_viewport().get_oversampling(), Lang.now]
 	_pips.want([room, g.view.cam.global_transform, g.view.cam.fov, g.towers.map(func(tw): return [tw.position, tw.level, tw.branch])])
+	_pips.position = -g.view.slid * get_viewport_rect().size   # rung màn hình thì chỉ dời lớp này, khỏi vẽ lại
 	_world.queue_redraw()
-	_panel.want([room, g.lives, int(_shown_gold), g.wave, g.total_waves(), g.mode, g.save.best_of(g.level) if g.mode == "endless" else 0, g.speed, g.paused, g.save.mute])
+	_panel.want([room, g.lives, int(_shown_gold), g.wave, g.total_waves(), g.mode, _tag(), g.lucky, g.speed, g.paused, g.save.mute])
 	_skills.want([room, _skills_key()])
 	_front.queue_redraw()
 
@@ -100,6 +104,21 @@ func _process(delta: float) -> void:
 func _draw_world(P) -> void:
 	_bars(P)
 	_floaters(P, game.font)
+
+
+## Dòng dưới bảng số: đang chơi kiểu gì.
+func _tag() -> String:
+	var g = game
+	match g.mode:
+		"hard":
+			return Lang.t("Mức Khó")
+		"endless":
+			return Lang.t("Vô tận, kỷ lục đợt %d") % g.save.best_of(g.level)
+		"daily":
+			return Lang.t(Dare.RULES[g.dare.rule].name)
+		"hunt":
+			return Lang.t("Đã hạ %d/%d trùm") % [g.felled, Dare.bosses()]
+	return ""
 
 
 func _draw_panel(P) -> void:
@@ -132,13 +151,28 @@ func _draw_panel(P) -> void:
 	P.pop()
 
 	if g.mode != "":
-		var s: String = Lang.t("Mức Khó") if g.mode == "hard" else Lang.t("Vô tận, kỷ lục đợt %d") % g.save.best_of(g.level)
+		var s := _tag()
 		var r := Rect2(o.x + 10, o.y + 55, f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 24.0, 24)
 		P.push()
 		P.zoom(o, g.ui)
 		P.box(panel_sb, r)
 		P.text(f, s, r.get_center(), 15, Color("#ffb08a"), "center")
+		_lucky(P, f, o + Vector2(24, 95))
 		P.pop()
+
+
+## Vô tận: những lộc đang có tác dụng, một hàng đĩa nhỏ; hái mấy lần thì ghi số.
+func _lucky(P, f: Font, at: Vector2) -> void:
+	for k in Luck.LIST:
+		var n: int = game.lucky.get(k, 0)
+		if n == 0 or Luck.LIST[k].most == 0:   # vàng và mạng thì nhận một lần là xong
+			continue
+		_disc(P, at, 12.0, Color(Luck.LIST[k].col))
+		game.icons.draw(P.ci, Luck.LIST[k].icon, at, 11.0, Color.WHITE, P.xf)
+		if n > 1:
+			P.circle(at + Vector2(9, 8), 6.5, Color("#1d140c"))
+			P.text(f, str(n), at + Vector2(9, 8), 12, YELLOW, "center")
+		at.x += 30.0
 
 
 ## Những thứ luôn đổi hoặc chỉ hiện khi cần.
@@ -661,6 +695,7 @@ func _menu(P, f: Font) -> void:
 	var title := ""
 	var line1 := ""
 	var line2 := ""
+	var line3 := ""
 	var col2 := Color("#ffb0a0")
 	if hb != null:
 		title = hb.title
@@ -697,12 +732,17 @@ func _menu(P, f: Font) -> void:
 			line1 = Lang.t("Sát thương %d-%d, tốc độ %s giây") % [dm[0], dm[1], Lang.num(tw.pace(), 1)]
 			line2 = Lang.t("Ưu tiên %s") % Lang.t(tw.AIMS[tw.aim][1])
 			col2 = Color("#9fe0ff")
+		line3 = Lang.t("Đã gây %d sát thương") % roundi(g.stats.of(tw).dmg)
+		if line2 == "":
+			line2 = line3
+			line3 = ""
+			col2 = DEALT
 	if title == "":
 		return
 	var w := 236.0
-	for q in [[title, 16], [line1, 14], [line2, 14]]:
+	for q in [[title, 16], [line1, 14], [line2, 14], [line3, 14]]:
 		w = maxf(w, f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, q[1]).x + 24.0)
-	var h := 50.0 if line2 == "" else 68.0
+	var h := 50.0 if line2 == "" else (68.0 if line3 == "" else 86.0)
 	var x := clampf(mc.x - w * g.ui / 2, g.edge.position.x + 8.0, g.edge.end.x - w * g.ui - 8.0)
 	var y: float = mc.y - (106.0 + h) * g.ui
 	if y < 56.0 * g.ui:
@@ -714,6 +754,8 @@ func _menu(P, f: Font) -> void:
 	P.text(f, line1, Vector2(x + 12, y + 35), 14, CREAM)
 	if line2 != "":
 		P.text(f, line2, Vector2(x + 12, y + 53), 14, col2)
+	if line3 != "":
+		P.text(f, line3, Vector2(x + 12, y + 71), 14, DEALT)
 	P.pop()
 
 

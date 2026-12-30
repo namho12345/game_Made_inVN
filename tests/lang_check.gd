@@ -38,6 +38,8 @@ func _process(_d: float) -> bool:
 			quit(1)
 			return true
 		return false
+	if frame == 3 and _sheets():   # mỗi loại nhà phải chờ vài khung cho chữ xuống dòng xong mới đo được
+		return false
 	frame += 1
 	match frame:
 		2:
@@ -123,7 +125,7 @@ func _pages() -> void:
 		sv.seen[k] = true
 	for want in ["en", "vi"]:
 		game.set_lang(want)
-		for p in ["menu", "levels", "heroes", "spells", "towers", "foes", "feats", "settings", "graphics"]:
+		for p in ["menu", "levels", "heroes", "spells", "towers", "foes", "feats", "dares", "settings", "graphics"]:
 			m.show_screen(p)
 			_look(m, "%s/%s" % [want, p])
 		for i in game.Levels.count():
@@ -155,7 +157,114 @@ func _pages() -> void:
 				m._start(9)
 				_look(m, "%s/chọn chiêu %s %s" % [want, k, q])
 		sv.spells = {}
+		_dares(want)
+		_luck(want)
 	m.show_screen("menu")
+
+
+## Trang Thử thách lúc còn khoá và với từng luật, trang chuẩn bị và bảng kết trận của chúng.
+func _dares(want: String) -> void:
+	var m = game.menus
+	var sv = game.save
+	var all: Dictionary = sv.stars
+	sv.stars = {}
+	m.show_screen("dares")
+	_look(m, want + "/thử thách khoá")
+	sv.stars = all
+	for r in game.Dare.RULES:
+		for won in [false, true]:
+			sv.dare = {"day": game.Dare.today(), "id": game.Levels.get_level(49 - randi() % 12).id, "rule": r, "far": 3}
+			sv.dares = {game.Dare.today(): true} if won else {}
+			if won:
+				for d in 12:
+					sv.dares[game.Dare._day(game.Dare._day_no(game.Dare.today()) - d)] = true
+			sv.hunt = {"n": 6, "t": 754} if won else {"n": 0, "t": 0}
+			m.show_screen("dares")
+			_look(m, "%s/thử thách %s" % [want, r])
+		m._take_dare("daily")
+		_look(m, "%s/chuẩn bị %s" % [want, r])
+		game.gained = 1
+		for win in [true, false]:
+			m.show_end(win, 1)
+			_look(m, "%s/kết trận %s" % [want, r])
+	m._take_dare("hunt")
+	_look(m, want + "/chuẩn bị săn trùm")
+	for n in 7:
+		game.felled = n
+		m.show_end(n == 6, 1)
+		_look(m, "%s/săn được %d" % [want, n])
+	game.mode = ""
+	sv.dare = {}
+	sv.dares = {}
+	sv.hunt = {"n": 0, "t": 0}
+
+
+## Bảng hái lộc với từng lộc, và trang thua khi từng loại quái lọt vào.
+func _luck(want: String) -> void:
+	var m = game.menus
+	game.mode = "endless"
+	var ids: Array = game.Luck.LIST.keys()
+	for i in ids.size():
+		game.luck = [ids[i], ids[(i + 1) % ids.size()], ids[(i + 2) % ids.size()]]
+		game.lucky = {ids[i]: 2, "gold": 1}
+		game.wave = 5 + i * 9
+		m.show_screen("luck")
+		_look(m, "%s/hái lộc %s" % [want, ids[i]])
+	game.luck = []
+	for q in ["endless", "", "hunt"]:
+		game.mode = q
+		for k in Data.ENEMIES:
+			game.stats.leaks = {k: 12}
+			for j in 6:
+				game.stats.add(["meteor", "reinf", "lava", "sky"][j % 4], 1234.0 * j + 10.0)
+			m.show_end(false, 0)
+			_look(m, "%s/thua vì %s %s" % [want, k, q])
+			if q == "":
+				game.over = true
+				game._back = {"game": {"wave": 11, "lives": 20, "gold": 12345}}
+				m.show_end(false, 0)
+				_look(m, "%s/thua vì %s, đánh lại được" % [want, k])
+				game._back = {}
+				game.over = false
+	game.retried = true
+	for n in [1, 2]:
+		m.show_end(true, n)
+		_look(m, "%s/thắng nhờ đánh lại, %d sao" % [want, n])
+	game.retried = false
+	m._kit = {"towers": ["wheel", "mage", "artillery", "poison", "mirror"], "spells": ["meteor"]}
+	m._prepare(49)
+	_look(m, want + "/đủ bốn ăn ý")
+	game.stats.leaks = {}
+	game.stats.sources = {}
+	game.lucky = {}
+	game.mode = ""
+	game.wave = 0
+
+
+## Tờ giấy của trang Trụ phải nằm gọn trong màn hình với mọi loại nhà, cả hai thứ tiếng. Trả về false khi đã xem hết.
+var _sheet_n := 0
+
+func _sheets() -> bool:
+	const WAIT := 3
+	var m = game.menus
+	var i := _sheet_n / WAIT
+	if i >= Data.TOWERS.size() * 2:
+		m.show_screen("menu")
+		return false
+	var k: String = Data.TOWERS.keys()[i % Data.TOWERS.size()]
+	var want := "vi" if i < Data.TOWERS.size() else "en"
+	if _sheet_n % WAIT == 0:
+		game.set_lang(want)
+		m._tower = k
+		m.show_screen("towers")
+	elif _sheet_n % WAIT == WAIT - 1:
+		var low := 0.0
+		for c in m._box.find_children("*", "PanelContainer", true, false):
+			if not c.is_queued_for_deletion():
+				low = maxf(low, c.position.y + maxf(c.size.y, c.get_combined_minimum_size().y))
+		_check(low > 300.0 and low <= Data.H - 12.0, "%s/trụ %s: tờ giấy cao tới %.0f" % [want, k, low])
+	_sheet_n += 1
+	return true
 
 
 func _switch() -> void:

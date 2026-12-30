@@ -57,7 +57,7 @@ Bấm vào một màn thì hiện trang chuẩn bị: hàng trên là các loạ
 Mỗi ván mang **2 tướng**. Mỗi tướng có 1 chiêu chủ động (tướng tự ra chiêu khi quái tụ đông, vòng quanh chân dung là thời gian hồi) và 2 chiêu bị động, mỗi chiêu 5 bậc.
 
 - **Nâng chiêu sau khi thắng màn**: mỗi sao mới giành được là **1 điểm nâng cấp**; thắng mức Khó và vài thành tựu cũng cho điểm. Tiêu điểm ở trang **Tướng** hoặc trang **Chiêu**; nâng xong giữ mãi cho các ván sau.
-- Lên bậc N tốn N điểm. Cả game có 210 điểm (150 từ sao, 50 từ mức Khó, 10 từ thành tựu), một tướng nâng hết cần 44 điểm, nên phải chọn. Bấm **Đặt lại** để lấy lại toàn bộ điểm, không mất gì.
+- Lên bậc N tốn N điểm. Cả game có 214 điểm (150 từ sao, 50 từ mức Khó, 14 từ thành tựu), thêm 1 điểm mỗi ngày thắng thử thách, một tướng nâng hết cần 44 điểm, nên phải chọn. Bấm **Đặt lại** để lấy lại toàn bộ điểm, không mất gì.
 - **Cấp tướng chỉ tăng ở ngoài trận**: nâng chiêu nào lên một bậc thì tướng cũng lên một cấp (từ 1 tới 15), thêm máu, giáp và sức đánh, giữ mãi. Trong trận tướng không lên cấp. Trang **Tướng** ghi chỉ số ở cấp đang có và cấp kế. Tới **cấp 5** và **cấp 10** tướng thay bộ giáp đẹp hơn (chỉ đổi hình).
 - **Thắng màn xong** thì vào trang **Tướng**, nâng xong bấm **Đi tiếp** là sang màn kế.
 
@@ -100,6 +100,17 @@ Mỗi ván mang **2 tướng**. Mỗi tướng có 1 chiêu chủ động (tư�
 
 Màn nào cấm riêng trụ nào thì ghi "Khóa ..." ở luật màn.
 
+**Ăn ý:** hai loại nhà cùng đánh một con quái thì có thêm tác dụng, không phải bấm hay mua gì. Lần đầu gặp thì game kể ngay trong trận; trang chuẩn bị ghi bộ đang chọn có những ăn ý nào, trang **Trụ** ghi nhà này ăn ý với nhà nào.
+
+| Ăn ý | Cần có | Tác dụng |
+|---|---|---|
+| Giật Nước | Cọn Nước và Tháp Sấm | Quái đang ướt mà trúng sét thì đau thêm 35%, khựng 0,4 giây |
+| Đóng Băng | Cọn Nước và Tháp Băng | Quái đang ướt mà trúng băng thì đông cứng 0,9 giây |
+| Vỡ Băng | Tháp Băng và Máy Bắn Đá | Quái đang dính băng mà trúng đá thì đau thêm 45% |
+| Nổ Độc | Lò Thuốc Độc (hoặc Chông Tẩm Độc) và Hỏa Công (hoặc Gương Mặt Trời) | Quái trúng độc mà bốc cháy thì nổ, lây sang 4 con đứng gần |
+
+Chiêu cũng tính: Tên Lửa và Hũ Dầu làm quái cháy, Băng Phong và Gió Bấc làm quái dính băng, thiên thạch cũng là đá. Trùm chỉ khựng bằng một phần tư. Dính một lần rồi thì vài giây sau con đó mới dính lại được.
+
 ## Trang Trụ
 Trang **Trụ** ghi giá và chỉ số từng cấp, hai nhánh cuối và ba chiêu của 10 loại nhà (hồi chiêu, giá từng bậc). Trang này chỉ để xem: nhà và chiêu của nhà đều nâng trong trận, bằng vàng.
 
@@ -110,12 +121,20 @@ Trang **Chọn màn** là bản đồ của từng vùng, mỗi nút tròn là m
 Bảng thắng và bảng thua ghi số quái đã giết, thời gian và năm nguồn gây sát thương nhiều nhất (trụ, tướng, phép). Trụ cùng tên gộp chung một dòng, lính tính cho trại lính, trụ đã bán vẫn được tính.
 
 ## Thành tựu
-Trang **Thành tựu** có 21 mục kèm tiến độ. Mười mục khó cho mỗi mục 1 điểm nâng cấp. Mở tệp lưu cũ thì mục nào suy ra được từ sao, mức Khó và kỷ lục Vô tận sẽ được ghi nhận luôn.
+Trang **Thành tựu** có 26 mục kèm tiến độ. Mười ba mục khó cho điểm nâng cấp, tổng cộng 14 điểm. Mở tệp lưu cũ thì mục nào suy ra được từ sao, mức Khó và kỷ lục Vô tận sẽ được ghi nhận luôn.
 
 ## Mức Khó, Vô tận và sổ tay quái
 Thắng một màn thì mở thêm hai cách chơi của màn đó, chọn ở cuối trang **Chọn màn**:
 - **Khó**: quái trâu hơn khoảng 10%, vàng khởi đầu ít hơn 10%, trùm nổi giận từ lúc còn ba phần tư máu. Từ đợt hai có quái **tinh nhuệ** (to hơn, viên thoi vàng ở thanh máu, máu gấp 2,2 lần, riêng vùng Rừng Già chỉ 1,1 đến 2 lần, cho gấp ba vàng), nửa sau trận mỗi đợt có hai con; quái đi gần tinh nhuệ chạy nhanh hơn 20% cho tới khi nó gục. Thắng thì sao của màn đổi sang màu đỏ cam. Lần đầu thắng mức Khó ở mỗi màn được thêm 1 điểm nâng cấp.
 - **Vô tận**: hết các đợt có sẵn thì quái vẫn ra tiếp, mỗi đợt một đông và trâu hơn, cứ 5 đợt có một trùm. Game nhớ đợt xa nhất của từng màn.
+- **Hái lộc** (chỉ ở Vô tận): cứ giữ xong 5 đợt thì trận dừng lại, chọn một trong ba lộc có tác dụng tới hết ván: thêm vàng, thêm mạng, trụ bắn nhanh hơn, tầm xa hơn, tướng khỏe hơn, quái đi chậm lại... Trừ vàng và mạng, mỗi lộc hái được tối đa 3 lần. Lộc đang có hiện thành hàng đĩa nhỏ dưới bảng mạng, vàng.
+- **Đánh lại từ giữa trận** (chỉ kiểu chơi thường): thua thì được quay về lúc sắp vào đợt gần nhất mà thành còn ít nhất nửa số mạng, từ đợt 3 trở đi, giữ nguyên trụ và vàng lúc đó. Thắng kiểu này được tối đa 2 sao và không tính các thành tựu như thắng không mất mạng.
+- **Thua trận** thì bảng kết trận chỉ ra loại quái lọt vào nhiều nhất và những nhà khắc được nó. Bấm vào một trụ trong trận thì thấy trụ đó đã gây bao nhiêu sát thương.
+
+## Thử thách mỗi ngày và Săn trùm
+Hai kiểu chơi này nằm ở trang **Thử thách** ngoài trang chính, đánh dở cũng được giữ như ván thường.
+- **Thử thách hôm nay** (mở khi thắng màn 5): mỗi ngày một màn trong các màn đã thắng, kèm một trong mười luật lạ: chỉ toàn dơi, chỉ ba loại nhà, quái chạy nhanh, quái đông, quái ít mà trâu, không chiêu, 5 mạng, đêm giông, nghỉ 5 giây, vàng nhiều quái trâu. Mười ngày liền không trùng luật. Thắng lần đầu trong ngày được 1 điểm nâng cấp, đánh lại bao nhiêu lần cũng được. Trang này có hàng bảy ngày gần nhất và số ngày thắng liền.
+- **Săn trùm** (mở khi thắng màn 10): sáu trùm ra lần lượt trong một đêm giông, con sau trâu hơn con trước. Được dùng mọi loại nhà và chiêu đã mở. Game nhớ số trùm hạ được nhiều nhất và thời gian hạ đủ sáu con nhanh nhất.
 
 Trang **Quái** ghi chỉ số và cách khắc chế của những loại quái đã gặp.
 
@@ -133,6 +152,7 @@ Trang **Quái** ghi chỉ số và cách khắc chế của những loại quái
 
 ## Màn có cơ chế riêng
 - **Màn đêm** (4, 6, 8, 12, 14, 16, 18, 20, 22, 24, 26, 29, 30, 32, 34, 37, 39, 42, 44, 45, 48, 50): dơi chỉ bay ra ban đêm, cứ vài đợt lại có một đàn. Ven đường có mồ hoang. Tới đợt có báo trước thì mồ mở, quái chui lên ngay giữa đường. Đạn đá bắn trúng làm mồ nứt dần, một lần Thiên Thạch là vỡ hẳn và được vàng. Bật Ánh sáng đẹp thì trụ, nhà, cổng thành, vụ nổ đều toả sáng xuống mặt đất.
+- **Mưa giông** (8, 18, 34, 48): chừng mười giây một tia sét giáng xuống một con quái, trùm thì chỉ rát da. Chớp sáng dịu đi khi tắt **Rung màn hình**.
 - **Đầm Lầy U Minh** (vài màn trong vùng và màn trùm 35): một số đợt nước dâng ngập mất một ngả, quái đổi sang ngả khác; con nào còn lội dưới nước thì chậm một nửa, trừ Thuỷ Quỷ.
 - **Hoả Diệm Sơn** (vài màn trong vùng và màn trùm 40): núi lửa định kỳ ném đá xuống đường, chỗ rơi hiện vòng đỏ báo trước; đá làm đau cả quái lẫn quân mình.
 - **Rừng Già** (màn 41 tới 50): một nửa số màn có **sương mù**, tầm của mọi trụ ngắn đi 12%.
@@ -161,6 +181,7 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `ui/paper.png`, `ui/wood.png` | Giấy dó và vân gỗ, vẽ bằng `tools/make_ui.py` |
 | `scripts/trail_map.gd` | Bản đồ hành trình của từng vùng: đường mòn, tranh nền, nút màn |
 | `scripts/stats.gd` | Thống kê một ván: số quái, sát thương theo nguồn |
+| `scripts/bond.gd` | Bốn kiểu ăn ý giữa các nhà: cặp nào, mạnh cỡ nào |
 | `scripts/feats.gd`, `toast.gd` | Danh sách thành tựu, tiến độ, điểm thưởng / thông báo khi đạt |
 | `scripts/lang.gd`, `lang/en.po` | Chọn ngôn ngữ / bản dịch tiếng Anh |
 | `scripts/save.gd` | Lưu sao, kỷ lục, thành tựu, tướng đã chọn và cài đặt; tính điểm nâng cấp |
@@ -189,7 +210,9 @@ Mở Godot 4.7, chọn **Import**, trỏ tới `project.godot`, bấm **F5** đ�
 | `shaders/*_body.gdshaderinc`, `*_rich.gdshader` | Thân chung của đất, nước, lá, đồ vật / bản đẹp cho máy bàn. Sửa hình thì sửa ở thân, cả hai bản cùng đổi |
 | `shaders/crease.gdshader` | Bóng khe ở chân trụ, gốc cây, kẽ mái (chỉ máy bàn) |
 | `scripts/view/moves.gd` | Bảng động tác của từng nhân vật: kiểu bước, kiểu đánh, lúc vũ khí chạm |
-| `scripts/view/ambience.gd`, `buffalo.gd` | Chim, khói bếp, lá rụng, bóng mây / con trâu |
+| `scripts/dare.gd` | Thử thách mỗi ngày và Săn trùm: mười luật, sáu đợt trùm, cách đổi luật của một màn |
+| `scripts/luck.gd` | Hái lộc ở Vô tận: mười lộc, mức cộng của từng lộc, cách bày ba lộc |
+| `scripts/view/ambience.gd`, `buffalo.gd` | Chim, khói bếp, lá rụng, bóng mây, mưa giông / con trâu |
 | `scripts/view/fx.gd` | Khói, lửa, sét, vệt chém |
 
 **Thêm trụ, chiêu hay phép mới:** chỗ nào gọi `enemy.hurt()` phải kèm khóa `by` trong tham số `how` (trụ, tướng, lính, hoặc tên phép) để bảng thống kê biết ai gây sát thương; đạn do `tower.update()` bắn ra thì đã tự ghi nguồn ở khóa `src`. Quên thì `smoke.gd` báo hỏng.
@@ -221,7 +244,7 @@ Xem cận cảnh nhân vật: `godot --path . --script res://tests/portrait.gd -
 Con nào dùng kiểu nào thì chọn theo đòn kết liễu, ở `_death` trong `actor.gd` và `die` trong `wolf.gd`, `bat.gd`. Riêng tướng và trùm có bảng `FAINTS`, `BIG_FALLS` ở đầu `actor.gd`.
 
 ## Thêm màn chơi
-Danh sách màn nằm ở bảng `LEVELS` trong `tools/make_levels.py`: tên, kiểu đường, số đợt, luật riêng (đêm, ít mạng, ít vàng, quái dồn dập, cấm tháp, nước dâng, núi lửa).
+Danh sách màn nằm ở bảng `LEVELS` trong `tools/make_levels.py`: tên, kiểu đường, số đợt, luật riêng (đêm, mưa giông, ít mạng, ít vàng, quái dồn dập, cấm tháp, nước dâng, núi lửa).
 ```
 python tools/make_levels.py --anh xem.png                                              (sinh màn, kèm ảnh xem nhanh; cần Pillow)
 godot --headless --path . --script res://tools/tune_levels.gd -- 3 4 > log.txt         (bot chơi thử màn thứ 4, 5 để tìm độ khó)
@@ -259,7 +282,7 @@ godot --headless --path . --export-release "Android" build/ThanhLuyCuoiCung.apk
 ```
 Bản mới phải ký cùng một khóa với bản cũ thì mới cài đè được, và mỗi lần phát hành nhớ tăng `version/code` trong `export_presets.cfg`. Bộ điều nhịp khung hình của Godot (Swappy) đang tắt vì bật lên thì máy ảo Android đen màn hình.
 
-Điện thoại nóng chủ yếu vì phần vẽ, nên bản Android dựng cây cối, trụ, mặt đất bằng mô hình bản nhẹ (`View3D.lite`, `mesh_kit.gd`), giới hạn số hình (`pace()` trong `game.gd`), còn lại theo mức đồ hoạ (`gfx.gd`). Mức có cây đung đưa thì nền (đất, cây, nhà) chỉ chụp lại 8 lần mỗi giây, ở giữa thì hoà dần ảnh cũ sang ảnh mới nên cây vẫn lay mượt (`still.gd`), còn quân, trụ và hiệu ứng vẫn vẽ đủ số hình; mức bóng Thấp thì không cho mặt trời đổ bóng mà đặt đĩa tròn mềm dưới chân mọi thứ (`blobs.gd`); máy nào chụp như vậy mà tụt hình thì game tự về cách vẽ thẳng (`_watch_sway()` trong `game.gd`). Chip yếu như Adreno 610 bị hệ thống ngắt nếu một lượt vẽ quá vài giây, nên việc vẽ sẵn mặt đất và bảng biểu tượng phải chia thành dải, mỗi khung hình một dải. Thêm mô hình mới thì xem lại số tam giác bằng `tests/cost.gd`.
+Điện thoại nóng chủ yếu vì phần vẽ, nên bản Android dựng cây cối, trụ, mặt đất bằng mô hình bản nhẹ (`View3D.lite`, `mesh_kit.gd`), giới hạn số hình (`pace()` trong `game.gd`), còn lại theo mức đồ hoạ (`gfx.gd`). Mức có cây đung đưa thì nền (đất, cây, nhà) chỉ chụp lại 8 lần mỗi giây, ở giữa thì hoà dần ảnh cũ sang ảnh mới nên cây vẫn lay mượt (`still.gd`); rung màn hình thì chỉ xê cả khung hình vài điểm ảnh (`_slide()` trong `view3d.gd`) để khỏi phải vẽ lại nền; còn quân, trụ và hiệu ứng vẫn vẽ đủ số hình; mức bóng Thấp thì không cho mặt trời đổ bóng mà đặt đĩa tròn mềm dưới chân mọi thứ (`blobs.gd`); máy nào chụp như vậy mà tụt hình thì game tự về cách vẽ thẳng (`_watch_sway()` trong `game.gd`). Chip yếu như Adreno 610 bị hệ thống ngắt nếu một lượt vẽ quá vài giây, nên việc vẽ sẵn mặt đất và bảng biểu tượng phải chia thành dải, mỗi khung hình một dải. Thêm mô hình mới thì xem lại số tam giác bằng `tests/cost.gd`. Tiếng động là tệp ogg nhưng lúc mở game được bung sẵn ra bộ nhớ ở luồng nền (`_unpack()` trong `audio.gd`), vì mỗi lần phát thẳng tệp ogg mất gần nửa mili giây.
 
 ## Phông chữ
 Tên và tiêu đề: Protest Riot. Chữ thường: Alegreya Sans Bold. Cả hai theo giấy phép SIL Open Font License 1.1, bản đầy đủ trong `fonts/`.

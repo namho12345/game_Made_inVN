@@ -4,6 +4,7 @@ extends RefCounted
 const Data = preload("res://scripts/data.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Heroes = preload("res://scripts/heroes.gd")
+const Bond = preload("res://scripts/bond.gd")
 
 ## [mã, tên, mốc (0: tính theo dữ liệu game, xem _goal), điểm nâng cấp được thưởng]
 const LIST := [
@@ -27,7 +28,12 @@ const LIST := [
 	["awake", "Thắng màn trùm, không tướng nào ngất", 1, 0],
 	["forms", "Xây đủ các nhánh cuối của trụ", 0, 1],
 	["one", "Thắng màn 10 trở lên, chỉ xây 1 loại trụ", 1, 1],
+	["dare1", "Thắng 1 thử thách ngày", 1, 0],
+	["dare7", "Thắng 7 thử thách ngày", 7, 1],
+	["hunt3", "Săn trùm: hạ liền 3 con", 3, 1],
+	["hunt6", "Săn trùm: hạ đủ 6 con", 6, 2],
 	["no_spell", "Thắng màn trùm, không dùng chiêu nào của mình", 1, 0],
+	["bonds", "Dùng đủ các kiểu ăn ý của nhà", 0, 0],
 ]
 
 
@@ -57,6 +63,8 @@ static func _goal(id: String) -> int:
 			return Heroes.ORDER.size()
 		"forms":
 			return Data.TOWERS.size() * 2
+		"bonds":
+			return Bond.LIST.size()
 	return 1
 
 
@@ -86,12 +94,18 @@ static func progress(sv, q: Array) -> Array:
 			have = sv.clean.size()
 		"wave20", "wave35":
 			have = range(Levels.count()).reduce(func(a, i): return maxi(a, sv.best_of(i)), 0)
+		"dare1", "dare7":
+			have = sv.dares.size()
+		"hunt3", "hunt6":
+			have = sv.hunt.n
 		"heroes":
 			have = Heroes.ORDER.filter(func(id): return sv.won_with.has(id)).size()
 		"forms":
 			for k in Data.TOWERS:
 				for b in 2:
 					have += 1 if sv.forms.has("%s_%d" % [k, b]) else 0
+		"bonds":
+			have = Bond.LIST.keys().filter(func(id): return sv.deeds.has("an_y_" + id)).size()
 		_:
 			have = 1 if sv.deeds.has(q[0]) else 0
 	if sv.feats.has(q[0]):   # đã đạt thì giữ, kể cả khi sau này game thêm màn
@@ -119,10 +133,13 @@ static func sweep(sv) -> Array:
 static func won(g) -> void:
 	var sv = g.save
 	var m: Dictionary = g.map
-	if g.lives == m.lives:
-		sv.clean[m.id] = true
 	for h in g.heroes:
 		sv.won_with[h.hid] = true
+	if g.retried:   # thua rồi đánh lại từ giữa trận thì không tính các thành tựu đòi thắng gọn một mạch
+		sv.store()
+		return
+	if g.lives == m.lives:
+		sv.clean[m.id] = true
 	if m.num >= 10 and g.stats.built.size() == 1:
 		sv.deeds.one = true
 	if m.boss and g.stats.faints == 0:
