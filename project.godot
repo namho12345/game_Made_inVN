@@ -12,7 +12,8 @@ config_version=5
 
 config/name="Thành Lũy Cuối Cùng"
 config/name_localized={
-"en": "The Last Citadel"
+"en": "The Last Citadel",
+"vi": "Thành Lũy Cuối Cùng"
 }
 config/description="Game thủ thành 3D – bản Godot"
 run/main_scene="res://scenes/main.tscn"

@@ -99,6 +99,8 @@ func _process(_delta: float) -> bool:
 		18:
 			game.menus._settings()
 			_check(game.menus.page == "settings" and game.menus.back() and game.menus.page == "pause" and game.paused, "Esc trong cài đặt phải về bảng tạm dừng, không chơi tiếp")
+			game.menus.show_screen("privacy")
+			_check(game.menus.back() and game.menus.page == "settings" and game.menus.back() and game.menus.page == "pause" and game.paused, "Esc trong Quyền riêng tư phải lùi về cài đặt rồi về bảng tạm dừng")
 			game.wave = 1
 			_check(not game.menus.back(), "ở bảng tạm dừng thì Esc là chơi tiếp")
 		20:

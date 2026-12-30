@@ -47,7 +47,7 @@ var game
 var _box: Control
 var _shade: ColorRect
 var _show: Showcase
-## Đang ở màn hình nào: "menu", "levels", "heroes", "spells", "towers", "pause", "settings", "graphics", "foes", "feats", "dares", "intro", "unfinished", "end", "luck", "play", "loading".
+## Đang ở màn hình nào: "menu", "levels", "heroes", "spells", "towers", "pause", "settings", "graphics", "privacy", "foes", "feats", "dares", "intro", "unfinished", "end", "luck", "play", "loading".
 var page := "loading"
 ## Con quái đang xem trong sổ tay.
 var _foe := ""
@@ -186,6 +186,8 @@ func refit() -> void:
 		_settings()
 	elif page == "graphics" and game.screen != "play":
 		_graphics()
+	elif page == "privacy" and game.screen != "play":
+		_privacy()
 	else:
 		_shade.position = Ink.room.position
 		_shade.size = Ink.room.size
@@ -451,6 +453,8 @@ func back() -> bool:
 			_leave_settings()
 		"graphics":
 			_leave_graphics()
+		"privacy":
+			_settings()
 		"unfinished":
 			show_screen(_came)
 		"luck":
@@ -492,6 +496,8 @@ func show_screen(name: String) -> void:
 			_settings()
 		"graphics":
 			_graphics()
+		"privacy":
+			_privacy()
 		"luck":
 			_luck()
 		_:
@@ -1989,9 +1995,34 @@ func _settings() -> void:
 		c.button_pressed = q[1]
 		c.toggled.connect(q[2])
 		items.append(c)
-	items.append(_button(Lang.t("Xong"), _leave_settings, "red"))
+	var last := _row_box(10)
+	last.alignment = BoxContainer.ALIGNMENT_CENTER
+	last.add_child(_button(Lang.t("Quyền riêng tư"), show_screen.bind("privacy"), "sheet", 170.0, 18))
+	last.add_child(_button(Lang.t("Xong"), _leave_settings, "red", 200.0))
+	items.append(last)
 	_panel(items, 450.0, 8, Lang.t("Cài đặt"))
 	_focus(first)
+
+
+## Game giữ gì, gửi gì. Google Play bắt phải đọc được ngay trong game, kể cả khi không thu thập gì.
+func _privacy() -> void:
+	page = "privacy"
+	var playing: bool = game.screen == "play"
+	_clear(0.5 if playing else -1.0)
+	if not playing:
+		_village()
+	var told := [Lang.t("Game không thu thập và không gửi đi thông tin nào về bạn. Không quảng cáo, không cần tài khoản, không cần mạng."),
+		Lang.t("Tiến trình chơi và cài đặt chỉ được lưu trên máy bạn.")]
+	if game.phone:
+		told.append(Lang.t("Nếu bạn bật sao lưu của Android, Google có thể giữ một bản trong tài khoản Google của bạn."))
+		told.append(Lang.t("Gỡ game thì dữ liệu trên máy cũng mất theo."))
+	var items := []
+	for q in told:
+		items.append(_left(q, 20, INK, false, 460.0))
+	var done := _button(Lang.t("Xong"), _settings, "red")
+	items.append(done)
+	_panel(items, 520.0, 14, Lang.t("Quyền riêng tư"))
+	_focus(done)
 
 
 ## Bật lên thì rung thử một cái cho biết.

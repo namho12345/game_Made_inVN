@@ -2031,6 +2031,8 @@ func _input(event: InputEvent) -> void:
 			menus._settings()
 		elif menus.page == "graphics":
 			menus._graphics()
+		elif menus.page == "privacy":
+			menus._privacy()
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -282,6 +282,12 @@ godot --headless --path . --export-release "Android" build/ThanhLuyCuoiCung.apk
 ```
 Bản mới phải ký cùng một khóa với bản cũ thì mới cài đè được, và mỗi lần phát hành nhớ tăng `version/code` trong `export_presets.cfg`. Bộ điều nhịp khung hình của Godot (Swappy) đang tắt vì bật lên thì máy ảo Android đen màn hình.
 
+**Google Play** nhận tệp AAB chứ không nhận APK, đóng bằng preset `Google Play` (dùng Gradle, lần đầu phải tải thư viện nên lâu). Lần đầu thêm `--install-android-build-template` để Godot bày thư mục `android/` (không đưa vào repo). Bộ xuất bản phải có `android_source.zip`:
+```
+godot --headless --path . --install-android-build-template --export-release "Google Play" build/TheLastCitadel.aab
+```
+Khóa tải lên của Play khác khóa ký APK chép tay, nên máy đang có bản chép tay phải gỡ ra mới cài bản trên Play được, và tiến trình không theo sang.
+
 Điện thoại nóng chủ yếu vì phần vẽ, nên bản Android dựng cây cối, trụ, mặt đất bằng mô hình bản nhẹ (`View3D.lite`, `mesh_kit.gd`), giới hạn số hình (`pace()` trong `game.gd`), còn lại theo mức đồ hoạ (`gfx.gd`). Mức có cây đung đưa thì nền (đất, cây, nhà) chỉ chụp lại 8 lần mỗi giây, ở giữa thì hoà dần ảnh cũ sang ảnh mới nên cây vẫn lay mượt (`still.gd`); rung màn hình thì chỉ xê cả khung hình vài điểm ảnh (`_slide()` trong `view3d.gd`) để khỏi phải vẽ lại nền; còn quân, trụ và hiệu ứng vẫn vẽ đủ số hình; mức bóng Thấp thì không cho mặt trời đổ bóng mà đặt đĩa tròn mềm dưới chân mọi thứ (`blobs.gd`); máy nào chụp như vậy mà tụt hình thì game tự về cách vẽ thẳng (`_watch_sway()` trong `game.gd`). Chip yếu như Adreno 610 bị hệ thống ngắt nếu một lượt vẽ quá vài giây, nên việc vẽ sẵn mặt đất và bảng biểu tượng phải chia thành dải, mỗi khung hình một dải. Thêm mô hình mới thì xem lại số tam giác bằng `tests/cost.gd`. Tiếng động là tệp ogg nhưng lúc mở game được bung sẵn ra bộ nhớ ở luồng nền (`_unpack()` trong `audio.gd`), vì mỗi lần phát thẳng tệp ogg mất gần nửa mili giây.
 
 ## Phông chữ
